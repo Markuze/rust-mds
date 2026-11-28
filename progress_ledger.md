@@ -37,6 +37,17 @@ Published source `a3d8655` on `salieri11/rust-mds` `main`. Local cluster `/var/t
 | Workspace (post-fix) | same + runtime checkpoint fix | `CARGO_TARGET_DIR=target-g4 cargo test --workspace` | **804 passed, 0 failed, 2 ignored** | Logs: `/tmp/rust-mds-workspace-final.log`, `/tmp/automated-gates-final.log` (offline); `tracks-abc-closeout.sh` PASS |
 | G5-S live (post-fix) | checkpoint defer + `needs_admission` + post-G2 rmds restart | `automated-local-gates.sh` / `g5-s-closeout.sh` | **IN FLIGHT / G4 hang** | 2026-11-17 16:53 run: G5 live + G2 **PASS**; G4 fuse hung on rename + `admission stalled` (see g2 artifact `restart.log`). `automated-local-gates.sh` started 17:26; stuck after `live G5-S concurrency` in log (re-run locally). |
 
+## Directory-object store — 2026-11-28
+
+| Step | Command / action | Result | Notes |
+|---|---|---|---|
+| Workspace | `cargo test --workspace` (worktree tree) | **847 passed, 6 failed, 2 ignored** | The 6 failures are `ceph-dencoder` environment failures (17.2.9 binary; local build lacks denc plugins). |
+| Dirstore offline | `cargo test -p store --test test_dirstore_writeback --test test_dirstore_recover --test test_dirstore_record_locations`; `-p engine --test test_dirstore_inode_locations`; store/daemon object tests | **PASS** | Fold equals later checkpoint for cadences 1/2/3/7/all; 25 crash cuts recover the tail state. |
+| Live conversion | `rmds_store_format = objects`, restart rank 0 on fs `a` | **PASS** | 3,047 objects (3,044 `rmds.dir.*`), tail 2300593, 6 images removed. Rollback copy `/var/tmp/dirstore-convert-20261128/`. |
+| Restart from objects | `local-cluster-rmds.sh start --binary target-dirstore/release/ceph-rmds` | **PASS** | 13.5 s load; 392,264 entries. |
+| mdtest | `mpirun -np 16 mdtest -n 2000 -u -i 1` | **PASS** | Dir create 6,285/s, file create 5,490/s, file stat 48,802/s, removal ~930/s (pre-existing stalls). |
+| Flush + mounted restart | SIGUSR1, then restart with kernel mount | **PASS** | WAL trimmed to 0 keys; 204-entry stat listing identical. |
+
 October coordinator paragraphs above stay historical. They do not revoke fs `a` evidence unless explicitly contradicted in a later row.
 
 ## Current gate evidence (canonical)
@@ -293,3 +304,5 @@ Log:
   is the G5 model. The landed single-shard WAL stays. Do not encode inode-range ownership.
 - [2026-11-16] G0–G4 closed on fs `a`; commit `a3d8655` pushed. G2 recovery
   `/var/tmp/g0-g4-closeout/g2-trial/`. G4 live scenario with target-g4. Next G5.
+- [2026-11-28] fs `a` converted to directory objects (`design/dirstore.md`); live restart,
+  mdtest, flush and mounted restart passed. Next: subtree shards stage 1.

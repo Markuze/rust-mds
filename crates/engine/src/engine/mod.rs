@@ -477,6 +477,21 @@ impl<J: Journal> Engine<J> {
         Ok(seq)
     }
 
+    /// Primary location of `ino` in the current (post-mutation) state.
+    fn location_of(&self, ino: Ino) -> crate::journal::InodeLocation {
+        use crate::journal::InodeLocation;
+        if ino == CEPH_INO_ROOT {
+            return InodeLocation::Root;
+        }
+        match self.inodes.get(&ino).and_then(|i| i.parent.as_ref()) {
+            Some((dir, name)) => InodeLocation::Primary {
+                dir: *dir,
+                name: name.clone(),
+            },
+            None => InodeLocation::Stray,
+        }
+    }
+
     /// All inode numbers currently known (linked and stray).
     pub fn inode_numbers(&self) -> Vec<Ino> {
         self.inodes.keys().copied().collect()
@@ -1751,6 +1766,8 @@ impl<J: Journal> Engine<J> {
                 }
             }
         }
+        // Locate every image before the size check charges the record.
+        rec.inode_locations = rec.inodes.iter().map(|i| self.location_of(i.ino)).collect();
         let images = rec.inodes.clone();
         let dentries = rec
             .dentries

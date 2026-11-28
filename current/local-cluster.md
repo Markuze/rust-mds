@@ -1,7 +1,7 @@
 # local-cluster
 
 Task: Add a small script that starts a local Ceph cluster from a built tree, for Rust MDS tests. No C++ MDS.
-Status: G0–G5 proof closed on fs `a` (G5 gate 2026-11-16). Serve with `target-g4/debug/ceph-rmds` on `rmds.wal.0.0`. G3 APPLICATION_PASS remains `/var/tmp/g3-native-r19`; `full_g3_qualified` false. Do not newfs. Do not delete checkpoint objects.
+Status: G0–G5 proof closed on fs `a` (G5 gate 2026-11-16). Since 2026-11-28 fs `a` uses directory objects (`rmds_store_format = objects`); serve with a binary built from this tree, older binaries fail closed. G3 APPLICATION_PASS remains `/var/tmp/g3-native-r19`; `full_g3_qualified` false. Do not newfs. Do not delete `rmds.dir.*`, `rmds.meta.0` or the generation-1 checkpoint.
 Context: CEPH_LIB must point at the build lib directory or ceph-mon exits looking for /usr/local/lib/ceph plugins. osd stat JSON has no space after the colon, so the OSD wait uses Python. Health stays HEALTH_ERR until an MDS starts, and this Ceph build reports ten missing manager modules. The OSD is memstore. stop sends SIGTERM.
 Next: Use `scripts/automated-local-gates.sh` for full offline+G5-S automation. Helpers: `local-cluster-rmds.sh`, `local-cluster-mount.sh`. G3 follow-ups remain in `current/g3-follow-up.md`.
 Log:
@@ -17,3 +17,4 @@ Log:
 - [2026-11-16 17:03] `rmds_journal_pipeline = 16` in generated conf; `scripts/g5-s-closeout.sh` live PASS (8 workers, G2, G4 fuse).
 - [2026-11-18 06:00] G2 closeout failed when aborted G4 left fuse mounts in private namespaces. `mount_guard.py sweep` plus pre-G2 hook in `g5-s-closeout.sh`.
 - [2026-11-18 12:05] Rebuilt Ceph. `scripts/g5-s-closeout.sh --keep` PASS: live G5 8 workers, G2 artifact `g2-c53ac4fc-d92f-44a2-85ce-91e6d2e2e727`, G4 fuse 8 tests. Workspace `cargo test --workspace` in the same gates run had no failures. Daemon start ignores `CEPH_KEYRING` so mgr/osd use their own keyrings.
+- [2026-11-28 11:37] fs `a` converted to directory objects. Rollback copy `/var/tmp/dirstore-convert-20261128/`. See `current/dirstore.md`.

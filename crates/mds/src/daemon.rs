@@ -558,6 +558,7 @@ impl Daemon {
             failure_epoch: map.last_failure_osd_epoch,
             limits: self.persistence_config.limits.clone(),
             operation,
+            directory_objects: self.persistence_config.directory_objects,
         };
         let gate = persistence::Gate {
             rx: self.authority_rx.clone(),
@@ -613,6 +614,7 @@ impl Daemon {
                 event.operation,
                 self.persistence_config.checkpoint_records,
                 self.persistence_config.checkpoint_interval,
+                self.persistence_config.directory_objects,
             );
             let mut server = match restored {
                 Ok(server) => server,
@@ -2126,6 +2128,7 @@ mod tests {
                         manifest_name: "test2".into(),
                         manifest_checksum: 0,
                     }),
+                    C::Flush => unreachable!("image-format fixture"),
                 };
                 if events
                     .send(persistence::Event {
@@ -2153,6 +2156,7 @@ mod tests {
             10000,
             16,
             Duration::from_secs(30),
+            false,
         )
         .unwrap();
         server.set_objecter(objecter.clone());

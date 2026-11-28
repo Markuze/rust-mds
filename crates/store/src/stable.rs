@@ -166,6 +166,15 @@ pub struct CheckpointDescriptor {
 
 impl CheckpointDescriptor {
     pub(crate) fn encode(&self) -> Result<Bytes, StoreError> {
+        if self.is_objects() {
+            // Version 2 names the directory objects. A binary that knows
+            // only full images rejects it and fails closed.
+            let mut b = BytesMut::new();
+            b.put_u8(2);
+            b.put_u64_le(self.generation);
+            b.put_u64_le(self.covered_seq);
+            return Ok(b.freeze());
+        }
         if self.manifest_name.len() > 256 {
             return Err(StoreError::Capacity);
         }
@@ -182,6 +191,15 @@ impl CheckpointDescriptor {
     pub(crate) fn decode(bytes: &Bytes) -> Result<Option<Self>, StoreError> {
         if bytes.is_empty() {
             return Ok(None);
+        }
+        if bytes[0] == 2 {
+            if bytes.len() != 17 {
+                return Err(StoreError::Corrupt);
+            }
+            let mut b = bytes.slice(1..);
+            let generation = b.get_u64_le();
+            let covered_seq = b.get_u64_le();
+            return Ok(Some(Self::objects(generation, covered_seq)));
         }
         if bytes.len() < 25 {
             return Err(StoreError::Corrupt);
@@ -452,6 +470,10 @@ impl<B: Backend> StableStore<B> {
             return Err(StoreError::UpgradeRequired);
         }
         let descriptor = opened.checkpoint.as_ref().ok_or(StoreError::MissingState)?;
+        if descriptor.is_objects() {
+            // `load_objects` reads this format.
+            return Err(StoreError::WrongFormat);
+        }
         let state = self.load_checkpoint_bytes(descriptor).await?;
         let state =
             crate::record::decode_checkpoint(&state).map_err(crate::record::store_decode_error)?;
@@ -793,17 +815,26 @@ impl<B: Backend> StableStore<B> {
         let Some(published) = &current.checkpoint else {
             return Ok(0);
         };
-        let (published_epoch, published_generation) =
-            checkpoint_object_id(published.manifest_name.as_bytes()).ok_or(StoreError::Corrupt)?;
-        let floor = published_generation.saturating_add(1).saturating_sub(keep);
-        let doomed = self
-            .list_checkpoint_objects(max_deletes, |epoch, generation| {
+        let doomed = if published.is_objects() {
+            // Directory objects replace every full image. Generation 1 stays
+            // as the bootstrap Ready dependency.
+            self.list_checkpoint_objects(max_deletes, |epoch, generation| {
+                epoch <= owner.shard_epoch && generation > 1
+            })
+            .await?
+        } else {
+            let (published_epoch, published_generation) =
+                checkpoint_object_id(published.manifest_name.as_bytes())
+                    .ok_or(StoreError::Corrupt)?;
+            let floor = published_generation.saturating_add(1).saturating_sub(keep);
+            self.list_checkpoint_objects(max_deletes, |epoch, generation| {
                 epoch <= published_epoch
                     && generation > 1
                     && (generation < floor
                         || (epoch < published_epoch && generation >= published_generation))
             })
-            .await?;
+            .await?
+        };
         let mut removed = 0;
         // Manifests go first. A state object without a manifest is an orphan
         // that a later pass removes. The reverse would leave a manifest that
@@ -1070,14 +1101,17 @@ impl<B: Backend> StableStore<B> {
             return Err(StoreError::Fenced);
         }
         if c.checkpoint.as_ref() == Some(descriptor) {
-            self.load_checkpoint_bytes(descriptor).await?;
+            if !descriptor.is_objects() {
+                self.load_checkpoint_bytes(descriptor).await?;
+            }
             return Ok(());
         }
-        if descriptor.manifest_name
-            != format!(
-                "rmds.checkpoint.0.{}.{}.manifest",
-                owner.shard_epoch, descriptor.generation
-            )
+        if !descriptor.is_objects()
+            && descriptor.manifest_name
+                != format!(
+                    "rmds.checkpoint.0.{}.{}.manifest",
+                    owner.shard_epoch, descriptor.generation
+                )
         {
             return Err(StoreError::Fenced);
         }
@@ -1094,7 +1128,10 @@ impl<B: Backend> StableStore<B> {
             return Err(StoreError::GuardRejected);
         }
         // Verify the whole immutable dependency chain before publication.
-        self.load_checkpoint_bytes(descriptor).await?;
+        // Directory objects were written by the caller before this call.
+        if !descriptor.is_objects() {
+            self.load_checkpoint_bytes(descriptor).await?;
+        }
         let mut op = ObjectOperation::new();
         guards(&mut op, &self.identity, owner, &c.authority)?;
         op.cmpxattr_str(
@@ -1412,6 +1449,8 @@ fn take_string(b: &mut Bytes, max: usize) -> Result<Bytes, StoreError> {
     }
     Ok(b.split_to(n))
 }
+
+mod objects;
 
 #[cfg(test)]
 mod tests {
@@ -2824,6 +2863,218 @@ mod tests {
         assert_eq!(restored.checkpoint().unwrap(), recovered);
         assert!(restored.lookup_name(1, b"retained").is_some());
         assert!(restored.journal().records().is_empty());
+    }
+
+    /// Directory-object store end to end on the native store shape:
+    /// conversion of a full image, a flushed and published delta, then a
+    /// crash with part of the next flush written and its records only in
+    /// the WAL. The next owner loads the state at the tail.
+    #[test]
+    fn directory_objects_convert_flush_and_recover_after_a_partial_flush() {
+        use crate::dirimage::{self, Fold};
+        use engine::{
+            Engine, EngineConfig, Op, Request,
+            journal::MemJournal,
+            types::{FilePath, XattrMap},
+        };
+        let backend = TestBackend::default();
+        let bootstrap = crate::bootstrap::BootstrapStore::new(backend.clone(), identity());
+        let plan = bootstrap_plan();
+        let preparing = run(bootstrap.begin_bootstrap(plan.clone(), writer(owner()))).unwrap();
+        run(bootstrap.resume_bootstrap(&preparing, owner())).unwrap();
+        let ready = run(bootstrap.publish_ready(&preparing)).unwrap();
+        let mut current_owner = owner();
+        current_owner.shard_epoch += 1;
+        current_owner.incarnation += 1;
+        current_owner.gid += 1;
+        let (mut store, mut repository, current, opened, acquired) =
+            acquire_all(&backend, &ready, current_owner);
+        let upgraded = run(bootstrap.upgrade_retry_targets(
+            &current,
+            &mut store,
+            &mut repository,
+            &opened,
+            &acquired,
+            &EngineConfig::default(),
+            [1; 16],
+            &|| Ok(()),
+        ))
+        .unwrap();
+        let (root_state, _) = run(store.load(&upgraded.opened)).unwrap();
+        let mut engine = Engine::restore(
+            EngineConfig::default(),
+            MemJournal::at_seq(root_state.covered_seq, true),
+            root_state,
+        )
+        .unwrap();
+        let mut repository =
+            crate::sessions::SessionRepository::new(backend.clone(), identity(), 0, 128).unwrap();
+        let acquired = crate::sessions::AcquiredSessions {
+            control: run(repository.inspect_sessions()).unwrap(),
+        };
+        let (key, _) = run(repository.open_session_record(
+            &acquired,
+            acquired.control.revision,
+            new_session(10),
+        ))
+        .unwrap();
+        engine.install_session_key(key).unwrap();
+        assert!(
+            engine
+                .reconnect_chunk(key, &[], &[], false)
+                .unwrap()
+                .complete
+        );
+        engine.finish_reconnect(&[key]).unwrap();
+        let max_record_bytes = Limits::default().max_record_bytes;
+        engine
+            .step(
+                Some(engine::EngineInput::RecoveryControlsDrained),
+                Some(engine::RecordPermit { max_record_bytes }),
+            )
+            .unwrap();
+        let client = key.client;
+        let base = engine.durable_seq();
+        let max_value = 1 << 20;
+
+        // Conversion: the published image becomes directory objects.
+        let image = engine.checkpoint().unwrap();
+        let set = dirimage::encode_image(&image, 0, max_value).unwrap();
+        run(store.write_image(&set, image.covered_seq)).unwrap();
+        let first = CheckpointDescriptor::objects(3, image.covered_seq);
+        run(store.publish_checkpoint(current_owner, 2, &first)).unwrap();
+        let mut fold = Fold::new(&image, 0, max_value);
+
+        let mut tid = 0;
+        let mut request = |engine: &mut Engine<MemJournal>, op: Op| {
+            tid += 1;
+            let mut r = Request::new(tid, op);
+            r.oldest_client_tid = tid;
+            engine.handle_request(client, r);
+        };
+        let mkdir = |dir, name: &str| Op::Mkdir {
+            path: FilePath::child(dir, name),
+            mode: 0o755,
+            xattrs: XattrMap::new(),
+            ino: 0,
+        };
+        let create = |dir, name: &str| Op::Create {
+            path: FilePath::child(dir, name),
+            flags: engine::consts::CEPH_O_CREAT | engine::consts::CEPH_O_RDWR,
+            mode: 0o640,
+            layout: Default::default(),
+            xattrs: XattrMap::new(),
+            ino: 0,
+        };
+        let mut appended = base;
+        let mut append = |engine: &Engine<MemJournal>, store: &mut StableStore<TestBackend>| {
+            let records: Vec<_> = engine
+                .journal()
+                .records()
+                .iter()
+                .filter(|(seq, _)| *seq > appended)
+                .cloned()
+                .collect();
+            let bodies: Vec<_> = records
+                .iter()
+                .map(|(_, r)| crate::record::encode_record(r))
+                .collect();
+            let mut id = [0; 16];
+            id[..8].copy_from_slice(&appended.to_le_bytes());
+            run(store.append(current_owner, appended, id, &bodies)).unwrap();
+            appended = records.last().map_or(appended, |(s, _)| *s);
+            records
+        };
+
+        // First batch: folded, flushed and published, then trimmed.
+        request(&mut engine, mkdir(1, "a"));
+        let a = engine.lookup_name(1, b"a").unwrap();
+        for i in 0..5 {
+            request(&mut engine, create(a, &format!("f{i}")));
+        }
+        for (seq, record) in append(&engine, &mut store) {
+            fold.fold(seq, &record).unwrap();
+        }
+        let delta = fold.take();
+        run(store.write_delta(&delta)).unwrap();
+        let second = CheckpointDescriptor::objects(4, delta.seq);
+        run(store.publish_checkpoint(current_owner, 3, &second)).unwrap();
+        let sequences: Vec<_> = (base + 1..=delta.seq).collect();
+        run(store.trim(current_owner, &second, &sequences)).unwrap();
+
+        // Second batch: a crash after writing half of its objects. Nothing
+        // is published, so the WAL keeps these records.
+        request(&mut engine, mkdir(a, "b"));
+        let b = engine.lookup_name(a, b"b").unwrap();
+        request(&mut engine, create(b, "g"));
+        request(
+            &mut engine,
+            Op::Rename {
+                dst: FilePath::child(b, "moved"),
+                src: FilePath::child(a, "f0"),
+            },
+        );
+        request(
+            &mut engine,
+            Op::Unlink {
+                path: FilePath::child(a, "f1"),
+            },
+        );
+        for (seq, record) in append(&engine, &mut store) {
+            fold.fold(seq, &record).unwrap();
+        }
+        let mut partial = fold.take();
+        let names: Vec<String> = partial.objects().into_iter().collect();
+        for name in names.iter().skip(1).step_by(2) {
+            partial.puts.remove(name);
+            partial.removes.remove(name);
+            partial.deleted.remove(name);
+        }
+        run(store.write_delta(&partial)).unwrap();
+
+        // The next owner starts from the objects and the WAL tail.
+        let expected = run(store.inspect_control()).unwrap();
+        let mut next = current_owner;
+        next.shard_epoch += 1;
+        next.incarnation += 1;
+        next.gid += 1;
+        let evidence = FencedWriter {
+            writer: expected.writer.clone(),
+            verified_osd_epoch: 55,
+        };
+        let reopened = run(store.open(&expected, next, writer(next), evidence)).unwrap();
+        assert_eq!(run(store.load(&reopened)), Err(StoreError::WrongFormat));
+        let (recovered, mut resumed) = run(store.load_objects(&reopened, max_value)).unwrap();
+        let mut want = engine.checkpoint().unwrap();
+        want.last_cap_id = image.last_cap_id;
+        assert_eq!(recovered.inodes, want.inodes);
+        assert_eq!(recovered, want);
+        let restored = Engine::restore(
+            EngineConfig::default(),
+            MemJournal::at_seq(recovered.covered_seq, false),
+            recovered.clone(),
+        )
+        .unwrap();
+        restored.namespace_eq(&engine).unwrap();
+
+        // The resumed fold completes the cut flush, then publication of
+        // the tail lets a third owner load with an empty WAL.
+        let delta = resumed.take();
+        run(store.write_delta(&delta)).unwrap();
+        let third = CheckpointDescriptor::objects(5, delta.seq);
+        run(store.publish_checkpoint(next, 4, &third)).unwrap();
+        let expected = run(store.inspect_control()).unwrap();
+        let mut last = next;
+        last.shard_epoch += 1;
+        last.incarnation += 1;
+        last.gid += 1;
+        let evidence = FencedWriter {
+            writer: expected.writer.clone(),
+            verified_osd_epoch: 56,
+        };
+        let reopened = run(store.open(&expected, last, writer(last), evidence)).unwrap();
+        let (again, _) = run(store.load_objects(&reopened, max_value)).unwrap();
+        assert_eq!(again, want);
     }
 
     #[test]

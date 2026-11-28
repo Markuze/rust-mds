@@ -187,6 +187,7 @@ async fn g2_fault_recovery_join_rejects_mismatches() {
                 1,
                 10000,
                 Duration::from_secs(3600),
+                false,
             );
             assert!(result.is_err(), "closed={closed}, variant={variant}");
             assert!(
@@ -232,7 +233,8 @@ async fn g3_d6_checked_restore_rejects_duplicate_live_uuid() {
             next.tx.clone(),
             1,
             10000,
-            Duration::from_secs(3600)
+            Duration::from_secs(3600),
+            false
         )
         .is_err(),
         "checked restore must reject ambiguous live UUID ownership"

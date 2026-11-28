@@ -112,6 +112,21 @@ pub struct ClientFlush {
     pub oldest_flush_tid: u64,
 }
 
+/// Where an inode's primary dentry lives after a record
+/// (`design/dirstore.md` section 3). The writeback worker folds the image
+/// into that directory object. C++ keeps an inode inside its primary
+/// dentry in the parent dirfrag (`CDir::_encode_primary_inode_base`), the
+/// root in its own object, and unlinked inodes in a stray directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InodeLocation {
+    /// The filesystem root.
+    Root,
+    /// The primary dentry `name` in directory `dir`.
+    Primary { dir: Ino, name: Vec<u8> },
+    /// No primary dentry: unlinked but alive (caps or pending purge).
+    Stray,
+}
+
 /// A dentry change: `link` is the new linkage, `None` removes the name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DentryUpdate {
@@ -156,6 +171,10 @@ pub struct JournalRecord {
     pub metadata_txn_id: Option<u64>,
     /// Hash of the admitted `MetadataTxn` write set at submit time.
     pub metadata_plan_digest: Option<u64>,
+    /// Location of each image in `inodes`, in the same order. Empty on
+    /// records written before the directory-object store, and on records
+    /// built outside `Engine::step` (the cross-shard prototype).
+    pub inode_locations: Vec<InodeLocation>,
 }
 
 impl JournalRecord {
@@ -186,6 +205,12 @@ impl JournalRecord {
         }
         for d in &self.dentries {
             n = n.saturating_add(128 + d.name.len());
+        }
+        for l in &self.inode_locations {
+            n = n.saturating_add(match l {
+                InodeLocation::Primary { name, .. } => 32 + name.len(),
+                InodeLocation::Root | InodeLocation::Stray => 16,
+            });
         }
         if let Some(a) = &self.ino_alloc {
             n = n.saturating_add(a.free.len() * 32 + a.delegated.len() * 48 + 64);
@@ -225,6 +250,7 @@ impl JournalRecord {
             shard_move: None,
             metadata_txn_id: None,
             metadata_plan_digest: None,
+            inode_locations: Vec::new(),
         }
     }
 }

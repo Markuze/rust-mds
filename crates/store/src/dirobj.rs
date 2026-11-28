@@ -73,8 +73,18 @@ pub fn stray_object(shard: u64) -> String {
 pub fn anchor_object(shard: u64) -> String {
     format!("rmds.anchor.{shard}")
 }
-pub fn sessions_object(shard: u64) -> String {
-    format!("rmds.sessions.{shard}")
+/// Session retry history. `rmds.sessions.<rank>` is the separate durable
+/// session table of `crate::sessions`, so this object has its own name.
+pub fn retry_object(shard: u64) -> String {
+    format!("rmds.retry.{shard}")
+}
+/// Cleanup receipts of closed sessions: session key -> closing sequence.
+pub fn cleanup_object(shard: u64) -> String {
+    format!("rmds.cleanup.{shard}")
+}
+/// Small scalar tables of one shard: allocator, job and cap id floors.
+pub fn meta_object(shard: u64) -> String {
+    format!("rmds.meta.{shard}")
 }
 pub fn jobs_object(shard: u64) -> String {
     format!("rmds.jobs.{shard}")
@@ -550,7 +560,9 @@ mod tests {
         assert!(decode_seq(&[1, 2]).is_err());
 
         assert_eq!(dir_object(0x1000_0000_0042), "rmds.dir.100000000042");
-        assert_eq!(sessions_object(0), "rmds.sessions.0");
+        assert_eq!(retry_object(0), "rmds.retry.0");
+        assert_eq!(cleanup_object(0), "rmds.cleanup.0");
+        assert_eq!(meta_object(0), "rmds.meta.0");
         assert_eq!(jobs_object(0), "rmds.jobs.0");
         assert_eq!(root_object(0), "rmds.root.0");
         assert_eq!(stray_object(0), "rmds.stray.0");

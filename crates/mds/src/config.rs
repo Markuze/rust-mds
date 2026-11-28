@@ -124,6 +124,8 @@ pub struct PersistenceConfig {
     pub journal_pipeline_depth: usize,
     /// Track A: `MetadataTxn` planning mode (`off`, `plan`, `creates`, `full`).
     pub metadata_txn_mode: engine::MetadataTxnMode,
+    /// `rmds_store_format = objects`: directory objects, no full images.
+    pub directory_objects: bool,
 }
 impl Default for PersistenceConfig {
     fn default() -> Self {
@@ -137,6 +139,7 @@ impl Default for PersistenceConfig {
             checkpoint_records: 16,
             journal_pipeline_depth: 1,
             metadata_txn_mode: engine::MetadataTxnMode::Off,
+            directory_objects: false,
         }
     }
 }
@@ -311,6 +314,11 @@ pub fn from_args(args: impl IntoIterator<Item = String>) -> Result<Config> {
         .max(persistence.limits.max_record_bytes);
     persistence.limits.max_checkpoint_generations = number("rmds_max_checkpoint_generations", 64)?;
     persistence.limits.trim_keys = usize::try_from(number("rmds_trim_page_keys", 256)?)?;
+    persistence.directory_objects = match conf.get(&id, "rmds_store_format") {
+        None | Some("image") => false,
+        Some("objects") => true,
+        Some(other) => anyhow::bail!("invalid rmds_store_format = {other} (image or objects)"),
+    };
     // Zero keeps every checkpoint generation and restores the old hard cap.
     persistence.limits.checkpoint_keep = number("rmds_checkpoint_keep", 2)?;
     if persistence.op_timeout.is_zero()

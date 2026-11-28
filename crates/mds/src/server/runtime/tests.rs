@@ -136,6 +136,7 @@ impl Fixture {
             1,
             16,
             Duration::from_secs(30),
+            false,
         )
         .unwrap();
         let mut fixture = Self {
@@ -207,6 +208,7 @@ impl Fixture {
                 manifest_name: "fixture2".into(),
                 manifest_checksum: 0,
             }),
+            CommandKind::Flush => unreachable!("image-format fixture"),
         };
         self.server
             .on_storage_event(&mut self.sessions, command.owner, command.operation, event);
@@ -341,6 +343,7 @@ impl Fixture {
             1,
             16,
             Duration::from_secs(30),
+            false,
         )
         .unwrap();
         self.sessions = SessionMap::default();

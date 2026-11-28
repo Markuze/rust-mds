@@ -121,6 +121,11 @@ pub(super) struct Runtime {
     recovery_drain: RecoveryDrain,
     recovered: bool,
     checkpoint_wanted: bool,
+    /// The store keeps directory objects and the descriptor names them, so
+    /// a wanted checkpoint is a `Flush` that needs no engine image.
+    flush_objects: bool,
+    /// `rmds_store_format = objects`.
+    directory_objects: bool,
     checkpoint_busy: bool,
     checkpoint_seq: u64,
     checkpoint_records: u64,
@@ -289,6 +294,7 @@ impl Server<DaemonJournal> {
         startup_operation: u64,
         checkpoint_records: u64,
         checkpoint_interval: Duration,
+        directory_objects: bool,
     ) -> Result<Self, String> {
         if loaded.state.recovery_semantics == engine::RecoverySemantics::Legacy2
             && loaded.sessions.control.required_semantics == engine::RecoverySemantics::Legacy2
@@ -352,6 +358,35 @@ impl Server<DaemonJournal> {
                 Ok(())
             })
             .map_err(|e| e.to_string())?;
+        if loaded.checkpoint.is_objects() {
+            // The directory-object loader folded the tail without engine
+            // replay, so bind range owners as the replay hook above does,
+            // against the state at the tail.
+            let mut owners = std::collections::BTreeSet::new();
+            for ino in engine.inode_numbers() {
+                if let Some(core) = engine.inode(ino) {
+                    owners.extend(core.client_ranges.keys().copied());
+                }
+            }
+            for client in owners {
+                if engine.session(client).is_some() {
+                    continue;
+                }
+                let row = rows
+                    .values()
+                    .filter(|r| {
+                        r.key.client == client
+                            && engine.session_cleanup_seq(r.key).is_none()
+                            && r.cleanup_seq.is_none_or(|closed| closed >= loaded.tail)
+                    })
+                    .min_by_key(|r| r.cleanup_seq.unwrap_or(u64::MAX));
+                if let Some(row) = row {
+                    engine
+                        .install_session_key(row.key)
+                        .map_err(|e| e.to_string())?;
+                }
+            }
+        }
         if engine.durable_seq() != loaded.tail {
             return Err("replay did not reach frozen tail".into());
         }
@@ -490,6 +525,8 @@ impl Server<DaemonJournal> {
             recovery_drain: RecoveryDrain::Reconstruction,
             recovered: false,
             checkpoint_wanted: false,
+            flush_objects: directory_objects && loaded.checkpoint.is_objects(),
+            directory_objects,
             checkpoint_busy: false,
             checkpoint_seq: loaded.checkpoint.covered_seq,
             checkpoint_records: checkpoint_records.max(1),
@@ -571,6 +608,11 @@ impl Server<DaemonJournal> {
             && self.fatal_error().is_none()
         {
             r.recovered = true;
+            // A full image converts to directory objects at the first
+            // checkpoint after recovery.
+            if r.directory_objects && !r.flush_objects {
+                r.checkpoint_wanted = true;
+            }
         }
     }
     pub fn gather_len(&self) -> usize {
@@ -723,6 +765,7 @@ impl Server<DaemonJournal> {
                     && r.recovery_drain == RecoveryDrain::GrantsReleased)
                 && !r.pressure
                 && !(r.checkpoint_wanted
+                    && !r.flush_objects
                     && self.engine.replay_quiescent()
                     && !self.engine.has_file_lock_wait())
                 && (matches!(r.state, StepState::Idle | StepState::WaitingInput)
@@ -741,7 +784,7 @@ impl Server<DaemonJournal> {
     /// engine, so it stops this overlap; otherwise sustained load never
     /// drains and the WAL fills.
     fn pipeline_admits(&self, r: &Runtime) -> bool {
-        !r.checkpoint_wanted
+        (!r.checkpoint_wanted || r.flush_objects)
             && matches!(r.state, StepState::WaitingCommit(_))
             && self.engine.journal().can_admit_while_waiting()
     }
@@ -1011,6 +1054,11 @@ impl Server<DaemonJournal> {
             if self.engine.durable_seq().saturating_sub(r.checkpoint_seq) >= threshold {
                 r.checkpoint_wanted = true;
             }
+            if self.wal_checkpoint_ready(&r) && r.flush_objects {
+                r.checkpoint_busy = true;
+                r.command(CommandKind::Flush, Pending::Checkpoint);
+                continue;
+            }
             if self.wal_checkpoint_ready(&r) {
                 match self.engine.checkpoint() {
                     Ok(mut state) => {
@@ -1032,6 +1080,7 @@ impl Server<DaemonJournal> {
                     && r.recovery_drain == RecoveryDrain::GrantsReleased)
                 && !r.pressure
                 && !(r.checkpoint_wanted
+                    && !r.flush_objects
                     && self.engine.replay_quiescent()
                     && !self.engine.has_file_lock_wait())
                 && (matches!(r.state, StepState::Idle | StepState::WaitingInput)
@@ -1051,6 +1100,11 @@ impl Server<DaemonJournal> {
                     break;
                 }
                 r.checkpoint_wanted = true;
+                if r.flush_objects && self.engine.replay_quiescent() {
+                    r.checkpoint_busy = true;
+                    r.command(CommandKind::Flush, Pending::Checkpoint);
+                    continue;
+                }
                 // File-lock waits are not journaled. A full WAL can still
                 // checkpoint and trim; latching pressure here never resumes.
                 if self.engine.replay_quiescent()
@@ -1528,6 +1582,7 @@ impl Server<DaemonJournal> {
                     r.checkpoint_seq = descriptor.covered_seq;
                     r.checkpoint_busy = false;
                     r.checkpoint_wanted = false;
+                    r.flush_objects = r.directory_objects && descriptor.is_objects();
                     r.last_checkpoint = Instant::now();
                     if self.engine.journal().retained() < self.engine.journal().max_keys() {
                         r.pressure = false;

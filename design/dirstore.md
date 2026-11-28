@@ -1,6 +1,6 @@
 # Rust MDS: directory-object store
 
-> Proposed 2026-11-25 (Igor). Replaces the full-image checkpoint of [store.md](store.md) sections 4 and 6 for the multi-core single rank. Keeps the WAL of section 3, the control object, fencing, the allocator and session ordering. Not accepted yet. Decision log row: [minimum-feature-set.md](minimum-feature-set.md) section 8.1, 2026-11-25 "C++ persistence semantics".
+> Proposed 2026-11-25 (Igor). Implemented offline 2026-11-27; filesystem `a` converted live 2026-11-28. Section 9 records where the code differs from sections 2–7. Replaces the full-image checkpoint of [store.md](store.md) sections 4 and 6 for the multi-core single rank. Keeps the WAL of section 3, the control object, fencing, the allocator and session ordering. Not accepted yet. Decision log row: [minimum-feature-set.md](minimum-feature-set.md) section 8.1, 2026-11-25 "C++ persistence semantics".
 
 ## 1. Goal
 
@@ -90,3 +90,11 @@ At startup, if the control object has a checkpoint descriptor and no expiry poin
 | S7 | Live: restart of fs `a` (conversion), mdtest at 64 processes, big namespace populate. | Restart compares, no checkpoint objects, WAL bounded. |
 
 Multi-shard work (subtree-shards.md stages 1–4) starts after S4.
+
+## 9. Implementation notes (2026-11-27)
+
+- Directory omap keys are names in byte order, as C++ dirfrag keys are. Readdir hash order is rebuilt at load.
+- Retry state is `rmds.retry.<s>`: `rmds.sessions.<rank>` is the durable session table. Scalars are in `rmds.meta.<s>` (`alloc`, `next_job_id`, `last_cap_id`); cleanup receipts in `rmds.cleanup.<s>`. Remote links are derived from remote dentries at load.
+- The expiry point is the published checkpoint descriptor, version 2, under the existing control-object guard. `rmds.meta.<s>` has no authority of its own.
+- Section 5 replay rule: startup folds the whole WAL tail after `E` into the objects again instead of comparing per-object `seq`. Each key the tail touched ends with the last record's value; the retry state is a join and does not depend on order. The engine restores at the tail without record replay.
+- Section 6.1 (on-demand load and eviction) is not built. Startup loads every directory reachable from the root.

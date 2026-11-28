@@ -216,6 +216,9 @@ pub enum CommandKind {
         cleanup_seq: u64,
     },
     Checkpoint(EngineCheckpoint),
+    /// Write the directory objects changed since the last flush, publish
+    /// the WAL tail as the expiry point and trim. Needs no engine image.
+    Flush,
 }
 #[derive(Clone)]
 pub struct Command {
@@ -251,6 +254,9 @@ pub struct Start {
     pub failure_epoch: u32,
     pub limits: Limits,
     pub operation: u64,
+    /// Keep metadata in directory objects (`design/dirstore.md`) instead of
+    /// full-image checkpoints. A full image converts at its next checkpoint.
+    pub directory_objects: bool,
 }
 
 struct Opened<B> {
@@ -258,6 +264,8 @@ struct Opened<B> {
     repository: SessionRepository<SharedBackend<B>>,
     acquired: AcquiredSessions,
     loaded: Loaded,
+    /// Present once the published descriptor names directory objects.
+    fold: Option<store::dirimage::Fold>,
 }
 
 pub fn rank_owner(membership: Membership) -> Result<RankOwner, StoreError> {
@@ -630,7 +638,17 @@ async fn open<B: Backend + PoolListing + Sync + Send, F: FenceBackend>(
         held.acquired = Some(acquired.clone());
     }
     retry_unknown!(gate, start.creating, bootstrap.validate_ready(&format))?;
-    let (state, records) = retry_unknown!(gate, start.creating, store.load(&opened))?;
+    let objects = opened.checkpoint.as_ref().is_some_and(|d| d.is_objects());
+    let (state, records, fold) = if objects {
+        // The tail is folded into the objects; the engine restores at it.
+        let max_value = start.limits.max_record_bytes;
+        let (state, fold) =
+            retry_unknown!(gate, start.creating, store.load_objects(&opened, max_value))?;
+        (state, Vec::new(), Some(fold))
+    } else {
+        let (state, records) = retry_unknown!(gate, start.creating, store.load(&opened))?;
+        (state, records, None)
+    };
     let rank_sessions = retry_unknown!(gate, start.creating, repository.load_sessions(&acquired))?;
     if format.required_semantics != RecoverySemantics::RetainedTargets3
         || opened.required_semantics != format.required_semantics
@@ -688,6 +706,7 @@ async fn open<B: Backend + PoolListing + Sync + Send, F: FenceBackend>(
         repository,
         acquired,
         loaded,
+        fold,
     })
 }
 
@@ -707,6 +726,25 @@ async fn trim<B: Backend + Sync + Send>(
         let sequences: Vec<_> = (cursor + 1..=end).collect();
         retry_unknown!(gate, false, store.trim(owner, descriptor, &sequences))?;
         cursor = end;
+    }
+    Ok(())
+}
+
+/// Fold committed bodies into the directory-object fold, if there is one.
+fn fold_bodies(
+    fold: &mut Option<store::dirimage::Fold>,
+    first: u64,
+    bodies: &[Bytes],
+) -> Result<(), StoreError> {
+    let Some(fold) = fold else {
+        return Ok(());
+    };
+    for (i, body) in bodies.iter().enumerate() {
+        let record = store::record::decode_record(body).map_err(|_| StoreError::Corrupt)?;
+        fold.fold(first + i as u64, &record).map_err(|e| match e {
+            store::dirimage::FoldError::Store(e) => e,
+            _ => StoreError::Corrupt,
+        })?;
     }
     Ok(())
 }
@@ -794,6 +832,7 @@ pub async fn worker<
                         return Err(StoreError::Corrupt);
                     }
                     tail = committed;
+                    fold_bodies(&mut opened.fold, seq, &records)?;
                     Ok(EventKind::Committed(committed))
                 }
                 CommandKind::AppendBatch { first, bodies } => {
@@ -813,6 +852,7 @@ pub async fn worker<
                         return Err(StoreError::Corrupt);
                     }
                     tail = committed;
+                    fold_bodies(&mut opened.fold, first, &bodies)?;
                     Ok(EventKind::Committed(committed))
                 }
                 CommandKind::TrimInitial => {
@@ -874,6 +914,77 @@ pub async fn worker<
                     opened.acquired.control.revision = revision;
                     Ok(EventKind::Closed { key, cleanup_seq })
                 }
+                CommandKind::Checkpoint(_) | CommandKind::Flush
+                    if start.directory_objects || opened.fold.is_some() =>
+                {
+                    let page = start.limits.trim_keys.max(start.limits.page_keys);
+                    let covered = match (&command.kind, &mut opened.fold) {
+                        (_, Some(fold)) => {
+                            // Every committed record is folded, so the tail is covered
+                            // once the delta is written.
+                            if fold.last_seq() != tail {
+                                return Err(StoreError::Corrupt);
+                            }
+                            let delta = fold.take();
+                            retry_unknown!(&mut gate, false, opened.store.write_delta(&delta))
+                                .inspect_err(|error| tracing::warn!(%error, tail, "directory flush failed"))?;
+                            tail
+                        }
+                        (CommandKind::Checkpoint(state), None) => {
+                            // Conversion: the engine image becomes directory objects.
+                            if state.covered_seq != tail {
+                                return Err(StoreError::Corrupt);
+                            }
+                            let max_value = start.limits.max_record_bytes;
+                            let set = store::dirimage::encode_image(state, 0, max_value)?;
+                            retry_unknown!(
+                                &mut gate,
+                                false,
+                                opened.store.write_image(&set, state.covered_seq)
+                            )
+                            .inspect_err(|error| tracing::warn!(%error, tail, "directory conversion failed"))?;
+                            opened.fold = Some(store::dirimage::Fold::new(state, 0, max_value));
+                            tracing::info!(objects = set.len(), tail, "converted the checkpoint image to directory objects");
+                            tail
+                        }
+                        (_, None) => return Err(StoreError::Corrupt),
+                    };
+                    if descriptor.is_objects() && descriptor.covered_seq == covered {
+                        return Ok(EventKind::Checkpoint(descriptor.clone()));
+                    }
+                    let generation = descriptor
+                        .generation
+                        .checked_add(1)
+                        .ok_or(StoreError::Capacity)?;
+                    let next = store::CheckpointDescriptor::objects(generation, covered);
+                    retry_unknown!(
+                        &mut gate,
+                        false,
+                        opened
+                            .store
+                            .publish_checkpoint(owner, descriptor.generation, &next)
+                    )
+                    .inspect_err(|error| tracing::warn!(%error, generation, tail, "expiry publication failed"))?;
+                    match opened
+                        .store
+                        .collect_checkpoints(owner, CHECKPOINT_COLLECT_BATCH)
+                        .await
+                    {
+                        Ok(removed) if removed > 0 => {
+                            tracing::info!(removed, "collected old checkpoint objects")
+                        }
+                        Ok(_) => {}
+                        Err(StoreError::Fenced) => return Err(StoreError::Fenced),
+                        Err(error) => tracing::warn!(%error, "checkpoint collection failed"),
+                    }
+                    trim(&opened.store, owner, &next, trimmed, page, &mut gate)
+                        .await
+                        .inspect_err(|error| tracing::warn!(%error, generation, trimmed, "expiry trim failed"))?;
+                    trimmed = next.covered_seq;
+                    descriptor = next.clone();
+                    Ok(EventKind::Checkpoint(next))
+                }
+                CommandKind::Flush => Err(StoreError::WrongFormat),
                 CommandKind::Checkpoint(state) => {
                     if state.covered_seq != tail {
                         return Err(StoreError::Corrupt);
@@ -1078,6 +1189,7 @@ mod tests {
                 failure_epoch: 0,
                 limits: Limits::default(),
                 operation: 1,
+                directory_objects: false,
             },
             Gate {
                 rx,
@@ -1326,6 +1438,7 @@ mod tests {
             1,
             16,
             Duration::from_secs(30),
+            false,
         )
         .unwrap();
         let mut sessions = crate::session::SessionMap::default();
@@ -1531,6 +1644,7 @@ mod tests {
             1,
             16,
             Duration::from_secs(30),
+            false,
         )
         .unwrap();
         let mut sessions = crate::session::SessionMap::default();
@@ -1688,6 +1802,7 @@ mod tests {
             1,
             16,
             Duration::from_secs(30),
+            false,
         )
         .unwrap();
         let mut sessions = crate::session::SessionMap::default();
@@ -1732,6 +1847,172 @@ mod tests {
             "collection must not publish OPEN or grants"
         );
         assert!(!server.try_finish_recovery(&mut sessions));
+        task.abort();
+    }
+
+    /// A worker and server in directory-object mode for `incarnation`.
+    /// With `reconnecting`, open sessions remain and recovery is left
+    /// waiting for their clients.
+    async fn running_objects(
+        backend: MemoryBackend,
+        incarnation: u64,
+        reconnecting: bool,
+    ) -> (
+        crate::server::Server,
+        crate::session::SessionMap,
+        mpsc::Receiver<Event>,
+        tokio::task::JoinHandle<()>,
+        watch::Sender<Authority>,
+        (bool, usize, EngineCheckpoint),
+    ) {
+        let (mut start, gate, authority) = start(incarnation, false);
+        start.limits.checkpoint_keep = 2;
+        start.directory_objects = true;
+        let limits = start.limits.clone();
+        let (tx, commands) = mpsc::channel(16);
+        let (events, mut rx) = mpsc::channel(64);
+        let task = tokio::spawn(worker(
+            backend.clone(),
+            start,
+            gate,
+            Fence::new(backend),
+            commands,
+            events,
+        ));
+        let loaded = match event(&mut rx).await.kind {
+            EventKind::Loaded(loaded) => loaded,
+            EventKind::Failed(error) => panic!("load failed: {error:?}"),
+            _ => panic!("unexpected event"),
+        };
+        let facts = (
+            loaded.checkpoint.is_objects(),
+            loaded.records.len(),
+            loaded.state.clone(),
+        );
+        let mut server = crate::server::Server::from_loaded(
+            "a".into(),
+            1,
+            1,
+            *loaded,
+            EngineConfig::default(),
+            &limits,
+            tx,
+            1,
+            1 << 20,
+            Duration::from_secs(3600),
+            true,
+        )
+        .unwrap();
+        let mut sessions = crate::session::SessionMap::default();
+        if !reconnecting {
+            settle(&mut server, &mut sessions, &mut rx).await;
+            assert!(!server.try_finish_recovery(&mut sessions));
+            settle(&mut server, &mut sessions, &mut rx).await;
+            assert!(server.try_finish_recovery(&mut sessions));
+            server.pause_data_work(false);
+            settle(&mut server, &mut sessions, &mut rx).await;
+        }
+        (server, sessions, rx, task, authority, facts)
+    }
+
+    fn mkdirs(
+        server: &mut crate::server::Server,
+        sessions: &mut crate::session::SessionMap,
+        client: u64,
+        tids: std::ops::Range<u64>,
+    ) {
+        for tid in tids {
+            let mut request = proto::MClientRequest::new(tid, proto::MdsOp::MKDIR);
+            request.path = proto::FilePath::new(1, format!("directory{tid}"));
+            request.head.oldest_client_tid = tid;
+            server.handle(sessions, client, proto::ClientMessage::Request(request));
+        }
+    }
+
+    #[tokio::test]
+    async fn directory_objects_convert_flush_and_restart_without_images() {
+        let backend = MemoryBackend::default();
+        let (seed, gate, _seed_authority) = start(1, true);
+        seed_only(&backend, seed, gate).await;
+        // Conversion runs as the first checkpoint after startup.
+        let (mut server, mut sessions, mut rx, task, _authority, first) =
+            running_objects(backend.clone(), 2, false).await;
+        assert!(!first.0);
+        let names = |backend: &MemoryBackend| -> Vec<String> {
+            backend
+                .memory
+                .lock()
+                .unwrap()
+                .objects
+                .keys()
+                .cloned()
+                .collect()
+        };
+        assert!(
+            names(&backend).contains(&"rmds.meta.0".to_string()),
+            "{:?}",
+            names(&backend)
+        );
+
+        let link = Link::default();
+        server.handle_session(
+            &mut sessions,
+            42,
+            Box::new(link.clone()),
+            proto::MClientSession::new(proto::SessionOp::REQUEST_OPEN, 0),
+            vec![],
+        );
+        settle(&mut server, &mut sessions, &mut rx).await;
+        mkdirs(&mut server, &mut sessions, 42, 1..6);
+        settle(&mut server, &mut sessions, &mut rx).await;
+        server.request_checkpoint();
+        settle(&mut server, &mut sessions, &mut rx).await;
+        {
+            let memory = backend.memory.lock().unwrap();
+            let root = &memory.objects["rmds.dir.1"];
+            assert_eq!(root.values.len(), 5, "flushed root entries");
+            // Full images other than the bootstrap seed are gone.
+            let images = memory
+                .objects
+                .keys()
+                .filter(|n| n.starts_with("rmds.checkpoint.0.") && !n.contains(".1."))
+                .count();
+            assert_eq!(images, 0, "{:?}", memory.objects.keys().collect::<Vec<_>>());
+        }
+        // These stay in the WAL only.
+        mkdirs(&mut server, &mut sessions, 42, 6..9);
+        settle(&mut server, &mut sessions, &mut rx).await;
+        let replies = link
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|raw| raw.msg_type == proto::msg_type::CLIENT_REPLY)
+            .count();
+        assert_eq!(replies, 8);
+        task.abort();
+        let _ = task.await;
+
+        // The next owner loads the objects and folds the WAL tail.
+        let (_server, _sessions, _rx, task, _authority, second) =
+            running_objects(backend.clone(), 3, true).await;
+        let (objects, records, state) = second;
+        assert!(objects);
+        assert_eq!(records, 0);
+        let restored = engine::Engine::restore(
+            EngineConfig::default(),
+            engine::MemJournal::at_seq(state.covered_seq, false),
+            state,
+        )
+        .unwrap();
+        for tid in 1..9 {
+            assert!(
+                restored
+                    .lookup_name(1, format!("directory{tid}").as_bytes())
+                    .is_some(),
+                "directory{tid} after restart"
+            );
+        }
         task.abort();
     }
 

@@ -18,7 +18,8 @@ use engine::durability::{
 use engine::ino::InoAllocState;
 use engine::inode::{Dentry, DentryKey, InodeCore, SnapRealmNode};
 use engine::journal::{
-    ClientFlush, CompletedRequest, DentryLink, DentryUpdate, JournalRecord, RecordKind,
+    ClientFlush, CompletedRequest, DentryLink, DentryUpdate, InodeLocation, JournalRecord,
+    RecordKind,
 };
 use engine::types::{ClientId, DirStat, FileLayout, InoRange, Quota, Rstat, Timestamp, XattrMap};
 
@@ -222,8 +223,12 @@ fn encode_record_version(record: &JournalRecord, semantics: RecoverySemantics) -
         buf.put_u32_le(mv.src);
         buf.put_u32_le(mv.dst);
     }
-    // Optional schema-3 trailer. Absent on older records so replay stays compatible.
-    if record.metadata_txn_id.is_some() || record.metadata_plan_digest.is_some() {
+    // Schema-3 tail. Fields are appended in a fixed order and always written,
+    // so a v3 reader decodes the fields it knows and ignores the rest
+    // (Ceph `DECODE_FINISH` skips the unread remainder of a frame).
+    // Legacy2 fixtures keep their frozen bytes.
+    if semantics != RecoverySemantics::Legacy2 {
+        // 1. Metadata transaction stamp: `u8 1`, `u8 flags`, then the fields.
         put_u8(&mut buf, 1);
         let mut flags = 0u8;
         if record.metadata_txn_id.is_some() {
@@ -239,6 +244,8 @@ fn encode_record_version(record: &JournalRecord, semantics: RecoverySemantics) -
         if let Some(digest) = record.metadata_plan_digest {
             buf.put_u64_le(digest);
         }
+        // 2. Primary location of each inode image (design/dirstore.md section 3).
+        put_vec(&mut buf, &record.inode_locations, put_inode_location);
     }
     encode_finish(&mut buf, s);
     buf.freeze()
@@ -288,29 +295,29 @@ pub fn decode_record(buf: &Bytes) -> Result<JournalRecord, DecodeError> {
     } else {
         None
     };
-    let (metadata_txn_id, metadata_plan_digest) = if b.is_empty() {
-        (None, None)
-    } else {
+    // Schema-3 tail: each field is optional at the end of the frame. Bytes
+    // after the last known field belong to a newer writer and are skipped.
+    let (mut metadata_txn_id, mut metadata_plan_digest) = (None, None);
+    let mut inode_locations = Vec::new();
+    if !b.is_empty() {
         let tag = get_u8(&mut b, "MetadataTxnStamp")?;
         if tag != 1 {
             return Err(invalid("MetadataTxnStamp", "missing payload"));
         }
         let flags = get_u8(&mut b, "MetadataTxnStamp")?;
-        let metadata_txn_id = if flags & 1 != 0 {
-            Some(get_u64(&mut b)?)
-        } else {
-            None
-        };
-        let metadata_plan_digest = if flags & 2 != 0 {
-            Some(get_u64(&mut b)?)
-        } else {
-            None
-        };
-        if !b.is_empty() {
-            return Err(invalid("JournalRecord", "trailing bytes"));
+        if flags & 1 != 0 {
+            metadata_txn_id = Some(get_u64(&mut b)?);
         }
-        (metadata_txn_id, metadata_plan_digest)
-    };
+        if flags & 2 != 0 {
+            metadata_plan_digest = Some(get_u64(&mut b)?);
+        }
+    }
+    if !b.is_empty() {
+        inode_locations = get_vec(&mut b, get_inode_location)?;
+        if !inode_locations.is_empty() && inode_locations.len() != inodes.len() {
+            return Err(invalid("InodeLocation", "count differs from inode images"));
+        }
+    }
     Ok(JournalRecord {
         recovery_semantics,
         kind,
@@ -327,7 +334,36 @@ pub fn decode_record(buf: &Bytes) -> Result<JournalRecord, DecodeError> {
         shard_move,
         metadata_txn_id,
         metadata_plan_digest,
+        inode_locations,
     })
+}
+
+fn put_inode_location(buf: &mut BytesMut, location: &InodeLocation) {
+    let start = encode_start(buf, 1, 1);
+    match location {
+        InodeLocation::Root => put_u8(buf, 0),
+        InodeLocation::Primary { dir, name } => {
+            put_u8(buf, 1);
+            buf.put_u64_le(*dir);
+            put_blob(buf, name);
+        }
+        InodeLocation::Stray => put_u8(buf, 2),
+    }
+    encode_finish(buf, start);
+}
+
+fn get_inode_location(buf: &mut Bytes) -> Result<InodeLocation, DecodeError> {
+    let mut frame = get_frame(buf, 1, "InodeLocation")?;
+    let b = &mut frame;
+    match get_u8(b, "InodeLocation")? {
+        0 => Ok(InodeLocation::Root),
+        1 => Ok(InodeLocation::Primary {
+            dir: get_u64(b)?,
+            name: get_blob(b, "InodeLocation name")?,
+        }),
+        2 => Ok(InodeLocation::Stray),
+        _ => Err(invalid("InodeLocation", "unknown kind")),
+    }
 }
 
 // ------------------------------------------------------------------
