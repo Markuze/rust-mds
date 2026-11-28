@@ -217,8 +217,16 @@ pub struct Limits {
     pub max_wal_keys: u64,
     pub max_wal_bytes: usize,
     pub page_keys: usize,
+    /// Most WAL keys removed by one trim operation. A long WAL needs a large
+    /// value: each operation also reads the control attributes.
+    pub trim_keys: usize,
     pub max_checkpoint_bytes: usize,
     pub max_checkpoint_generations: u64,
+    /// Newest checkpoint generations kept by `collect_checkpoints`. Zero
+    /// disables collection. With collection on, the generation number is not
+    /// capped, because it grows for the life of the filesystem. The backlog
+    /// check on listed objects still bounds retained space.
+    pub checkpoint_keep: u64,
 }
 
 impl Default for Limits {
@@ -230,8 +238,10 @@ impl Default for Limits {
             max_wal_keys: 4096,
             max_wal_bytes: 64 << 20,
             page_keys: 16,
+            trim_keys: 16,
             max_checkpoint_bytes: 64 << 20,
             max_checkpoint_generations: 64,
+            checkpoint_keep: 0,
         }
     }
 }
@@ -694,7 +704,10 @@ impl<B: Backend> StableStore<B> {
         if covered_seq > current.tail {
             return Err(StoreError::GuardRejected);
         }
-        if generation == 0 || generation > self.limits.max_checkpoint_generations {
+        if generation == 0
+            || (self.limits.checkpoint_keep == 0
+                && generation > self.limits.max_checkpoint_generations)
+        {
             return Err(StoreError::Capacity);
         }
         let name = format!(
@@ -741,6 +754,137 @@ impl<B: Backend> StableStore<B> {
             manifest_name,
             manifest_checksum: framing::content_checksum(&manifest)?,
         })
+    }
+
+    /// Delete checkpoint objects that no recovery can read again.
+    ///
+    /// Recovery reads only the published checkpoint. Each checkpoint is a
+    /// full image, and publication is guarded by owner and generation. So
+    /// publication retires every earlier generation. This function keeps the
+    /// newest `limits.checkpoint_keep` generations up to the published one,
+    /// and it removes an older-epoch object that sits at or above the
+    /// published generation (an orphan of a fenced owner). It never removes
+    /// an object of the published epoch above the published generation. That
+    /// object may be the live owner's next write.
+    ///
+    /// Generation 1 is never removed. The bootstrap format object lists the
+    /// seed checkpoint as a dependency of its Ready marker, and
+    /// `validate_ready` fails with `MissingState` if it is gone.
+    ///
+    /// The caller must be the current owner. A fenced owner gets `Fenced`.
+    /// At most `max_deletes` objects go per call. Returns the count removed.
+    pub async fn collect_checkpoints(
+        &self,
+        owner: OwnerToken,
+        max_deletes: usize,
+    ) -> Result<usize, StoreError>
+    where
+        B: crate::backend::PoolListing,
+    {
+        self.no_pending()?;
+        let keep = self.limits.checkpoint_keep;
+        if keep == 0 || max_deletes == 0 {
+            return Ok(0);
+        }
+        let current = self.inspect_frozen().await?;
+        if current.owner != owner {
+            return Err(StoreError::Fenced);
+        }
+        let Some(published) = &current.checkpoint else {
+            return Ok(0);
+        };
+        let (published_epoch, published_generation) =
+            checkpoint_object_id(published.manifest_name.as_bytes()).ok_or(StoreError::Corrupt)?;
+        let floor = published_generation.saturating_add(1).saturating_sub(keep);
+        let doomed = self
+            .list_checkpoint_objects(max_deletes, |epoch, generation| {
+                epoch <= published_epoch
+                    && generation > 1
+                    && (generation < floor
+                        || (epoch < published_epoch && generation >= published_generation))
+            })
+            .await?;
+        let mut removed = 0;
+        // Manifests go first. A state object without a manifest is an orphan
+        // that a later pass removes. The reverse would leave a manifest that
+        // points at a missing state object.
+        for name in doomed
+            .iter()
+            .filter(|n| n.ends_with(b".manifest"))
+            .chain(doomed.iter().filter(|n| n.ends_with(b".state")))
+        {
+            let name = std::str::from_utf8(name).map_err(|_| StoreError::Corrupt)?;
+            let mut op = ObjectOperation::new();
+            op.remove();
+            match self.operate(name, op).await {
+                // A missing object is already collected.
+                Ok(_) | Err(StoreError::MissingState) => removed += 1,
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(removed)
+    }
+
+    /// Names of checkpoint objects for which `select(epoch, generation)` holds.
+    /// Stops listing once `limit` names are selected.
+    async fn list_checkpoint_objects(
+        &self,
+        limit: usize,
+        select: impl Fn(u64, u64) -> bool,
+    ) -> Result<Vec<Vec<u8>>, StoreError>
+    where
+        B: crate::backend::PoolListing,
+    {
+        use std::time::{Duration, Instant};
+        let mut cursor = None;
+        let mut names = Vec::new();
+        let mut restarts = 0;
+        let started = Instant::now();
+        for _ in 0..4096 {
+            if started.elapsed() > Duration::from_secs(60) {
+                return Err(StoreError::Capacity);
+            }
+            let page = match self.backend.list_pool_page(cursor.clone(), 64, 65536).await {
+                Ok(page) => page,
+                Err(osdc::PoolListError::MapChanged) if restarts < 4 => {
+                    restarts += 1;
+                    cursor = None;
+                    names.clear();
+                    continue;
+                }
+                Err(osdc::PoolListError::Unsupported) => {
+                    return Err(StoreError::UnsupportedVersion);
+                }
+                Err(osdc::PoolListError::Io(osdc::OpError::Blocklisted)) => {
+                    return Err(StoreError::Fenced);
+                }
+                Err(_) => return Err(StoreError::Io),
+            };
+            if page.objects.len() > 64 {
+                return Err(StoreError::Capacity);
+            }
+            for object in page.objects {
+                if !object.namespace.is_empty() {
+                    continue;
+                }
+                if let Some((epoch, generation)) = checkpoint_object_id(&object.name)
+                    && select(epoch, generation)
+                {
+                    names.push(object.name);
+                    if names.len() >= limit {
+                        return Ok(names);
+                    }
+                }
+            }
+            if page.next.is_some() && page.next == cursor {
+                return Err(StoreError::Corrupt);
+            }
+            cursor = page.next;
+            if cursor.is_none() {
+                return Ok(names);
+            }
+        }
+        Err(StoreError::Capacity)
     }
 
     async fn check_checkpoint_backlog(&self, planned: [&str; 2]) -> Result<(), StoreError>
@@ -970,7 +1114,7 @@ impl<B: Backend> StableStore<B> {
         sequences: &[u64],
     ) -> Result<(), StoreError> {
         self.no_pending()?;
-        if sequences.len() > self.limits.page_keys
+        if sequences.len() > self.limits.trim_keys.max(self.limits.page_keys)
             || sequences
                 .iter()
                 .any(|s| *s == 0 || *s > descriptor.covered_seq)
@@ -1013,6 +1157,19 @@ impl<B: Backend> StableStore<B> {
             Ok(())
         }
     }
+}
+
+/// Parse `rmds.checkpoint.0.{epoch}.{generation}.{state|manifest}`.
+fn checkpoint_object_id(name: &[u8]) -> Option<(u64, u64)> {
+    let rest = std::str::from_utf8(name)
+        .ok()?
+        .strip_prefix("rmds.checkpoint.0.")?;
+    let (epoch, rest) = rest.split_once('.')?;
+    let (generation, kind) = rest.split_once('.')?;
+    if kind != "state" && kind != "manifest" {
+        return None;
+    }
+    Some((epoch.parse().ok()?, generation.parse().ok()?))
 }
 
 pub(crate) fn guards(
@@ -1371,9 +1528,16 @@ mod tests {
             let exists = memory.objects.contains_key(name);
             let mut object = memory.objects.get(name).cloned().unwrap_or_default();
             let mut reply = OpReply::default();
+            let mut deleted = false;
             for o in &operation.ops {
                 let mut out = Bytes::new();
                 match o.op {
+                    op::DELETE => {
+                        if !exists {
+                            return Err(StoreError::MissingState);
+                        }
+                        deleted = true;
+                    }
                     op::CREATE => {
                         if exists && o.flags & ops::op_flags::EXCL != 0 {
                             return Err(StoreError::AlreadyExists);
@@ -1512,7 +1676,11 @@ mod tests {
             }
             if operation.has_write() {
                 // Commit the private image only after all guards succeed.
-                memory.objects.insert(name.to_owned(), object);
+                if deleted {
+                    memory.objects.remove(name);
+                } else {
+                    memory.objects.insert(name.to_owned(), object);
+                }
                 memory.writes += 1;
                 if memory.lose_reply || memory.lose_at_write == Some(memory.writes) {
                     memory.lose_reply = false;
@@ -1663,6 +1831,71 @@ mod tests {
                 engine::journal::RecordKind::Rename,
             )),
         ]
+    }
+
+    #[test]
+    fn g5_bodies_append_through_the_wal_and_streams_commit_apart() {
+        use engine::concurrent::{
+            CREATE_BYTES, STREAM_FLUSH, STREAM_NAMESPACE, Scheduler, StreamJournals,
+        };
+
+        let mut sched = Scheduler::new();
+        let mut logs = StreamJournals::new();
+        sched.submit(sched.plan_create(1, 1, b"a", 10));
+        sched.submit(sched.plan_create(2, 1, b"b", 11));
+        sched.submit(sched.plan_flush(3, 50));
+        assert_eq!(sched.executing(), 3);
+        sched.journal_with(&mut logs);
+        let namespace: Vec<Bytes> = logs
+            .records(STREAM_NAMESPACE)
+            .iter()
+            .map(crate::record::encode_record)
+            .collect();
+        let flush: Vec<Bytes> = logs
+            .records(STREAM_FLUSH)
+            .iter()
+            .map(crate::record::encode_record)
+            .collect();
+        assert_eq!(namespace.len(), 2);
+        assert_eq!(flush.len(), 1);
+
+        let (_namespace_backend, mut namespace_store) = fixture();
+        let (_flush_backend, mut flush_store) = fixture();
+        assert_eq!(
+            run(namespace_store.append(owner(), 0, [9; 16], &namespace)),
+            Ok(2)
+        );
+        assert_eq!(run(flush_store.append(owner(), 0, [8; 16], &flush)), Ok(1));
+
+        let flush_opened = run(flush_store.inspect_frozen()).unwrap();
+        let flush_tail = run(flush_store.load_tail(&flush_opened)).unwrap();
+        assert_eq!(flush_tail.len(), 1);
+        sched.durable(STREAM_FLUSH, flush_tail.len() as u64);
+        assert!(sched.published(3));
+        assert!(!sched.published(1));
+        assert_eq!(sched.dir(1).unwrap().rfiles, 0);
+
+        let namespace_opened = run(namespace_store.inspect_frozen()).unwrap();
+        let namespace_tail = run(namespace_store.load_tail(&namespace_opened)).unwrap();
+        assert_eq!(namespace_tail.len(), 2);
+        sched.durable(STREAM_NAMESPACE, namespace_tail.len() as u64);
+        assert!(sched.published(1) && sched.published(2));
+        assert_eq!(sched.dir(1).unwrap().rstat.rfiles, 2);
+        assert_eq!(sched.dir(1).unwrap().rstat.rbytes, 2 * CREATE_BYTES);
+        assert_eq!(sched.dir(1).unwrap().rstat.rctime.sec, 2);
+
+        let mut recovered = Scheduler::new();
+        for (index, (_seq, body)) in namespace_tail.iter().enumerate() {
+            let record = crate::record::decode_record(body).expect("wal body");
+            let id = (index + 1) as u64;
+            recovered.replay_record(id, STREAM_NAMESPACE, &record);
+            recovered.replay_record(id, STREAM_NAMESPACE, &record);
+        }
+        assert_eq!(recovered.dir(1).unwrap().rstat, sched.dir(1).unwrap().rstat);
+        assert_eq!(recovered.dir(1).unwrap().names.len(), 2);
+        let inos: std::collections::BTreeSet<_> =
+            recovered.dir(1).unwrap().names.values().copied().collect();
+        assert_eq!(inos.len(), 2);
     }
 
     #[test]
@@ -2666,6 +2899,245 @@ mod tests {
         assert_eq!(
             run(store.load_checkpoint_bytes(&new)),
             Ok(Bytes::from_static(b"new"))
+        );
+    }
+
+    fn collecting_store(backend: &TestBackend, keep: u64) -> StableStore<TestBackend> {
+        let limits = Limits {
+            checkpoint_keep: keep,
+            max_checkpoint_generations: 8,
+            ..Limits::default()
+        };
+        StableStore::new(backend.clone(), identity(), limits).unwrap()
+    }
+
+    fn checkpoint_objects(backend: &TestBackend) -> Vec<String> {
+        backend
+            .0
+            .lock()
+            .unwrap()
+            .objects
+            .keys()
+            .filter(|name| name.starts_with("rmds.checkpoint.0."))
+            .cloned()
+            .collect()
+    }
+
+    /// Write and publish generations `first..=last` for `owner`.
+    fn publish_generations(
+        store: &StableStore<TestBackend>,
+        owner: OwnerToken,
+        first: u64,
+        last: u64,
+    ) -> CheckpointDescriptor {
+        let mut published = None;
+        for generation in first..=last {
+            let state = Bytes::from(format!("state {generation}"));
+            // Coverage never moves back.
+            let covered = run(store.inspect_frozen())
+                .unwrap()
+                .checkpoint
+                .map_or(0, |c| c.covered_seq);
+            let descriptor =
+                run(store.write_checkpoint_bytes(owner, generation, covered, &state)).unwrap();
+            run(store.publish_checkpoint(owner, generation - 1, &descriptor)).unwrap();
+            published = Some(descriptor);
+        }
+        published.unwrap()
+    }
+
+    fn open_next_owner(store: &StableStore<TestBackend>) -> OwnerToken {
+        let expected = run(store.inspect_control()).unwrap();
+        let mut next = owner();
+        next.shard_epoch += 1;
+        next.incarnation += 1;
+        next.gid += 1;
+        run(store.open(
+            &expected,
+            next,
+            writer(next),
+            FencedWriter {
+                writer: expected.writer.clone(),
+                verified_osd_epoch: 55,
+            },
+        ))
+        .unwrap();
+        next
+    }
+
+    #[test]
+    fn collection_keeps_the_newest_generations_and_the_published_one() {
+        let (backend, _) = fixture();
+        let store = collecting_store(&backend, 2);
+        let published = publish_generations(&store, owner(), 1, 5);
+        assert_eq!(checkpoint_objects(&backend).len(), 10);
+        // Generation 1 is the bootstrap seed and stays. Generations 2 and 3 go.
+        assert_eq!(run(store.collect_checkpoints(owner(), 100)), Ok(4));
+        assert_eq!(
+            checkpoint_objects(&backend),
+            [
+                "rmds.checkpoint.0.1.1.manifest",
+                "rmds.checkpoint.0.1.1.state",
+                "rmds.checkpoint.0.1.4.manifest",
+                "rmds.checkpoint.0.1.4.state",
+                "rmds.checkpoint.0.1.5.manifest",
+                "rmds.checkpoint.0.1.5.state",
+            ]
+        );
+        let opened = run(store.inspect_frozen()).unwrap();
+        assert_eq!(opened.checkpoint, Some(published.clone()));
+        assert_eq!(
+            run(store.load_checkpoint_bytes(&published)),
+            Ok(Bytes::from_static(b"state 5"))
+        );
+        assert_eq!(run(store.collect_checkpoints(owner(), 100)), Ok(0));
+    }
+
+    #[test]
+    fn collection_is_off_by_default_and_without_a_published_checkpoint() {
+        let (backend, store) = fixture();
+        assert_eq!(run(store.collect_checkpoints(owner(), 100)), Ok(0));
+        let keeping = collecting_store(&backend, 2);
+        run(keeping.write_checkpoint_bytes(owner(), 1, 0, &Bytes::from_static(b"orphan"))).unwrap();
+        assert_eq!(run(keeping.collect_checkpoints(owner(), 100)), Ok(0));
+        assert_eq!(checkpoint_objects(&backend).len(), 2);
+        // Keep zero never deletes, even with a published checkpoint.
+        let (backend, _) = fixture();
+        let plain = collecting_store(&backend, 0);
+        publish_generations(&plain, owner(), 1, 2);
+        assert_eq!(run(plain.collect_checkpoints(owner(), 100)), Ok(0));
+        assert_eq!(checkpoint_objects(&backend).len(), 4);
+    }
+
+    #[test]
+    fn collection_never_removes_an_unpublished_newer_generation() {
+        let (backend, _) = fixture();
+        let store = collecting_store(&backend, 1);
+        publish_generations(&store, owner(), 1, 3);
+        run(store.write_checkpoint_bytes(owner(), 4, 0, &Bytes::from_static(b"unpublished")))
+            .unwrap();
+        run(store.collect_checkpoints(owner(), 100)).unwrap();
+        let left = checkpoint_objects(&backend);
+        assert!(left.contains(&"rmds.checkpoint.0.1.3.state".to_owned()));
+        assert!(left.contains(&"rmds.checkpoint.0.1.4.state".to_owned()));
+        // Seed generation 1, published generation 3 and unpublished generation 4.
+        assert_eq!(left.len(), 6);
+    }
+
+    #[test]
+    fn collection_is_bounded_and_resumes() {
+        let (backend, _) = fixture();
+        let store = collecting_store(&backend, 1);
+        publish_generations(&store, owner(), 1, 4);
+        assert_eq!(run(store.collect_checkpoints(owner(), 3)), Ok(3));
+        assert_eq!(checkpoint_objects(&backend).len(), 5);
+        assert_eq!(run(store.collect_checkpoints(owner(), 3)), Ok(1));
+        assert_eq!(checkpoint_objects(&backend).len(), 4);
+    }
+
+    #[test]
+    fn collection_removes_orphans_of_older_owner_epochs() {
+        let (backend, _) = fixture();
+        let store = collecting_store(&backend, 2);
+        publish_generations(&store, owner(), 1, 2);
+        // The old owner wrote generation 3 and lost ownership before publishing.
+        run(store.write_checkpoint_bytes(owner(), 3, 0, &Bytes::from_static(b"orphan"))).unwrap();
+        let next = open_next_owner(&store);
+        // The new owner has not published yet. Older generations stay.
+        assert_eq!(run(store.collect_checkpoints(next, 100)), Ok(0));
+        assert_eq!(checkpoint_objects(&backend).len(), 6);
+        publish_generations(&store, next, 3, 3);
+        // The orphan of epoch 1 goes. Generation 1 is the seed and stays.
+        assert_eq!(run(store.collect_checkpoints(next, 100)), Ok(2));
+        assert_eq!(
+            checkpoint_objects(&backend),
+            [
+                "rmds.checkpoint.0.1.1.manifest",
+                "rmds.checkpoint.0.1.1.state",
+                "rmds.checkpoint.0.1.2.manifest",
+                "rmds.checkpoint.0.1.2.state",
+                "rmds.checkpoint.0.2.3.manifest",
+                "rmds.checkpoint.0.2.3.state",
+            ]
+        );
+    }
+
+    #[test]
+    fn collection_keeps_every_object_the_ready_marker_depends_on() {
+        let backend = TestBackend::default();
+        let bootstrap = crate::bootstrap::BootstrapStore::new(backend.clone(), identity());
+        let preparing = run(bootstrap.begin_bootstrap(bootstrap_plan(), writer(owner()))).unwrap();
+        run(bootstrap.resume_bootstrap(&preparing, owner())).unwrap();
+        let ready = run(bootstrap.publish_ready(&preparing)).unwrap();
+        run(bootstrap.validate_ready(&ready)).unwrap();
+        // The seed object is Legacy2. Publication needs the retained-targets
+        // semantics, so set it on the control object as an upgrade would.
+        {
+            let mut memory = backend.0.lock().unwrap();
+            let object = memory.objects.get_mut(OBJECT).unwrap();
+            let mut authority = Authority::decode(&object.attrs[AUTHORITY]).unwrap();
+            authority.required_semantics = RecoverySemantics::RetainedTargets3;
+            object
+                .attrs
+                .insert(AUTHORITY.to_owned(), authority.encode().unwrap());
+        }
+        let store = collecting_store(&backend, 1);
+        publish_generations(&store, owner(), 2, 6);
+        assert!(run(store.collect_checkpoints(owner(), 100)).unwrap() > 0);
+        // A restart validates the Ready marker again. The seed checkpoint
+        // must still be there.
+        run(bootstrap.validate_ready(&ready)).unwrap();
+    }
+
+    #[test]
+    fn a_fenced_owner_cannot_collect() {
+        let (backend, _) = fixture();
+        let store = collecting_store(&backend, 1);
+        publish_generations(&store, owner(), 1, 3);
+        open_next_owner(&store);
+        let before = checkpoint_objects(&backend);
+        assert_eq!(
+            run(store.collect_checkpoints(owner(), 100)),
+            Err(StoreError::Fenced)
+        );
+        assert_eq!(checkpoint_objects(&backend), before);
+    }
+
+    #[test]
+    fn an_already_missing_object_does_not_fail_collection() {
+        let (backend, _) = fixture();
+        let store = collecting_store(&backend, 1);
+        publish_generations(&store, owner(), 1, 3);
+        // A previous pass lost its reply after the delete.
+        backend
+            .0
+            .lock()
+            .unwrap()
+            .objects
+            .remove("rmds.checkpoint.0.1.2.state");
+        // Only the manifest of generation 2 is left to remove.
+        assert_eq!(run(store.collect_checkpoints(owner(), 100)), Ok(1));
+        assert_eq!(checkpoint_objects(&backend).len(), 4);
+    }
+
+    #[test]
+    fn the_generation_number_cap_does_not_stop_a_collecting_store() {
+        let (backend, _) = fixture();
+        // The listed-object backlog cap is 16. Twenty generations pass
+        // because each pass removes the old ones.
+        let store = collecting_store(&backend, 2);
+        for generation in 1..=20u64 {
+            run(store.collect_checkpoints(owner(), 100)).unwrap();
+            publish_generations(&store, owner(), generation, generation);
+        }
+        // The seed plus three generations.
+        assert!(checkpoint_objects(&backend).len() <= 8);
+        // Without collection the same limits stop after generation eight.
+        let plain_backend = fixture().0;
+        let plain = collecting_store(&plain_backend, 0);
+        assert_eq!(
+            run(plain.write_checkpoint_bytes(owner(), 9, 0, &Bytes::new())),
+            Err(StoreError::Capacity)
         );
     }
 

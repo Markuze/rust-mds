@@ -29,6 +29,10 @@ use crate::persistence::{self, Authority};
 use crate::server::{RecoveryFence, Server, WireDispatch};
 use crate::session::{ClientLink, MAX_SESSIONS, SessionMap};
 
+/// Data jobs (size recovery, purge, truncate) in flight at once. The control
+/// queue bounds the real number through `Server::job_slots` (at most 64).
+const MAX_DATA_JOBS: usize = 64;
+
 /// The Ceph version string reported in `sys_info`. Rook compares it with the image's
 /// `ceph --version` (F-ADM-116); it matches the dev cluster's packages for now.
 const CEPH_VERSION: &str = "ceph version 20.2.0 (69f84cc2651aa259a15bc192ddaabd3baba07489) tentacle (stable - RelWithDebInfo)";
@@ -318,7 +322,13 @@ pub async fn run(cfg: Config) -> Result<()> {
                     d.pending_send_fault = Some(fault);
                 }
             }
-            ev = msgr_events.recv() => {
+            // Backpressure: a held queue above half of its budget stops the
+            // read of messenger events. The bounded messenger queue then
+            // stops the connection readers, and TCP slows the clients.
+            // Recovery keeps the read open: reconnect must pass held requests.
+            ev = msgr_events.recv(), if !d.is_serving()
+                || (d.held.len() < MAX_HELD_MESSAGES / 2
+                    && d.held_bytes < MAX_HELD_BYTES / 2) => {
                 let ev = ev.ok_or_else(|| anyhow!("messenger stopped"))?;
                 d.on_msgr_event(ev);
             }
@@ -520,6 +530,8 @@ impl Daemon {
             mkfs_stamp: engine::Timestamp::new(denc::UTime::now().sec, denc::UTime::now().nsec),
             max_record_bytes: self.persistence_config.limits.max_record_bytes
                 - store::framing::OVERHEAD,
+            journal_pipeline_depth: self.persistence_config.journal_pipeline_depth,
+            metadata_txn_mode: self.persistence_config.metadata_txn_mode,
             ..Default::default()
         };
         self.next_operation += 1;
@@ -742,12 +754,27 @@ impl Daemon {
         if !self.data_work_allowed() {
             return;
         }
+        if let Some(server) = &mut self.server {
+            // Deliver results that waited for a free control slot.
+            for (id, attempt) in &mut self.jobs {
+                if !attempt.active
+                    && !attempt.submitted
+                    && let Some(Ok(result)) = &attempt.completion
+                    && server.has_job(*id)
+                    && server.input_capacity(64, true)
+                {
+                    attempt.submitted = true;
+                    server.lifecycle_completed(*id, result.clone());
+                }
+            }
+        }
         let Some(server) = &self.server else {
             return;
         };
         let owner = server.owner();
         self.jobs.retain(|id, _| server.has_job(*id));
         let mut active = self.jobs.values().filter(|job| job.active).count();
+        let slots = server.job_slots();
         for intent in server.ready_jobs() {
             if self.jobs.len() >= 1024 && !self.jobs.contains_key(&intent.id) {
                 break;
@@ -768,8 +795,10 @@ impl Daemon {
             }
             if attempt.active
                 || attempt.submitted
+                || matches!(attempt.completion, Some(Ok(_)))
                 || attempt.retry_at > Instant::now()
-                || active >= 4
+                || active >= MAX_DATA_JOBS
+                || active >= slots
             {
                 continue;
             }
@@ -1218,8 +1247,12 @@ impl Daemon {
                 match result {
                     Ok(result) => {
                         attempt.completion = Some(Ok(result.clone()));
-                        attempt.submitted = true;
-                        server.lifecycle_completed(id, result);
+                        // A full control queue keeps the result here.
+                        // `drive_jobs` delivers it when a slot is free.
+                        if server.input_capacity(64, true) {
+                            attempt.submitted = true;
+                            server.lifecycle_completed(id, result);
+                        }
                     }
                     Err(error) => {
                         attempt.completion = Some(Err(error.clone()));
@@ -2057,6 +2090,14 @@ mod tests {
                         store::record::decode_record(&body).unwrap();
                         tail = seq;
                         E::Committed(seq)
+                    }
+                    C::AppendBatch { first, bodies } => {
+                        assert_eq!(first, tail + 1);
+                        for body in &bodies {
+                            store::record::decode_record(body).unwrap();
+                        }
+                        tail = first + bodies.len() as u64 - 1;
+                        E::Committed(tail)
                     }
                     C::Open(identity) => {
                         let key = *keys.entry(identity.client).or_insert_with(|| {

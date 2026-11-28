@@ -112,6 +112,7 @@ fn encode_checkpoint_bounded_version(
     }
     budget.jobs(&state.jobs)?;
     budget.count(state.cleanup_receipts.len(), 64)?;
+    budget.count(state.stream_coverage.len(), 16)?;
     let bytes = encode_checkpoint_version(state, semantics);
     if bytes.len() > max_bytes {
         return Err(crate::stable::StoreError::Capacity);
@@ -221,6 +222,24 @@ fn encode_record_version(record: &JournalRecord, semantics: RecoverySemantics) -
         buf.put_u32_le(mv.src);
         buf.put_u32_le(mv.dst);
     }
+    // Optional schema-3 trailer. Absent on older records so replay stays compatible.
+    if record.metadata_txn_id.is_some() || record.metadata_plan_digest.is_some() {
+        put_u8(&mut buf, 1);
+        let mut flags = 0u8;
+        if record.metadata_txn_id.is_some() {
+            flags |= 1;
+        }
+        if record.metadata_plan_digest.is_some() {
+            flags |= 2;
+        }
+        put_u8(&mut buf, flags);
+        if let Some(id) = record.metadata_txn_id {
+            buf.put_u64_le(id);
+        }
+        if let Some(digest) = record.metadata_plan_digest {
+            buf.put_u64_le(digest);
+        }
+    }
     encode_finish(&mut buf, s);
     buf.freeze()
 }
@@ -269,6 +288,29 @@ pub fn decode_record(buf: &Bytes) -> Result<JournalRecord, DecodeError> {
     } else {
         None
     };
+    let (metadata_txn_id, metadata_plan_digest) = if b.is_empty() {
+        (None, None)
+    } else {
+        let tag = get_u8(&mut b, "MetadataTxnStamp")?;
+        if tag != 1 {
+            return Err(invalid("MetadataTxnStamp", "missing payload"));
+        }
+        let flags = get_u8(&mut b, "MetadataTxnStamp")?;
+        let metadata_txn_id = if flags & 1 != 0 {
+            Some(get_u64(&mut b)?)
+        } else {
+            None
+        };
+        let metadata_plan_digest = if flags & 2 != 0 {
+            Some(get_u64(&mut b)?)
+        } else {
+            None
+        };
+        if !b.is_empty() {
+            return Err(invalid("JournalRecord", "trailing bytes"));
+        }
+        (metadata_txn_id, metadata_plan_digest)
+    };
     Ok(JournalRecord {
         recovery_semantics,
         kind,
@@ -283,6 +325,8 @@ pub fn decode_record(buf: &Bytes) -> Result<JournalRecord, DecodeError> {
         lifecycle_intents,
         completed_jobs,
         shard_move,
+        metadata_txn_id,
+        metadata_plan_digest,
     })
 }
 
@@ -756,7 +800,7 @@ fn get_ino_range(buf: &mut Bytes) -> Result<InoRange, DecodeError> {
     })
 }
 
-fn put_ino_alloc(buf: &mut BytesMut, s: &InoAllocState) {
+pub(crate) fn put_ino_alloc(buf: &mut BytesMut, s: &InoAllocState) {
     let start = encode_start(buf, 1, 1);
     put_vec(buf, &s.free, put_ino_range);
     put_vec(buf, &s.delegated, |b, (c, r)| {
@@ -767,7 +811,7 @@ fn put_ino_alloc(buf: &mut BytesMut, s: &InoAllocState) {
     encode_finish(buf, start);
 }
 
-fn get_ino_alloc(buf: &mut Bytes) -> Result<InoAllocState, DecodeError> {
+pub(crate) fn get_ino_alloc(buf: &mut Bytes) -> Result<InoAllocState, DecodeError> {
     let mut frame = get_frame(buf, 1, "InoAllocState")?;
     let buf = &mut frame;
     let free = get_vec(buf, get_ino_range)?;
@@ -780,7 +824,11 @@ fn get_ino_alloc(buf: &mut Bytes) -> Result<InoAllocState, DecodeError> {
     })
 }
 
-fn put_completed_request(buf: &mut BytesMut, c: &CompletedRequest, semantics: RecoverySemantics) {
+pub(crate) fn put_completed_request(
+    buf: &mut BytesMut,
+    c: &CompletedRequest,
+    semantics: RecoverySemantics,
+) {
     let version = if semantics == RecoverySemantics::Legacy2 {
         1
     } else {
@@ -800,7 +848,7 @@ fn put_completed_request(buf: &mut BytesMut, c: &CompletedRequest, semantics: Re
     encode_finish(buf, start);
 }
 
-fn get_completed_request(
+pub(crate) fn get_completed_request(
     buf: &mut Bytes,
     semantics: RecoverySemantics,
 ) -> Result<CompletedRequest, DecodeError> {
@@ -941,7 +989,7 @@ fn get_session_key(b: &mut Bytes) -> Result<SessionKey, DecodeError> {
     })
 }
 
-fn put_lifecycle(b: &mut BytesMut, job: &LifecycleIntent) {
+pub(crate) fn put_lifecycle(b: &mut BytesMut, job: &LifecycleIntent) {
     let start = encode_start(b, 1, 1);
     b.put_u64_le(job.id);
     b.put_u64_le(job.ino);
@@ -983,7 +1031,7 @@ fn put_lifecycle(b: &mut BytesMut, job: &LifecycleIntent) {
     encode_finish(b, start);
 }
 
-fn get_lifecycle(b: &mut Bytes) -> Result<LifecycleIntent, DecodeError> {
+pub(crate) fn get_lifecycle(b: &mut Bytes) -> Result<LifecycleIntent, DecodeError> {
     let mut b = get_frame(b, 1, "LifecycleIntent")?;
     let id = get_u64(&mut b)?;
     let ino = get_u64(&mut b)?;
@@ -1066,6 +1114,17 @@ fn encode_checkpoint_version(state: &EngineCheckpoint, semantics: RecoverySemant
         b.put_u64_le(*seq);
         encode_finish(b, start);
     });
+    // A lone stream-0 receipt equal to covered_seq stays omitted, so an old
+    // checkpoint stays byte-identical. Any other stream is written here.
+    let scalar = state.stream_coverage.len() == 1
+        && state.stream_coverage.get(&0) == Some(&state.covered_seq);
+    if !state.stream_coverage.is_empty() && !scalar {
+        b.put_u32_le(state.stream_coverage.len() as u32);
+        for (stream, seq) in &state.stream_coverage {
+            b.put_u32_le(*stream);
+            b.put_u64_le(*seq);
+        }
+    }
     encode_finish(&mut b, start);
     b.freeze()
 }
@@ -1094,7 +1153,30 @@ pub fn decode_checkpoint(bytes: &Bytes) -> Result<EngineCheckpoint, DecodeError>
             let mut b = get_frame(b, 1, "CleanupReceipt")?;
             Ok((get_session_key(&mut b)?, get_u64(&mut b)?))
         })?,
+        stream_coverage: read_stream_coverage(&mut b)?,
     })
+}
+
+fn read_stream_coverage(b: &mut Bytes) -> Result<BTreeMap<u32, u64>, DecodeError> {
+    if !b.has_remaining() {
+        return Ok(BTreeMap::new());
+    }
+    let count = get_u32(b)? as usize;
+    if count > 16 {
+        return Err(invalid("EngineCheckpoint", "too many streams"));
+    }
+    let mut coverage = BTreeMap::new();
+    for _ in 0..count {
+        let stream = get_u32(b)?;
+        let seq = get_u64(b)?;
+        if coverage.insert(stream, seq).is_some() {
+            return Err(invalid("EngineCheckpoint", "duplicate stream"));
+        }
+    }
+    if b.has_remaining() {
+        return Err(invalid("EngineCheckpoint", "trailing bytes"));
+    }
+    Ok(coverage)
 }
 
 fn put_parent(b: &mut BytesMut, parent: &(u64, Vec<u8>)) {
@@ -1215,5 +1297,19 @@ mod shard_move_codec {
         let back = decode_record(&encode_record(&rec)).unwrap();
         assert_eq!(back.kind, RecordKind::ShardCommit);
         assert_eq!(back.shard_move, rec.shard_move);
+        assert!(back.metadata_txn_id.is_none());
+    }
+
+    #[test]
+    fn metadata_txn_stamp_round_trips_inside_schema_3() {
+        let mut rec = JournalRecord::new(RecordKind::Mkdir);
+        rec.metadata_txn_id = Some(4242);
+        rec.metadata_plan_digest = Some(0xabc);
+        let back = decode_record(&encode_record(&rec)).unwrap();
+        assert_eq!(back.metadata_txn_id, Some(4242));
+        assert_eq!(back.metadata_plan_digest, Some(0xabc));
+        let plain = decode_record(&encode_record(&JournalRecord::new(RecordKind::Mkdir))).unwrap();
+        assert!(plain.metadata_txn_id.is_none());
+        assert!(plain.metadata_plan_digest.is_none());
     }
 }

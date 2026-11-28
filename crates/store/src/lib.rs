@@ -10,6 +10,7 @@
 pub mod allocator;
 pub mod backend;
 pub mod bootstrap;
+pub mod dirobj;
 pub mod framing;
 pub mod record;
 pub mod sessions;

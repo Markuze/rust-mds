@@ -369,19 +369,10 @@ impl<J: Journal> Engine<J> {
             }
             return self.op_open(p, path, flags, 0, 0, Some((dir, name)), out);
         }
-        if !self.none_pending(&[dir]) {
+        if !self.none_pending_for_create(dir) {
             return Exec::Wait;
         }
-        if !self.acquire_holds(
-            p,
-            &[(
-                dir,
-                HoldKind::DirWrlock {
-                    requester: p.client,
-                },
-            )],
-            out,
-        ) {
+        if !self.acquire_holds_create(p, dir, out) {
             return Exec::Wait;
         }
         // Layout: inherited, with the request's overrides.
@@ -517,19 +508,10 @@ impl<J: Journal> Engine<J> {
         if existing.is_some() {
             return self.reply_error(p, Errno::EEXIST, out);
         }
-        if !self.none_pending(&[dir]) {
+        if !self.none_pending_for_create(dir) {
             return Exec::Wait;
         }
-        if !self.acquire_holds(
-            p,
-            &[(
-                dir,
-                HoldKind::DirWrlock {
-                    requester: p.client,
-                },
-            )],
-            out,
-        ) {
+        if !self.acquire_holds_create(p, dir, out) {
             return Exec::Wait;
         }
         let mut txn = Txn::new(kind);
@@ -654,7 +636,14 @@ impl<J: Journal> Engine<J> {
         if rmdir && !ti.entries.is_empty() {
             return self.reply_error(p, Errno::ENOTEMPTY, out);
         }
-        if !self.none_pending(&[dir, t]) {
+        if self.config.journal_pipeline_depth > 1 {
+            if !self.none_pending_for_pipelined_parent(dir) {
+                return Exec::Wait;
+            }
+            if !self.none_pending(&[t]) {
+                return Exec::Wait;
+            }
+        } else if !self.none_pending(&[dir, t]) {
             return Exec::Wait;
         }
         let holds = [
@@ -666,8 +655,12 @@ impl<J: Journal> Engine<J> {
             ),
             (t, HoldKind::LinkXlock),
         ];
-        if !self.acquire_holds(p, &holds, out) {
-            return Exec::Wait;
+        if self.config.journal_pipeline_depth <= 1 {
+            if !self.acquire_holds(p, &holds, out) {
+                return Exec::Wait;
+            }
+        } else {
+            let _ = self.acquire_holds(p, &holds, out);
         }
         let mut txn = Txn::new(if rmdir {
             RecordKind::Rmdir
@@ -743,7 +736,10 @@ impl<J: Journal> Engine<J> {
         if self.subvolume_of(sdir) != self.subvolume_of(ddir) {
             return self.reply_error(p, Errno::EXDEV, out);
         }
-        let mut wait = vec![sdir, ddir, srci];
+        if self.dentry_inflight(sdir, &sname) || self.dentry_inflight(ddir, &dname) {
+            return Exec::Wait;
+        }
+        let mut wait = vec![srci];
         wait.extend(oldin);
         if !self.none_pending(&wait) {
             return Exec::Wait;

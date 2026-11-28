@@ -72,9 +72,16 @@ impl<J: Journal> Engine<J> {
             ),
             _ => self.inodes[&dir].lookup(&name).map(|d| d.ino),
         };
-        let mut wait = vec![dir];
-        wait.extend(target);
-        if !self.none_pending(&wait) {
+        if self.dentry_inflight(dir, &name) {
+            return Exec::Wait;
+        }
+        if let Some(t) = target
+            && !self.none_pending(&[t])
+            && t != dir
+        {
+            return Exec::Wait;
+        }
+        if target == Some(dir) && !self.none_pending(&[dir]) {
             return Exec::Wait;
         }
         let Some(t) = target else {
@@ -109,7 +116,11 @@ impl<J: Journal> Engine<J> {
             Ok(t) => t,
             Err(e) => return self.reply_error(p, e, out),
         };
-        if !self.none_pending(&[t]) {
+        if self.inodes.get(&t).is_some_and(|inode| inode.is_dir()) {
+            if self.dir_observed_inflight(t) || !self.none_pending(&[t]) {
+                return Exec::Wait;
+            }
+        } else if !self.none_pending(&[t]) {
             return Exec::Wait;
         }
         let holds = self.read_holds(t, p.client, mask);
@@ -227,7 +238,7 @@ impl<J: Journal> Engine<J> {
         if !self.inodes[&dir].is_dir() {
             return self.reply_error(p, Errno::ENOTDIR, out);
         }
-        if !self.none_pending(&[dir]) {
+        if self.dir_observed_inflight(dir) || !self.none_pending(&[dir]) {
             return Exec::Wait;
         }
         // Listing needs a stable directory: no other client may hold Fx on it.

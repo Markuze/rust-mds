@@ -1,5 +1,29 @@
 # Verification lanes
 
+## Automated local gates (G0 workspace + G5-S live on fs `a`)
+
+Uses `devcluster/local-cluster.sh` and the Ceph build on the machine. Does not
+`newfs`. Live steps re-exec under `sudo` for mount, G2, and G4.
+
+```sh
+scripts/automated-local-gates.sh --build /path/to/ceph/build
+scripts/automated-local-gates.sh --build /path/to/ceph/build --offline-only
+scripts/g5-s-closeout.sh --build /path/to/ceph/build --keep
+```
+
+`local-cluster.sh start` adds `rmds_journal_pipeline = 16` under `[mds.rust]`.
+Helpers: `devcluster/local-cluster-rmds.sh`, `devcluster/local-cluster-mount.sh`.
+
+Tracks A→B→C (phase 2 offline):
+
+```sh
+scripts/tracks-abc-closeout.sh
+scripts/tracks-abc-closeout.sh --with-g5-s   # includes live G5-S on fs `a`
+scripts/g3-qualified-closeout.sh
+```
+
+Local cluster defaults: `rmds_journal_pipeline = 16`, `rmds_metadata_txn = creates`.
+
 ## Offline
 
 Run `bash scripts/ci-offline.sh`. Rust 1.99, rustfmt, clippy, and

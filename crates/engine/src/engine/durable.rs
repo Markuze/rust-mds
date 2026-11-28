@@ -1,5 +1,7 @@
 //! Materialized checkpoints, checked ordered replay, and durable data work.
 
+use std::collections::BTreeMap;
+
 use super::*;
 use crate::ino::InoAllocState;
 
@@ -49,6 +51,25 @@ impl<J: Journal> Engine<J> {
             .values()
             .any(|job| Self::recovery_covers_range(&i.core, *bound, job))
     }
+    /// First inode, in inode order, whose writer bound for `client` has no
+    /// covering recovery job. The result equals a `writer_range_is_covered`
+    /// scan. This form reads the job table one time, not one time per inode.
+    pub(super) fn first_uncovered_writer_range(&self, client: ClientId) -> Option<Ino> {
+        let mut recovery = BTreeMap::<Ino, Vec<&LifecycleIntent>>::new();
+        for job in self.jobs.values() {
+            if matches!(job.kind, LifecycleKind::RecoverSize { .. }) {
+                recovery.entry(job.ino).or_default().push(job);
+            }
+        }
+        self.inodes.iter().find_map(|(ino, i)| {
+            let bound = i.core.client_ranges.get(&client)?;
+            let covered = recovery.get(ino).is_some_and(|jobs| {
+                jobs.iter()
+                    .any(|job| Self::recovery_covers_range(&i.core, *bound, job))
+            });
+            (!covered).then_some(*ino)
+        })
+    }
     fn state_image(&self) -> EngineCheckpoint {
         EngineCheckpoint {
             recovery_semantics: self.recovery_semantics,
@@ -86,6 +107,7 @@ impl<J: Journal> Engine<J> {
                 .iter()
                 .map(|(k, s)| (*k, *s))
                 .collect(),
+            stream_coverage: BTreeMap::new(),
         }
     }
     pub fn checkpoint(&self) -> Result<EngineCheckpoint, CheckpointError> {
@@ -579,16 +601,11 @@ impl<J: Journal> Engine<J> {
         }
         Ok(())
     }
-    pub fn replay_record(
-        &mut self,
-        seq: JournalSeq,
-        record: &JournalRecord,
-    ) -> Result<(), RestoreError> {
+    /// Checks that hold for the whole replay. They scan every inode, so a batch
+    /// runs them once and not once per record.
+    fn replay_gate(&self) -> Result<(), RestoreError> {
         if self.is_failed() {
             return Err(RestoreError::Failed);
-        }
-        if record.recovery_semantics != self.recovery_semantics {
-            return Err(RestoreError::UpgradeRequired("mixed recovery semantics"));
         }
         if self.recovery_phase != RecoveryPhase::Reconstruction
             || !self.is_quiescent()
@@ -598,6 +615,22 @@ impl<J: Journal> Engine<J> {
                 .any(|i| !i.caps.is_empty() || i.has_file_locks())
         {
             return Err(RestoreError::Invalid("replay while active"));
+        }
+        Ok(())
+    }
+    /// Check one record against the current state and apply it in place. The
+    /// caller owns atomicity and the whole-image validation: it applies on a
+    /// private copy and calls `finish_replay` before it keeps the copy.
+    fn replay_checked(
+        &mut self,
+        seq: JournalSeq,
+        record: &JournalRecord,
+    ) -> Result<(), RestoreError> {
+        if self.is_failed() {
+            return Err(RestoreError::Failed);
+        }
+        if record.recovery_semantics != self.recovery_semantics {
+            return Err(RestoreError::UpgradeRequired("mixed recovery semantics"));
         }
         let expected = self
             .durable_seq
@@ -659,11 +692,6 @@ impl<J: Journal> Engine<J> {
                 "repeated or retired completion identity",
             ));
         }
-        let mut candidate = Engine::<crate::MemJournal>::restore(
-            self.config.clone(),
-            crate::MemJournal::at_seq(self.durable_seq, false),
-            self.state_image(),
-        )?;
         let mut imaged = BTreeSet::new();
         for core in &record.inodes {
             if !imaged.insert(core.ino) {
@@ -715,6 +743,18 @@ impl<J: Journal> Engine<J> {
                 return Err(RestoreError::Invalid("noncontiguous job id"));
             }
         }
+        for key in &record.closed_sessions {
+            if self.cleanup_receipts.contains_key(key) {
+                return Err(RestoreError::Invalid("repeated cleanup record"));
+            }
+            if self
+                .sessions
+                .get(&key.client)
+                .is_some_and(|s| s.epoch != key.incarnation)
+            {
+                return Err(RestoreError::Invalid("closed incarnation mismatch"));
+            }
+        }
         for key in record
             .completed_request
             .as_ref()
@@ -728,33 +768,28 @@ impl<J: Journal> Engine<J> {
                 incarnation: r.session_incarnation,
             }))
         {
-            candidate.install_session_key(key)?;
+            self.install_session_key(key)?;
         }
+        self.apply_record(record);
+        self.durable_seq = seq;
+        self.submitted_seq = seq;
         for key in &record.closed_sessions {
-            if self.cleanup_receipts.contains_key(key) {
-                return Err(RestoreError::Invalid("repeated cleanup record"));
-            }
-            if self
-                .sessions
-                .get(&key.client)
-                .is_some_and(|s| s.epoch != key.incarnation)
-            {
-                return Err(RestoreError::Invalid("closed incarnation mismatch"));
-            }
+            self.cleanup_receipts.insert(*key, seq);
+            self.next_session_epoch = self.next_session_epoch.max(key.incarnation);
         }
-        candidate.apply_record(record);
-        candidate.durable_seq = seq;
-        candidate.submitted_seq = seq;
-        for key in &record.closed_sessions {
-            candidate.cleanup_receipts.insert(*key, seq);
-            candidate.next_session_epoch = candidate.next_session_epoch.max(key.incarnation);
-        }
-        Self::validate_state(&candidate.state_image())?;
-        if candidate.recovery_semantics == RecoverySemantics::RetainedTargets3
-            && !candidate.retry_charge().fits(self.config.retry_limits)
+        Ok(())
+    }
+    /// Whole-image validation and retry bounds of a replayed copy.
+    fn finish_replay(&self, config: &EngineConfig) -> Result<(), RestoreError> {
+        Self::validate_state(&self.state_image())?;
+        if self.recovery_semantics == RecoverySemantics::RetainedTargets3
+            && !self.retry_charge().fits(config.retry_limits)
         {
             return Err(RestoreError::Capacity);
         }
+        Ok(())
+    }
+    fn adopt_replayed(&mut self, candidate: Engine<crate::MemJournal>) {
         self.inodes = candidate.inodes;
         self.committed_inodes = candidate.committed_inodes;
         self.sessions = candidate.sessions;
@@ -762,10 +797,65 @@ impl<J: Journal> Engine<J> {
         self.jobs = candidate.jobs;
         self.next_job_id = candidate.next_job_id;
         self.cleanup_receipts = candidate.cleanup_receipts;
-        self.submitted_seq = seq;
-        self.durable_seq = seq;
+        self.submitted_seq = candidate.durable_seq;
+        self.durable_seq = candidate.durable_seq;
         self.next_session_epoch = candidate.next_session_epoch;
         self.retry_refs = candidate.retry_refs;
+    }
+    fn replay_copy(&self) -> Result<Engine<crate::MemJournal>, RestoreError> {
+        Engine::<crate::MemJournal>::restore(
+            self.config.clone(),
+            crate::MemJournal::at_seq(self.durable_seq, false),
+            self.state_image(),
+        )
+    }
+    /// Replay one record. A rejected record leaves the engine unchanged.
+    pub fn replay_record(
+        &mut self,
+        seq: JournalSeq,
+        record: &JournalRecord,
+    ) -> Result<(), RestoreError> {
+        if self.is_failed() {
+            return Err(RestoreError::Failed);
+        }
+        if record.recovery_semantics != self.recovery_semantics {
+            return Err(RestoreError::UpgradeRequired("mixed recovery semantics"));
+        }
+        self.replay_gate()?;
+        let mut candidate = self.replay_copy()?;
+        candidate.replay_checked(seq, record)?;
+        candidate.finish_replay(&self.config)?;
+        self.adopt_replayed(candidate);
+        Ok(())
+    }
+    /// Replay consecutive records with one private copy and one whole-image
+    /// validation at the end. Cost is the state size plus the batch, not the
+    /// state size for each record. `prepare` runs on the copy before each
+    /// record. A rejected batch leaves the engine unchanged. The final state
+    /// must validate, but a middle state need not.
+    pub fn replay_batch<F>(
+        &mut self,
+        records: &[(JournalSeq, JournalRecord)],
+        mut prepare: F,
+    ) -> Result<(), RestoreError>
+    where
+        F: FnMut(
+            &mut Engine<crate::MemJournal>,
+            JournalSeq,
+            &JournalRecord,
+        ) -> Result<(), RestoreError>,
+    {
+        if records.is_empty() {
+            return Ok(());
+        }
+        self.replay_gate()?;
+        let mut candidate = self.replay_copy()?;
+        for (seq, record) in records {
+            prepare(&mut candidate, *seq, record)?;
+            candidate.replay_checked(*seq, record)?;
+        }
+        candidate.finish_replay(&self.config)?;
+        self.adopt_replayed(candidate);
         Ok(())
     }
     pub(super) fn job_layouts(&self, ino: Ino, layout: &FileLayout) -> Vec<FileLayout> {
@@ -792,13 +882,28 @@ impl<J: Journal> Engine<J> {
         if self.is_failed() || !self.recovery_controls_runnable() {
             return Vec::new();
         }
+        // One pass over the jobs. A per-job scan for a pending truncate makes
+        // this call quadratic in the job count.
+        let truncating: BTreeSet<Ino> = self
+            .jobs
+            .values()
+            .filter(|j| matches!(j.kind, LifecycleKind::Truncate { .. }))
+            .map(|j| j.ino)
+            .collect();
         self.jobs
             .values()
-            .filter(|j| self.job_is_eligible(j))
+            .filter(|j| self.job_eligible(j, &|ino| truncating.contains(&ino)))
             .cloned()
             .collect()
     }
     pub(super) fn job_is_eligible(&self, j: &LifecycleIntent) -> bool {
+        self.job_eligible(j, &|ino| {
+            self.jobs.values().any(|other| {
+                other.ino == ino && matches!(other.kind, LifecycleKind::Truncate { .. })
+            })
+        })
+    }
+    fn job_eligible(&self, j: &LifecycleIntent, truncating: &dyn Fn(Ino) -> bool) -> bool {
         !self.is_failed()
             && self.recovery_controls_runnable()
             && !self
@@ -816,9 +921,7 @@ impl<J: Journal> Engine<J> {
                             && !(i.core.nlink == 0
                                 && i.caps.is_empty()
                                 && self.purge_queue.contains(&j.ino))
-                    }) && !self.jobs.values().any(|other| {
-                        other.ino == j.ino && matches!(other.kind, LifecycleKind::Truncate { .. })
-                    })
+                    }) && !truncating(j.ino)
                 }
                 _ => true,
             }

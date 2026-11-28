@@ -120,6 +120,10 @@ pub struct PersistenceConfig {
     pub op_timeout: std::time::Duration,
     pub checkpoint_interval: std::time::Duration,
     pub checkpoint_records: u64,
+    /// Concurrent uncommitted WAL records (G5-S). `1` keeps G1–G3 behavior.
+    pub journal_pipeline_depth: usize,
+    /// Track A: `MetadataTxn` planning mode (`off`, `plan`, `creates`, `full`).
+    pub metadata_txn_mode: engine::MetadataTxnMode,
 }
 impl Default for PersistenceConfig {
     fn default() -> Self {
@@ -131,6 +135,8 @@ impl Default for PersistenceConfig {
             op_timeout: crate::persistence::OP_TIMEOUT,
             checkpoint_interval: std::time::Duration::from_secs(30),
             checkpoint_records: 16,
+            journal_pipeline_depth: 1,
+            metadata_txn_mode: engine::MetadataTxnMode::Off,
         }
     }
 }
@@ -263,6 +269,15 @@ pub fn from_args(args: impl IntoIterator<Item = String>) -> Result<Config> {
         ..Default::default()
     };
     persistence.retry_limits = retry_limits(&conf, &id)?;
+    persistence.journal_pipeline_depth = engine::g5_serve::clamp_pipeline_depth(
+        conf.get(&id, "rmds_journal_pipeline")
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(1),
+    );
+    if let Some(raw) = conf.get(&id, "rmds_metadata_txn") {
+        persistence.metadata_txn_mode = engine::MetadataTxnMode::parse(raw)
+            .ok_or_else(|| anyhow::anyhow!("invalid rmds_metadata_txn = {raw}"))?;
+    }
     if let Some(value) = conf.get(&id, "mds_reconnect_timeout") {
         let seconds: f64 = value.parse().context("invalid mds_reconnect_timeout")?;
         persistence.reconnect_timeout = std::time::Duration::try_from_secs_f64(seconds)
@@ -285,11 +300,19 @@ pub fn from_args(args: impl IntoIterator<Item = String>) -> Result<Config> {
         "rmds_max_wal_bytes",
         persistence.limits.max_wal_bytes as u64,
     )?)?;
+    persistence.limits.max_wal_keys = number("rmds_max_wal_keys", persistence.limits.max_wal_keys)?;
+    persistence.limits.max_checkpoint_bytes = usize::try_from(number(
+        "rmds_max_checkpoint_bytes",
+        persistence.limits.max_checkpoint_bytes as u64,
+    )?)?;
     persistence.limits.max_batch_bytes = persistence
         .limits
         .max_batch_bytes
         .max(persistence.limits.max_record_bytes);
     persistence.limits.max_checkpoint_generations = number("rmds_max_checkpoint_generations", 64)?;
+    persistence.limits.trim_keys = usize::try_from(number("rmds_trim_page_keys", 256)?)?;
+    // Zero keeps every checkpoint generation and restores the old hard cap.
+    persistence.limits.checkpoint_keep = number("rmds_checkpoint_keep", 2)?;
     if persistence.op_timeout.is_zero()
         || persistence.checkpoint_interval.is_zero()
         || persistence.checkpoint_records == 0

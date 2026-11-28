@@ -801,6 +801,19 @@ fn directory_fs_revoked_before_namespace_change() {
 }
 
 #[test]
+fn rename_completes_while_the_requester_still_held_caps() {
+    let mut fs = Fs::new();
+    let src = fs.mkdir(C1, ROOT, "src").unwrap();
+    let dst = fs.mkdir(C1, ROOT, "dst").unwrap();
+    let file = fs.mkfile(C1, src, "f").unwrap();
+    assert_ne!(fs.issued(src, C1) & FS, 0, "source dir cap is held");
+    assert_ne!(fs.issued(file, C1) & LS, 0, "file link cap is held");
+    fs.rename(C1, src, "f", dst, "f").unwrap();
+    assert_eq!(fs.lookup(C1, dst, "f").unwrap(), file);
+    assert!(fs.e.waiting_requests() == 0);
+}
+
+#[test]
 fn directories_never_get_async_dirop_bits() {
     let mut fs = Fs::new();
     let d = fs.mkdir(C1, ROOT, "d").unwrap();

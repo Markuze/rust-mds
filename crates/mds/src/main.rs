@@ -13,6 +13,8 @@ mod config;
 mod daemon;
 mod fencing;
 mod journal;
+#[cfg(test)]
+mod multi_rank;
 mod persistence;
 mod rados;
 mod send_fault;

@@ -3,7 +3,8 @@
 Production uses `Engine<DaemonJournal>` (one root shard, one stream, `rmds.wal.0.0`),
 not `MemJournal`. G0–G4 passed on local fs `a` (2026-11-16); see `current/g0-g4-closeout.md`.
 G2 clean-restart and G3 mounted failover retain their evidence scopes. G3 follow-ups
-and `full_g3_qualified` stay in `current/g3-follow-up.md`. G5 concurrency and G6
+and `full_g3_qualified` stay in `current/g3-follow-up.md`. G5 concurrency proof passed
+(`current/g5-concurrency.md`); client steps remain one stream-0 record. G6
 multi-rank are not started. E1 promotion, nonempty D5 finalization and live upgrade
 remain deferred. QA alone owns the cluster.
 

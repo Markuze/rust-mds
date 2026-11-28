@@ -151,6 +151,11 @@ pub struct JournalRecord {
     pub completed_jobs: Vec<JobId>,
     /// Present only on `ShardPrepare`, `ShardCommit`, and `ShardDrop`.
     pub shard_move: Option<ShardMove>,
+    /// G5 txn planner wire tid when `rmds_metadata_txn` is enabled.
+    /// Stored as an optional trailer inside schema 3.
+    pub metadata_txn_id: Option<u64>,
+    /// Hash of the admitted `MetadataTxn` write set at submit time.
+    pub metadata_plan_digest: Option<u64>,
 }
 
 impl JournalRecord {
@@ -218,6 +223,8 @@ impl JournalRecord {
             lifecycle_intents: Vec::new(),
             completed_jobs: Vec::new(),
             shard_move: None,
+            metadata_txn_id: None,
+            metadata_plan_digest: None,
         }
     }
 }
@@ -241,6 +248,10 @@ pub trait Journal {
     fn committed_seq(&self) -> JournalSeq;
     /// Start committing everything submitted so far.
     fn flush(&mut self);
+    /// How many more records may be reserved while earlier ones are uncommitted.
+    fn admission_slots(&self) -> usize {
+        1
+    }
 }
 
 /// In-memory journal.

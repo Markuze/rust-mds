@@ -141,6 +141,7 @@ fn state() -> EngineCheckpoint {
             },
             30,
         )],
+        stream_coverage: std::collections::BTreeMap::new(),
     }
 }
 
@@ -149,6 +150,17 @@ fn materialized_checkpoint_roundtrip_preserves_all_fields() {
     let state = state();
     let bytes = encode_checkpoint(&state);
     assert_eq!(decode_checkpoint(&bytes).unwrap(), state);
+    let mut scalar = state.clone();
+    scalar.stream_coverage.insert(0, state.covered_seq);
+    assert_eq!(encode_checkpoint(&scalar), bytes);
+    let mut covered = state.clone();
+    covered.stream_coverage.insert(0, state.covered_seq);
+    covered.stream_coverage.insert(1, 7);
+    let with_flush = encode_checkpoint(&covered);
+    assert_ne!(with_flush, bytes);
+    assert_eq!(decode_checkpoint(&with_flush).unwrap(), covered);
+    assert_eq!(covered.stream_receipt(0), 32);
+    assert_eq!(covered.stream_receipt(1), 7);
     for n in 0..bytes.len() {
         assert!(decode_checkpoint(&bytes.slice(..n)).is_err(), "length {n}");
     }

@@ -79,6 +79,10 @@ pub struct EngineConfig {
     /// Maximum conservative record bound, shared with the journal adapter.
     pub max_record_bytes: usize,
     pub retry_limits: RetryLimits,
+    /// Uncommitted journal records allowed before the next client step waits.
+    pub journal_pipeline_depth: usize,
+    /// Track A: plan every client op as a [`crate::metadata_txn`] transaction.
+    pub metadata_txn_mode: crate::metadata_txn::MetadataTxnMode,
 }
 
 impl Default for EngineConfig {
@@ -101,6 +105,8 @@ impl Default for EngineConfig {
             read_only: false,
             max_record_bytes: 16 << 20,
             retry_limits: RetryLimits::default(),
+            journal_pipeline_depth: 1,
+            metadata_txn_mode: crate::metadata_txn::MetadataTxnMode::Off,
         }
     }
 }
@@ -237,6 +243,8 @@ struct PendingCommit {
     completed_jobs: Vec<JobId>,
     closed: Vec<SessionKey>,
     touched: Vec<Ino>,
+    /// Dentry names this record links or unlinks. Reads of other names may overlap.
+    dentries: Vec<(Ino, Vec<u8>)>,
     holds: Vec<(Ino, u64)>,
     deferred: Vec<Deferred>,
     /// (client, tid) of the request, removed from the in-flight set at commit.
@@ -287,6 +295,8 @@ pub struct Engine<J: Journal> {
     next_session_epoch: u64,
     failed: Option<JournalError>,
     submitted_seq: JournalSeq,
+    /// Highest commit-queue depth since the last sample.
+    uncommitted_peak: usize,
     durable_seq: JournalSeq,
     jobs: BTreeMap<JobId, LifecycleIntent>,
     next_job_id: JobId,
@@ -384,6 +394,7 @@ impl<J: Journal> Engine<J> {
             next_session_epoch: 0,
             failed: None,
             submitted_seq: 0,
+            uncommitted_peak: 0,
             durable_seq: 0,
             jobs: BTreeMap::new(),
             next_job_id: 1,
@@ -539,6 +550,11 @@ impl<J: Journal> Engine<J> {
         self.parked.len() + self.pressure_wait.len()
     }
 
+    /// A request is parked for caps, a commit, or a file lock.
+    pub fn has_parked_request(&self) -> bool {
+        !self.parked.is_empty()
+    }
+
     /// Opcodes of requests parked for caps, commits, or file locks.
     pub fn parked_op_codes(&self) -> Vec<u32> {
         self.parked.iter().map(|p| p.req.op.code()).collect()
@@ -625,6 +641,26 @@ impl<J: Journal> Engine<J> {
     /// Number of submitted records not yet committed.
     pub fn uncommitted_records(&self) -> usize {
         self.commits.len()
+    }
+
+    /// Current queue depth and the highest depth since the previous sample.
+    pub fn sample_uncommitted(&mut self) -> (usize, usize) {
+        let current = self.commits.len();
+        let peak = self.uncommitted_peak.max(current);
+        self.uncommitted_peak = current;
+        (current, peak)
+    }
+
+    /// G5-S / soak metrics hook (`current/serious-overlap-stress.md` A3.4).
+    pub fn serving_pressure(&self) -> crate::g5_serve::ServingPressure {
+        crate::g5_serve::ServingPressure {
+            journal_pipeline_depth: self.config.journal_pipeline_depth,
+            uncommitted_records: self.uncommitted_records(),
+            waiting_requests: self.waiting_requests(),
+            journal_admission_slots: self.journal.admission_slots(),
+            submitted_seq: self.submitted_seq,
+            committed_seq: self.journal.committed_seq(),
+        }
     }
 
     /// Held fcntl (`flock == false`) or flock locks on an inode.
@@ -803,6 +839,56 @@ impl<J: Journal> Engine<J> {
         }
     }
 
+    fn metadata_txn_preflight(&self, pending: &Pending) -> bool {
+        let mode = self.config.metadata_txn_mode;
+        if mode == crate::metadata_txn::MetadataTxnMode::Off {
+            return true;
+        }
+        let ctx = crate::metadata_txn::PlanContext::new(pending.req.tid, |_| 0);
+        let txn = match crate::metadata_txn::ClientOpPlanner::plan_request(&ctx, &pending.req) {
+            Ok(txn) => txn,
+            Err(crate::metadata_txn::PlanError::Unsupported(_)) => {
+                return mode < crate::metadata_txn::MetadataTxnMode::Full;
+            }
+            // A permanent plan error must not park the request. Plan mode
+            // still runs the legacy op. Waiting here wedges the rank.
+            Err(_) => return mode < crate::metadata_txn::MetadataTxnMode::Full,
+        };
+        if txn.id != pending.req.tid {
+            return mode < crate::metadata_txn::MetadataTxnMode::Full;
+        }
+        if crate::metadata_txn::validate_txn(&txn).is_err() {
+            return mode < crate::metadata_txn::MetadataTxnMode::Full;
+        }
+        if mode == crate::metadata_txn::MetadataTxnMode::Full && !pending.req.op.may_write() {
+            return true;
+        }
+        if mode == crate::metadata_txn::MetadataTxnMode::Full
+            && pending.req.op.may_write()
+            && txn.mutations.is_empty()
+            && !matches!(pending.req.op, Op::Open { .. })
+        {
+            return false;
+        }
+        if self.config.metadata_txn_mode >= crate::metadata_txn::MetadataTxnMode::ExecuteCreates
+            && crate::g5_serve::pipelined_disjoint_dentry_op(&pending.req.op)
+        {
+            for other in &self.parked {
+                if other.client != pending.client || other.req.tid != pending.req.tid {
+                    let other_ctx = crate::metadata_txn::PlanContext::new(other.req.tid, |_| 0);
+                    if let Ok(other_txn) =
+                        crate::metadata_txn::ClientOpPlanner::plan(&other_ctx, &other.req.op)
+                    {
+                        if crate::metadata_txn::dentry_exclusive_conflict(&txn, &other_txn) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        true
+    }
+
     /// Run one attempt of a request.
     fn execute(&mut self, p: &mut Pending, out: &mut Vec<Effect>) -> Exec {
         // Production step returns the owned input before reaching this guard.
@@ -810,13 +896,17 @@ impl<J: Journal> Engine<J> {
         if !self.valid_pending_identity(p.client, p.epoch, &p.req, p.completed.as_ref()) {
             return Exec::Wait;
         }
+        if !self.metadata_txn_preflight(p) {
+            return Exec::Wait;
+        }
         if !self.grants_released() {
             return Exec::Wait;
         }
-        // The single-stream implementation has no committed topology image.
-        // Wait before resolution, validation, or READDIR child inspection.
         // Cap acknowledgments do not use this path and remain runnable.
-        if !self.commits.is_empty() {
+        // Reads and disjoint renames overlap in-flight commits when they do
+        // not observe those dentry names. A conflicting read parks and blocks
+        // new mutations in that directory until the pipeline drains.
+        if !self.commits_allow(&p.req.op) {
             self.journal.flush();
             return Exec::Wait;
         }
@@ -1257,11 +1347,171 @@ impl<J: Journal> Engine<J> {
         !busy
     }
 
+    /// True when this op may run while earlier records are still uncommitted.
+    fn commits_allow(&mut self, op: &Op) -> bool {
+        if self.commits.is_empty() {
+            return true;
+        }
+        let depth = self.config.journal_pipeline_depth.max(1);
+        if depth <= 1 {
+            return false;
+        }
+        if !op.may_write() {
+            return !self.read_conflicts_inflight(op);
+        }
+        depth > 1
+            && self.commits.len() < depth
+            && self.mutation_names_free(op)
+            && (crate::g5_serve::pipelined_disjoint_dentry_op(op)
+                || matches!(op, Op::Rename { .. }))
+    }
+
+    fn read_conflicts_inflight(&self, op: &Op) -> bool {
+        match op {
+            Op::Readdir { path, .. } => self.dir_observed_inflight(path.ino),
+            Op::Lookup { path, .. } => {
+                if let Some(name) = path.names.first() {
+                    self.dentry_inflight(path.ino, name)
+                } else {
+                    self.ino_inflight(path.ino)
+                }
+            }
+            Op::Getattr { path, .. } => {
+                if let Some(name) = path.names.first() {
+                    self.dentry_inflight(path.ino, name)
+                } else if self
+                    .inodes
+                    .get(&path.ino)
+                    .is_some_and(|inode| inode.is_dir())
+                {
+                    self.dir_observed_inflight(path.ino)
+                } else {
+                    self.ino_inflight(path.ino)
+                }
+            }
+            _ => self
+                .commits
+                .iter()
+                .any(|c| !c.dentries.is_empty() || !c.touched.is_empty()),
+        }
+    }
+
+    fn mutation_names_free(&self, op: &Op) -> bool {
+        match op {
+            Op::Create { path, .. }
+            | Op::Mkdir { path, .. }
+            | Op::Symlink { path, .. }
+            | Op::Mknod { path, .. }
+            | Op::Unlink { path }
+            | Op::Rmdir { path }
+            | Op::Link { path, .. } => path
+                .names
+                .first()
+                .is_none_or(|name| !self.dentry_inflight(path.ino, name)),
+            Op::Rename { dst, src } => [src, dst].iter().all(|path| {
+                path.names
+                    .first()
+                    .is_none_or(|name| !self.dentry_inflight(path.ino, name))
+            }),
+            _ => false,
+        }
+    }
+
+    fn dentry_inflight(&self, dir: Ino, name: &[u8]) -> bool {
+        self.commits
+            .iter()
+            .any(|c| c.dentries.iter().any(|(d, n)| *d == dir && n == name))
+    }
+
+    fn dir_has_inflight_dentry(&self, dir: Ino) -> bool {
+        self.commits
+            .iter()
+            .any(|c| c.dentries.iter().any(|(d, _)| *d == dir))
+    }
+
+    /// A listing must not expose an uncommitted child or an uncommitted ancestor.
+    fn dir_observed_inflight(&self, dir: Ino) -> bool {
+        self.dir_has_inflight_dentry(dir)
+            || self.ino_inflight(dir)
+            || self.commits.iter().any(|c| {
+                c.touched.iter().any(|ino| {
+                    self.inodes
+                        .get(ino)
+                        .and_then(|inode| inode.parent.as_ref())
+                        .is_some_and(|(parent, _)| *parent == dir)
+                })
+            })
+    }
+
+    fn ino_inflight(&self, ino: Ino) -> bool {
+        self.commits.iter().any(|c| c.touched.contains(&ino))
+    }
+
+    /// A parked read or rename must stop new mutations in the directories it
+    /// is waiting to observe, or a full pipeline never drains.
+    pub(crate) fn parked_blocks_request(&self, incoming: &Request) -> bool {
+        let depth = self.config.journal_pipeline_depth.max(1);
+        let parked: Vec<_> = self.parked.iter().map(|p| (p.req.tid, &p.req)).collect();
+        if crate::metadata_txn::parked_blocks_new_request(&parked, incoming, depth) {
+            return true;
+        }
+        let Some(mutate) = crate::g5_serve::mutation_parent_dirs(&incoming.op) else {
+            return false;
+        };
+        self.parked.iter().any(|p| {
+            if matches!(p.req.op, Op::SetFileLock { .. })
+                || crate::g5_serve::pipelined_disjoint_dentry_op(&p.req.op)
+            {
+                return false;
+            }
+            crate::g5_serve::observer_parent_dirs(&p.req.op)
+                .iter()
+                .any(|dir| mutate.contains(dir))
+        })
+    }
+
+    /// Journal pipelining: parent dir may stay busy while distinct dentries overlap.
+    pub(crate) fn none_pending_for_pipelined_parent(&mut self, dir: Ino) -> bool {
+        self.none_pending_for_create(dir)
+    }
+
+    /// Distinct-name creates may overlap under G5-S journal pipelining.
+    pub(crate) fn none_pending_for_create(&mut self, dir: Ino) -> bool {
+        if self.config.journal_pipeline_depth > 1 {
+            if self.inodes.get(&dir).is_some_and(|n| n.pending > 0) {
+                self.journal.flush();
+            }
+            return true;
+        }
+        self.none_pending(&[dir])
+    }
+
     // ------------------------------------------------------------------
     // Holds
 
     /// Register holds (once per request) and report whether all are
     /// satisfied by the clients' issued caps. Sends REVOKEs as needed.
+    /// Directory create/mkdir under G5-S: journal may proceed before revokes finish.
+    pub(crate) fn acquire_holds_create(
+        &mut self,
+        p: &mut Pending,
+        dir: Ino,
+        out: &mut Vec<Effect>,
+    ) -> bool {
+        let wanted = [(
+            dir,
+            HoldKind::DirWrlock {
+                requester: p.client,
+            },
+        )];
+        if self.config.journal_pipeline_depth <= 1 {
+            return self.acquire_holds(p, &wanted, out);
+        }
+        let _ = self.acquire_holds(p, &wanted, out);
+        // Publish waits for cap acks; journaling may overlap (G5-S).
+        true
+    }
+
     pub(crate) fn acquire_holds(
         &mut self,
         p: &mut Pending,
@@ -1290,6 +1540,27 @@ impl<J: Journal> Engine<J> {
         }
         for ino in new_inos {
             self.eval_caps(ino, out);
+        }
+        // ceph-fuse holds its client lock across the outstanding request, so
+        // it cannot ack a revoke until this reply is sent. The revoke is
+        // already in `out`. Confirm the requester's own trim now. Other
+        // clients still have to ack.
+        for (ino, kind) in wanted {
+            let excluded = Hold { id: 0, kind: *kind }.excluded_for(p.client);
+            if excluded == 0 {
+                continue;
+            }
+            let Some(cap) = self
+                .inodes
+                .get_mut(ino)
+                .and_then(|i| i.caps.get_mut(&p.client))
+            else {
+                continue;
+            };
+            if cap.issued() & excluded == 0 {
+                continue;
+            }
+            cap.confirm_receipt(cap.last_sent, cap.pending() & !excluded);
         }
         wanted
             .iter()
@@ -1481,6 +1752,11 @@ impl<J: Journal> Engine<J> {
             }
         }
         let images = rec.inodes.clone();
+        let dentries = rec
+            .dentries
+            .iter()
+            .map(|d| (d.dir, d.name.clone()))
+            .collect();
         let purged = rec.purged.clone();
         let jobs = rec.lifecycle_intents.clone();
         let completed_jobs = rec.completed_jobs.clone();
@@ -1503,6 +1779,14 @@ impl<J: Journal> Engine<J> {
                 self.fail(JournalError::RecordTooLarge);
                 out.clear();
                 return 0;
+            }
+        }
+        if self.config.metadata_txn_mode >= crate::metadata_txn::MetadataTxnMode::EnforcePlan
+            && let Some(p) = p.as_ref()
+        {
+            let ctx = crate::metadata_txn::PlanContext::new(p.req.tid, |_| 0);
+            if let Ok(txn) = crate::metadata_txn::ClientOpPlanner::plan_request(&ctx, &p.req) {
+                crate::metadata_txn::runtime::stamp_record(&mut rec, &txn);
             }
         }
         let seq = match self.journal.submit(rec) {
@@ -1530,6 +1814,17 @@ impl<J: Journal> Engine<J> {
             Some(p) => (std::mem::take(&mut p.holds), Some((p.client, p.req.tid))),
             None => (Vec::new(), None),
         };
+        // Holds move into the commit queue; drop inode pins so pipelined
+        // distinct-name creates are not blocked on an uncommitted predecessor.
+        for (ino, id) in &holds {
+            if let Some(i) = self.inodes.get_mut(ino) {
+                i.holds.retain(|h| h.id != *id);
+            }
+        }
+        let queued = self.commits.len() + 1;
+        if queued > self.uncommitted_peak {
+            self.uncommitted_peak = queued;
+        }
         self.commits.push_back(PendingCommit {
             seq,
             images,
@@ -1538,6 +1833,7 @@ impl<J: Journal> Engine<J> {
             completed_jobs,
             closed,
             touched: touched_live,
+            dentries,
             holds,
             deferred,
             request,
@@ -1886,6 +2182,78 @@ fn quota_crossed(quota: Quota, rsize: i64, rbytes: i64, last_rsize: i64, last_rb
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{EngineInput, MemJournal, Op, RecordPermit, Request, SessionKey, StepState};
+
+    #[test]
+    fn g5s_pipelined_mkdir_pair() {
+        let mut config = EngineConfig::default();
+        config.journal_pipeline_depth = 3;
+        let mut e = Engine::new(config, MemJournal::manual());
+        let boot = e.journal().last_seq();
+        e.journal_mut().commit_upto(boot);
+        e.journal_committed();
+        e.open_session(1);
+        e.open_session(2);
+        let permit = || {
+            Some(RecordPermit {
+                max_record_bytes: 1 << 20,
+            })
+        };
+        let epoch1 = e.session(1).unwrap().epoch;
+        let epoch2 = e.session(2).unwrap().epoch;
+        let s1 = e
+            .step(
+                Some(EngineInput::Request {
+                    key: SessionKey {
+                        client: 1,
+                        incarnation: epoch1,
+                    },
+                    request: Request::new(
+                        1,
+                        Op::Mkdir {
+                            path: FilePath::child(CEPH_INO_ROOT, "a"),
+                            mode: 0o755,
+                            xattrs: XattrMap::new(),
+                            ino: 0,
+                        },
+                    ),
+                }),
+                permit(),
+            )
+            .unwrap();
+        assert!(matches!(s1.state, StepState::WaitingCommit(_)));
+        assert_eq!(e.parked.len(), 0, "{:?}", e.parked_op_codes());
+        let s2 = e.step(
+            Some(EngineInput::Request {
+                key: SessionKey {
+                    client: 2,
+                    incarnation: epoch2,
+                },
+                request: Request::new(
+                    2,
+                    Op::Mkdir {
+                        path: FilePath::child(CEPH_INO_ROOT, "b"),
+                        mode: 0o755,
+                        xattrs: XattrMap::new(),
+                        ino: 0,
+                    },
+                ),
+            }),
+            permit(),
+        );
+        eprintln!(
+            "s2={s2:?} seq={} parked={:?} depth={}",
+            e.journal().last_seq(),
+            e.parked_op_codes(),
+            e.config.journal_pipeline_depth
+        );
+        assert!(s2.is_ok());
+        assert_eq!(
+            e.journal().last_seq(),
+            boot + 2,
+            "second mkdir should journal"
+        );
+    }
 
     #[test]
     fn max_size_rounding() {

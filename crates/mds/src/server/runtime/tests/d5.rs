@@ -124,10 +124,18 @@ fn d5_committed_retry_keeps_original_wire_identity_and_precedes_fresh_mutation()
         drop(output);
         f.server.set_runtime_permissions(true, true, true); // confirmed ACTIVE
         f.drain();
-        assert!(
-            f.server.pending_requests.contains_key(&(42, 2)),
-            "fresh mutation enters the engine only after confirmed ACTIVE; cap acknowledgments can still delay its record"
-        );
+        // The requester's own cap revoke is confirmed with the request, so the
+        // fresh unlink is journaled once ordinary admission is allowed.
+        assert_eq!(f.server.engine.submitted_seq(), tail + 1);
+        assert!(!f.server.pending_requests.contains_key(&(42, 2)));
+        let output = peer.output.lock().unwrap();
+        let unlink = output
+            .iter()
+            .filter(|raw| raw.msg_type == proto::msg_type::CLIENT_REPLY)
+            .map(|raw| MClientReply::from_raw(raw.clone()).unwrap())
+            .find(|r| r.tid == 2)
+            .unwrap();
+        assert_eq!((unlink.op, unlink.result), (MdsOp::UNLINK, 0));
     }
 }
 

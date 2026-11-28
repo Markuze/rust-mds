@@ -101,9 +101,16 @@ impl MemoryBackend {
         let exists = memory.objects.contains_key(name);
         let mut object = memory.objects.get(name).cloned().unwrap_or_default();
         let mut reply = OpReply::default();
+        let mut deleted = false;
         for item in operation.ops {
             let mut out = Bytes::new();
             match item.op {
+                op::DELETE => {
+                    if !exists {
+                        return Err(StoreError::MissingState);
+                    }
+                    deleted = true;
+                }
                 op::CREATE => {
                     if exists && item.flags & ops::op_flags::EXCL != 0 {
                         return Err(StoreError::AlreadyExists);
@@ -195,7 +202,11 @@ impl MemoryBackend {
             });
         }
         if writes {
-            memory.objects.insert(name.into(), object);
+            if deleted {
+                memory.objects.remove(name);
+            } else {
+                memory.objects.insert(name.into(), object);
+            }
             memory.writes += 1;
             if append {
                 memory.appends += 1;

@@ -20,6 +20,7 @@ use engine::{
     StepError, StepState,
 };
 use store::{OwnerToken, SessionLifecycle, SessionRecord};
+use tracing::info;
 
 const INPUTS: usize = 1024;
 const INPUT_BYTES: usize = 16 << 20;
@@ -302,7 +303,8 @@ impl Server<DaemonJournal> {
         }
         config.ino_lease = loaded.initial_range;
         config.max_record_bytes = limits.max_record_bytes - store::framing::OVERHEAD;
-        let journal = DaemonJournal::closed(loaded.state.covered_seq, limits);
+        let mut journal = DaemonJournal::closed(loaded.state.covered_seq, limits);
+        journal.set_pipeline_depth(config.journal_pipeline_depth);
         let mut engine =
             Engine::restore(config, journal, loaded.state).map_err(|e| e.to_string())?;
         let rows: BTreeMap<_, _> = loaded
@@ -322,34 +324,34 @@ impl Server<DaemonJournal> {
                 return Err("duplicate live rank UUID".into());
             }
         }
-        for (seq, record) in &loaded.records {
-            // Range-only records do not carry retry-table session bookkeeping.
-            // Bind their missing owner from the separately guarded rank history.
-            // A Closed row's cleanup sequence bounds its historical lifetime.
-            for inode in &record.inodes {
-                for client in inode.client_ranges.keys() {
-                    if engine.session(*client).is_some() {
-                        continue;
-                    }
-                    let row = rows
-                        .values()
-                        .filter(|r| {
-                            r.key.client == *client
-                                && engine.session_cleanup_seq(r.key).is_none()
-                                && r.cleanup_seq.is_none_or(|closed| closed >= *seq)
-                        })
-                        .min_by_key(|r| r.cleanup_seq.unwrap_or(u64::MAX));
-                    if let Some(row) = row {
-                        engine
-                            .install_session_key(row.key)
-                            .map_err(|e| e.to_string())?;
+        // One private copy and one whole-image validation for all records. A
+        // per-record copy costs the namespace size for every record.
+        engine
+            .replay_batch(&loaded.records, |engine, seq, record| {
+                // Range-only records do not carry retry-table session bookkeeping.
+                // Bind their missing owner from the separately guarded rank history.
+                // A Closed row's cleanup sequence bounds its historical lifetime.
+                for inode in &record.inodes {
+                    for client in inode.client_ranges.keys() {
+                        if engine.session(*client).is_some() {
+                            continue;
+                        }
+                        let row = rows
+                            .values()
+                            .filter(|r| {
+                                r.key.client == *client
+                                    && engine.session_cleanup_seq(r.key).is_none()
+                                    && r.cleanup_seq.is_none_or(|closed| closed >= seq)
+                            })
+                            .min_by_key(|r| r.cleanup_seq.unwrap_or(u64::MAX));
+                        if let Some(row) = row {
+                            engine.install_session_key(row.key)?;
+                        }
                     }
                 }
-            }
-            engine
-                .replay_record(*seq, record)
-                .map_err(|e| e.to_string())?;
-        }
+                Ok(())
+            })
+            .map_err(|e| e.to_string())?;
         if engine.durable_seq() != loaded.tail {
             return Err("replay did not reach frozen tail".into());
         }
@@ -601,12 +603,16 @@ impl Server<DaemonJournal> {
         self.engine.config().retry_limits
     }
     pub fn input_capacity(&self, bytes: usize, control: bool) -> bool {
+        // This gate must match `Runtime::enqueue`. A looser gate admits an
+        // input that `enqueue` then rejects, and that rejection is a fail-stop.
         self.runtime.as_ref().is_some_and(|r| {
+            let owned = r.owned.values().filter(|o| o.control == control).count();
             if control {
-                r.control.len() < CONTROL_INPUTS
+                r.control.len() + owned < CONTROL_INPUTS
                     && bytes <= CONTROL_BYTES.saturating_sub(r.control_bytes)
             } else {
-                r.normal.len() < INPUTS && bytes <= INPUT_BYTES.saturating_sub(r.normal_bytes)
+                r.normal.len() + owned + r.retry_wait.len() < INPUTS
+                    && bytes <= INPUT_BYTES.saturating_sub(r.normal_bytes)
             }
         })
     }
@@ -644,6 +650,14 @@ impl Server<DaemonJournal> {
         self.runtime.as_ref().is_some_and(|r| r.blocked)
     }
 
+    /// A full journal can still checkpoint once the engine is quiescent.
+    /// Generation-capacity pressure stays latched and does not retry.
+    fn wal_checkpoint_ready(&self, r: &Runtime) -> bool {
+        r.checkpoint_wanted
+            && self.engine.replay_quiescent()
+            && (!r.pressure || self.engine.journal().retained() >= self.engine.journal().max_keys())
+    }
+
     pub fn has_work(&self) -> bool {
         let Some(r) = &self.runtime else {
             return false;
@@ -655,7 +669,12 @@ impl Server<DaemonJournal> {
             return true;
         }
         if r.blocked {
-            return false;
+            if !(self.engine.uncommitted_records() == 0
+                && self.engine.waiting_requests() > 0
+                && !self.engine.has_file_lock_wait())
+            {
+                return false;
+            }
         }
         if !r.initialized
             || r.checkpoint_busy
@@ -688,7 +707,7 @@ impl Server<DaemonJournal> {
         {
             return false;
         }
-        if r.checkpoint_wanted && self.engine.replay_quiescent() && !r.pressure {
+        if self.wal_checkpoint_ready(r) {
             return true;
         }
         if self.engine.journal().retained() >= self.engine.journal().max_keys() {
@@ -703,14 +722,49 @@ impl Server<DaemonJournal> {
                 || r.recovery_requests_allowed
                     && r.recovery_drain == RecoveryDrain::GrantsReleased)
                 && !r.pressure
-                && !(r.checkpoint_wanted && !self.engine.has_file_lock_wait())
-                && matches!(r.state, StepState::Idle | StepState::WaitingInput)
+                && !(r.checkpoint_wanted
+                    && self.engine.replay_quiescent()
+                    && !self.engine.has_file_lock_wait())
+                && (matches!(r.state, StepState::Idle | StepState::WaitingInput)
+                    || self.pipeline_admits(r))
                 && (!r.normal.is_empty() || r.pressure_ready()))
             || r.closing.values().any(|c| {
                 matches!(c.stage, CloseStage::Drain)
                     && !r.queued_for(c.key)
                     && !matches!(r.state, StepState::NeedsAdmission)
             })
+    }
+
+    /// With a pipelined journal a new request may start while earlier records
+    /// are uncommitted. The engine decides per request whether it overlaps or
+    /// parks until the commits drain. A wanted checkpoint needs a drained
+    /// engine, so it stops this overlap; otherwise sustained load never
+    /// drains and the WAL fills.
+    fn pipeline_admits(&self, r: &Runtime) -> bool {
+        !r.checkpoint_wanted
+            && matches!(r.state, StepState::WaitingCommit(_))
+            && self.engine.journal().can_admit_while_waiting()
+    }
+
+    /// Hand the queued journal records to the store worker as one write.
+    /// Returns whether a write went out.
+    fn submit_writes(&mut self, r: &mut Runtime) -> bool {
+        let mut writes = self.engine.journal_mut().take_writes();
+        let Some(last) = writes.last().map(|w| w.seq) else {
+            return false;
+        };
+        if writes.len() == 1 {
+            let Write { seq, body } = writes.remove(0);
+            r.command(CommandKind::Append { seq, body }, Pending::Append(seq));
+        } else {
+            let first = writes[0].seq;
+            let bodies = writes.into_iter().map(|w| w.body).collect();
+            r.command(
+                CommandKind::AppendBatch { first, bodies },
+                Pending::Append(last),
+            );
+        }
+        true
     }
 
     fn fail_runtime(&mut self, error: JournalError, reason: impl Into<String>) {
@@ -886,14 +940,14 @@ impl Server<DaemonJournal> {
                 self.fail_runtime(JournalError::Unavailable, "store worker stopped");
                 break;
             }
-            if let Some(Write { seq, body }) = self.engine.journal_mut().take_write() {
-                r.command(CommandKind::Append { seq, body }, Pending::Append(seq));
+            if self.submit_writes(&mut r) {
                 continue;
             }
             if !r.initialized
                 || r.execution_paused
                 || r.checkpoint_busy
-                || matches!(r.state, StepState::WaitingCommit(_))
+                || (matches!(r.state, StepState::WaitingCommit(_))
+                    && self.engine.journal().admission_slots() == 0)
                 || r.blocked
             {
                 break;
@@ -957,9 +1011,10 @@ impl Server<DaemonJournal> {
             if self.engine.durable_seq().saturating_sub(r.checkpoint_seq) >= threshold {
                 r.checkpoint_wanted = true;
             }
-            if r.checkpoint_wanted && self.engine.replay_quiescent() && !r.pressure {
+            if self.wal_checkpoint_ready(&r) {
                 match self.engine.checkpoint() {
-                    Ok(state) => {
+                    Ok(mut state) => {
+                        state.stream_coverage = self.engine.journal().coverage();
                         r.checkpoint_busy = true;
                         r.command(CommandKind::Checkpoint(state), Pending::Checkpoint);
                         continue;
@@ -976,8 +1031,11 @@ impl Server<DaemonJournal> {
                 || r.recovery_requests_allowed
                     && r.recovery_drain == RecoveryDrain::GrantsReleased)
                 && !r.pressure
-                && !(r.checkpoint_wanted && !self.engine.has_file_lock_wait())
-                && matches!(r.state, StepState::Idle | StepState::WaitingInput);
+                && !(r.checkpoint_wanted
+                    && self.engine.replay_quiescent()
+                    && !self.engine.has_file_lock_wait())
+                && (matches!(r.state, StepState::Idle | StepState::WaitingInput)
+                    || self.pipeline_admits(&r));
             if !resume
                 && !release_marker
                 && r.control.is_empty()
@@ -996,8 +1054,9 @@ impl Server<DaemonJournal> {
                 // File-lock waits are not journaled. A full WAL can still
                 // checkpoint and trim; latching pressure here never resumes.
                 if self.engine.replay_quiescent()
-                    && let Ok(state) = self.engine.checkpoint()
+                    && let Ok(mut state) = self.engine.checkpoint()
                 {
+                    state.stream_coverage = self.engine.journal().coverage();
                     r.checkpoint_busy = true;
                     r.command(CommandKind::Checkpoint(state), Pending::Checkpoint);
                     continue;
@@ -1014,8 +1073,13 @@ impl Server<DaemonJournal> {
             if identity_only {
                 r.identity_probe = false;
             }
-            let control_input = !resume && !r.control.is_empty();
-            if control_input && r.control.front().is_some_and(|q| {
+            // A parked rename stays NeedsAdmission until a cap ack lands.
+            // Drain control (the ack) before retrying that waiter.
+            // A continuation returns Busy for every new input, so resume it
+            // with no input before the control queue.
+            let parked_waiting = self.engine.has_parked_request();
+            let control_input = !r.control.is_empty();
+            if parked_waiting && control_input && r.control.front().is_some_and(|q| {
                 matches!(&q.input, EngineInput::CapUpdate { key, update } if update.dirty != 0 && r.busy_keys.contains(key))
             }) {
                 if let Some(input) = r.control.pop_front() { r.control.push_back(input); }
@@ -1024,9 +1088,9 @@ impl Server<DaemonJournal> {
                 if r.busy_controls >= r.control.len() { r.blocked = true; break; }
                 continue;
             }
-            let selected = if resume {
+            let selected = if resume && (!control_input || !parked_waiting) {
                 None
-            } else if release_marker {
+            } else if !resume && release_marker {
                 let input = EngineInput::RecoveryControlsDrained;
                 match r.new_origin(&input, 0, true) {
                     Ok(origin) => Some(Input {
@@ -1236,9 +1300,7 @@ impl Server<DaemonJournal> {
         if self.fatal_error().is_none() && !sessions.output_failed() {
             // A step on the final budget slot can submit a record. Transfer it
             // now so it cannot wait for an unrelated event to wake the outbox.
-            if let Some(Write { seq, body }) = self.engine.journal_mut().take_write() {
-                r.command(CommandKind::Append { seq, body }, Pending::Append(seq));
-            }
+            self.submit_writes(&mut r);
             if r.flush_commands().is_err() {
                 self.fail_runtime(JournalError::Unavailable, "store worker stopped");
                 r.cancel_pending();
@@ -1467,6 +1529,9 @@ impl Server<DaemonJournal> {
                     r.checkpoint_busy = false;
                     r.checkpoint_wanted = false;
                     r.last_checkpoint = Instant::now();
+                    if self.engine.journal().retained() < self.engine.journal().max_keys() {
+                        r.pressure = false;
+                    }
                 }
             }
             _ => self.fail_runtime(JournalError::Corrupt, "storage completion kind mismatch"),
@@ -1862,6 +1927,14 @@ impl Server<DaemonJournal> {
             .take(INPUTS)
             .collect()
     }
+    /// Data jobs that may run now. Each completion needs one control slot.
+    /// Jobs use at most half of the control queue.
+    pub fn job_slots(&self) -> usize {
+        self.runtime.as_ref().map_or(0, |r| {
+            let used = r.control.len() + r.owned.values().filter(|o| o.control).count();
+            (CONTROL_INPUTS / 2).saturating_sub(used)
+        })
+    }
     pub fn has_job(&self, id: u64) -> bool {
         self.engine.lifecycle_intent(id).is_some()
     }
@@ -2116,13 +2189,44 @@ impl Server<DaemonJournal> {
         if let Some(r) = &self.runtime {
             // A wanted checkpoint must not stop ordinary requests while a
             // file-lock wait is the reason the engine cannot become quiescent.
-            let queued_behind_checkpoint =
-                !r.normal.is_empty() && r.checkpoint_wanted && !self.engine.has_file_lock_wait();
+            let queued_behind_checkpoint = !r.normal.is_empty()
+                && r.checkpoint_wanted
+                && self.engine.replay_quiescent()
+                && !self.engine.has_file_lock_wait();
+            if std::env::var("RMDS_PRESSURE").ok().as_deref() == Some("1") {
+                let pressure = self.engine.serving_pressure();
+                let (uncommitted, uncommitted_peak) = self.engine.sample_uncommitted();
+                info!(
+                    pipeline = pressure.journal_pipeline_depth,
+                    uncommitted,
+                    uncommitted_peak,
+                    waiting = pressure.waiting_requests,
+                    inflight = self.engine.requests_in_flight().len(),
+                    admission_slots = pressure.journal_admission_slots,
+                    submitted = pressure.submitted_seq,
+                    committed = pressure.committed_seq,
+                    wal_keys = self.engine.journal().retained(),
+                    wal_key_budget = self.engine.journal().max_keys(),
+                    "serving pressure"
+                );
+            }
             if self.admission_blocked()
                 || !self.engine.parked_blocker_summary().is_empty()
                 || queued_behind_checkpoint
                 || (r.checkpoint_busy && !r.normal.is_empty())
             {
+                let pressure = self.engine.serving_pressure();
+                debug!(
+                    pipeline = pressure.journal_pipeline_depth,
+                    uncommitted = pressure.uncommitted_records,
+                    waiting = pressure.waiting_requests,
+                    admission_slots = pressure.journal_admission_slots,
+                    submitted = pressure.submitted_seq,
+                    committed = pressure.committed_seq,
+                    wal_keys = self.engine.journal().retained(),
+                    wal_key_budget = self.engine.journal().max_keys(),
+                    "serving pressure"
+                );
                 warn!(
                     waiting = self.engine.waiting_requests(),
                     inflight = self.engine.requests_in_flight().len(),
@@ -2142,12 +2246,27 @@ impl Server<DaemonJournal> {
             }
         }
         self.engine.nudge_parked_requests();
+        if let Some(r) = &mut self.runtime {
+            if r.checkpoint_wanted && !self.engine.replay_quiescent() {
+                r.checkpoint_wanted = false;
+            }
+            let resume_parked = self.engine.uncommitted_records() == 0
+                && self.engine.waiting_requests() > 0
+                && !self.engine.has_file_lock_wait();
+            if resume_parked || self.engine.needs_admission() {
+                r.blocked = false;
+                if resume_parked || matches!(r.state, StepState::Idle | StepState::WaitingInput) {
+                    r.state = StepState::NeedsAdmission;
+                }
+            }
+        }
         if self.fatal_error().is_some() {
             return;
         }
         if let Some(r) = &mut self.runtime {
             if r.last_checkpoint.elapsed() >= r.checkpoint_interval
                 && self.engine.durable_seq() > r.checkpoint_seq
+                && self.engine.replay_quiescent()
             {
                 r.checkpoint_wanted = true;
             }
@@ -2162,6 +2281,11 @@ impl Server<DaemonJournal> {
         if active {
             self.active_timers(sessions, Instant::now());
         }
-        self.pump(sessions, 32);
+        let budget = if self.engine.waiting_requests() > 0 {
+            64
+        } else {
+            32
+        };
+        self.pump(sessions, budget);
     }
 }

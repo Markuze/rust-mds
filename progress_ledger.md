@@ -14,7 +14,7 @@ Historical next, 2026-10-26: receive frozen engine r4 and P1/P2/P3 r2 correction
 
 ## G0–G4 closeout — filesystem `a`, 2026-11-16
 
-Published source `a3d8655` on `salieri11/rust-mds` `main`. Local cluster `/var/tmp/rust-mds-local`, fscid 1, `target-g4/debug/ceph-rmds`, WAL `rmds.wal.0.0` only. Canonical detail: `current/g0-g4-closeout.md`. **Next gate: G5** (not started).
+Published source `a3d8655` on `salieri11/rust-mds` `main`. Local cluster `/var/tmp/rust-mds-local`, fscid 1, `target-g4/debug/ceph-rmds`, WAL `rmds.wal.0.0` only. Canonical detail: `current/g0-g4-closeout.md`. **G5 proof gate closed 2026-11-16** (`current/g5-concurrency.md`). **Next: G6** (not started).
 
 | Gate | Commit / tree | Environment | Command / evidence | Result | Deferred / skips |
 |---|---|---|---|---|---|
@@ -22,7 +22,20 @@ Published source `a3d8655` on `salieri11/rust-mds` `main`. Local cluster `/var/t
 | G1 offline | same | same run | engine G1 + daemon completion/malformed regressions | PASS in combined workspace run | No separate G1 native smoke record |
 | G2 application | same | fs `a`, fscid 1; fuse unmounted for controller | `RMDS_RECOVERY_READY=yes` `scripts/recovery_trial.py g2` on `/mnt/rmds`, `target-g4/debug/ceph-rmds` | `PASS`, `clean-restart-application`, 16 nonreuse checks | October fs44 layered G2 remains historical |
 | G3 application | `ea8e25c` era binary on r19 evidence | native two-round SIGKILL | `/var/tmp/g3-native-r19` | `APPLICATION_PASS` | Reply loss, FLUSH_ACK loss, cold standby, reconnect timing (`current/g3-follow-up.md`) |
-| G4 | `a3d8655` | offline + live fuse | engine/daemon G4 suites; `g4_scenario` as root on `/mnt/rmds-fuse` | PASS | Multi-rank daemon; second WAL; G5 concurrency not started |
+| G4 | `a3d8655` | offline + live fuse | engine/daemon G4 suites; `g4_scenario` as root on `/mnt/rmds-fuse` | PASS | Multi-rank daemon; second live WAL |
+| G5 | uncommitted tree | offline | `python3 scripts/tests/test_g5_scenario.py`; `engine::concurrent`; store `g5_*` | PASS | Live mount; `MetadataTxn` on client `Engine::step` |
+| G5-S | uncommitted tree | local-cluster 2026-11-16 | `scripts/g5-s-closeout.sh` / `automated-local-gates.sh`; live 8 workers; G2; G4 fuse | PASS | `MetadataTxn` on client `Engine::step` |
+
+## Fresh local QA — 2026-11-17 (uncommitted tree)
+
+| Step | Command | Result | Notes |
+|---|---|---|---|
+| Workspace | `CARGO_TARGET_DIR=target-g4 cargo test --workspace` | **804 passed, 0 failed, 2 ignored** | Log: `/tmp/rust-mds-workspace-test-fresh.log` |
+| G5 offline | `python3 scripts/tests/test_g5_scenario.py` | **PASS** (9 tests) | |
+| Tracks A/B/C | `scripts/tracks-abc-closeout.sh` | **PASS** | Phase-2 offline |
+| G5-S live (partial) | `g5-s-closeout.sh` on `/var/tmp/rust-mds-local` | **PARTIAL** | G2 **PASS** (artifact above). G4 **FAIL** (killed while hung on fuse rename). Fix: checkpoint gate only when `replay_quiescent()`; sync `NeedsAdmission` after `nudge_parked_requests` — **re-run live closeout** on rebuilt `ceph-rmds`. |
+| Workspace (post-fix) | same + runtime checkpoint fix | `CARGO_TARGET_DIR=target-g4 cargo test --workspace` | **804 passed, 0 failed, 2 ignored** | Logs: `/tmp/rust-mds-workspace-final.log`, `/tmp/automated-gates-final.log` (offline); `tracks-abc-closeout.sh` PASS |
+| G5-S live (post-fix) | checkpoint defer + `needs_admission` + post-G2 rmds restart | `automated-local-gates.sh` / `g5-s-closeout.sh` | **IN FLIGHT / G4 hang** | 2026-11-17 16:53 run: G5 live + G2 **PASS**; G4 fuse hung on rename + `admission stalled` (see g2 artifact `restart.log`). `automated-local-gates.sh` started 17:26; stuck after `live G5-S concurrency` in log (re-run locally). |
 
 October coordinator paragraphs above stay historical. They do not revoke fs `a` evidence unless explicitly contradicted in a later row.
 

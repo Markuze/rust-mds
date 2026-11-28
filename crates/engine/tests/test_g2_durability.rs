@@ -817,6 +817,58 @@ fn reconnect_chunk_validates_all_then_replaces_authenticated_locks() {
 }
 
 #[test]
+fn batch_replay_matches_record_by_record_replay_and_rejects_atomically() {
+    let mut e = engine();
+    let checkpoint = e.checkpoint().unwrap();
+    let at = checkpoint.covered_seq;
+    for (name, tid) in [("a", 1), ("b", 2), ("c", 3), ("d", 4)] {
+        created(&mut e, name, tid);
+    }
+    let records: Vec<_> = e
+        .journal()
+        .records()
+        .iter()
+        .filter(|(seq, _)| *seq > at)
+        .cloned()
+        .collect();
+    assert!(records.len() >= 4);
+    let mut single =
+        Engine::restore(config(), MemJournal::at_seq(at, false), checkpoint.clone()).unwrap();
+    for (seq, r) in &records {
+        single.replay_record(*seq, r).unwrap();
+    }
+    let mut batch =
+        Engine::restore(config(), MemJournal::at_seq(at, false), checkpoint.clone()).unwrap();
+    let mut seen = 0;
+    batch
+        .replay_batch(&records, |_, _, _| {
+            seen += 1;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(seen, records.len());
+    assert_eq!(batch.durable_seq(), single.durable_seq());
+    assert_eq!(batch.inode_numbers(), single.inode_numbers());
+    for ino in batch.inode_numbers() {
+        assert_eq!(batch.inode(ino), single.inode(ino));
+    }
+    for name in ["a", "b", "c", "d"] {
+        assert!(batch.lookup_name(ROOT, name.as_bytes()).is_some());
+    }
+    // A gap in the sequence rejects the whole batch and changes nothing.
+    let mut gapped = records.clone();
+    gapped.remove(1);
+    let mut untouched =
+        Engine::restore(config(), MemJournal::at_seq(at, false), checkpoint.clone()).unwrap();
+    assert!(untouched.replay_batch(&gapped, |_, _, _| Ok(())).is_err());
+    assert_eq!(untouched.durable_seq(), at);
+    assert_eq!(untouched.lookup_name(ROOT, b"a"), None);
+    // The same engine accepts the correct batch afterwards.
+    untouched.replay_batch(&records, |_, _, _| Ok(())).unwrap();
+    assert_eq!(untouched.inode_numbers(), single.inode_numbers());
+}
+
+#[test]
 fn cleanup_wal_receipt_replays_without_resurrecting_old_incarnation() {
     let mut e = engine();
     created(&mut e, "f", 1);

@@ -319,6 +319,20 @@ impl<J: Journal> Engine<J> {
                 == Some(ino)
     }
 
+    /// Every inode for which `reply_holds_target` is true.
+    pub(super) fn reply_hold_targets(&self) -> impl Iterator<Item = Ino> + '_ {
+        self.parked
+            .iter()
+            .chain(&self.pressure_wait)
+            .filter_map(|p| p.completed.as_ref().and_then(|c| c.reply_target_ino))
+            .chain(self.commits.iter().filter_map(|c| c.reply_hold))
+            .chain(
+                self.continuation_completed
+                    .as_ref()
+                    .and_then(|c| c.reply_target_ino),
+            )
+    }
+
     pub(super) fn owned_completion_contexts(&self) -> Option<usize> {
         let slots = self.parked.iter().chain(&self.pressure_wait).try_fold(
             usize::from(self.continuation_completed.is_some()),

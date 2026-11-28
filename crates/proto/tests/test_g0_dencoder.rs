@@ -318,7 +318,7 @@ fn request_decoded_by_cpp() {
         "MClientRequest",
         &wire::encode_message(&with_src(rd.to_raw(0), EntityType::CLIENT, 1)),
     ));
-    assert!(s.contains("readdir #0x1 last"), "{s}");
+    assert!(s.contains("readdir #0x1 arg2='last'"), "{s}");
 }
 
 #[test]

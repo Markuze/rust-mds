@@ -70,6 +70,11 @@ impl<J: Journal> Engine<J> {
         self.release_cursor.clear();
         self.parked_ready = false;
     }
+    /// Whether the adapter should resume with `step(None, permit)`.
+    pub fn needs_admission(&self) -> bool {
+        matches!(self.step_state(), StepState::NeedsAdmission)
+    }
+
     fn step_state(&self) -> StepState {
         if self.is_failed() {
             StepState::Failed
@@ -225,13 +230,30 @@ impl<J: Journal> Engine<J> {
         // A SETFILELOCK wait, including one not yet marked as a lock wait,
         // stays in memory and must not stop other clients. A parked mutation
         // or cap wait still blocks them.
-        let parked_blocks = self
-            .parked
-            .iter()
-            .any(|p| !matches!(p.req.op, Op::SetFileLock { .. }));
-        if !self.commits.is_empty()
-            || (input.is_some()
-                && ((self.continuation.is_some() && !preempt) || (parked_blocks && !control)))
+        let depth = self.config.journal_pipeline_depth.max(1);
+        let parked_blocks = if let Some(EngineInput::Request { request, .. }) = &input {
+            self.parked_blocks_request(request)
+        } else {
+            self.parked
+                .iter()
+                .any(|p| !matches!(p.req.op, Op::SetFileLock { .. }))
+        };
+        let pipeline_admit = depth > 1
+            && self.commits.len() < depth
+            && input.as_ref().is_some_and(|i| {
+                matches!(
+                    i,
+                    EngineInput::Request { request, .. }
+                        if crate::g5_serve::pipelined_disjoint_dentry_op(&request.op)
+                            || matches!(request.op, Op::Rename { .. })
+                )
+            });
+        let read_admit = input.as_ref().is_some_and(
+            |i| matches!(i, EngineInput::Request { request, .. } if !request.op.may_write()),
+        );
+        let continuation_blocks = self.continuation.is_some() && !preempt && !pipeline_admit;
+        if (self.commits.len() >= depth && !read_admit)
+            || (input.is_some() && (continuation_blocks || (parked_blocks && !control)))
         {
             return Err(StepError::Busy { input, permit });
         }
@@ -437,6 +459,9 @@ impl<J: Journal> Engine<J> {
             }
             Some(EngineInput::CapUpdate { key, update }) => {
                 out = self.handle_cap_update(key.client, update);
+                if !self.parked.is_empty() {
+                    self.parked_ready = true;
+                }
             }
             Some(EngineInput::CapRelease { key, items }) => {
                 if !items.is_empty() {
@@ -444,6 +469,9 @@ impl<J: Journal> Engine<J> {
                 }
                 if let Some(item) = self.release_cursor.pop_front() {
                     out = self.handle_cap_release(key.client, &[item]);
+                    if !self.parked.is_empty() {
+                        self.parked_ready = true;
+                    }
                 }
                 if !self.release_cursor.is_empty() {
                     self.continuation = Some(EngineInput::CapRelease {
@@ -543,11 +571,7 @@ impl<J: Journal> Engine<J> {
         }
         // Restore deliberately has no runtime caps. Do not mistake that for
         // proof that the client's durable writer bounds have been retired.
-        let range = self.inodes.iter().find_map(|(ino, i)| {
-            (i.core.client_ranges.contains_key(&key.client)
-                && !self.writer_range_is_covered(*ino, key.client))
-            .then_some(*ino)
-        });
+        let range = self.first_uncovered_writer_range(key.client);
         if let Some(ino) = range {
             // A restored Closing session cannot prove a graceful cap flush.
             // Keep its bound and journal recovery, even if kill was false.

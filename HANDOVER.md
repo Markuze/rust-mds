@@ -6,7 +6,7 @@
 >
 > Design revision 2026-10-28: D3, D4 and D5 no longer treat a subvolume as a shard. The current cycle remains G0–G3 on the selected single-shard store. The target execution model is [`design/transactions.md`](design/transactions.md), proved at workplan G5. Do not encode inode-range ownership into later placement.
 
-**Native G3 application passed, 2026-11-11.** `/var/tmp/g3-native-r19` exited 0 with `APPLICATION_PASS` on the rebuilt daemon. Two SIGKILL rounds kept the kernel mount and ceph-fuse mounted. Acknowledged history, cold comparison, and lock exclusion matched. `full_g3_qualified` stays false. Reply loss, `FLUSH_ACK` loss, cold standby takeover, and protocol reconnect timing are follow-ups in [`current/g3-follow-up.md`](current/g3-follow-up.md). **G0–G4 closed on filesystem `a`, 2026-11-16.** Offline workspace tests pass. G2 recovery trial PASS (`/var/tmp/g0-g4-closeout/g2-trial/`, target-g4). G3 application pass remains `/var/tmp/g3-native-r19` with follow-ups in `current/g3-follow-up.md`. G4 live scenario passed on fuse with target-g4. Details: `current/g0-g4-closeout.md`. **Next gate: G5** (not started). The October status above is unchanged history.
+**Native G3 application passed, 2026-11-11.** `/var/tmp/g3-native-r19` exited 0 with `APPLICATION_PASS` on the rebuilt daemon. Two SIGKILL rounds kept the kernel mount and ceph-fuse mounted. Acknowledged history, cold comparison, and lock exclusion matched. `full_g3_qualified` stays false. Reply loss, `FLUSH_ACK` loss, cold standby takeover, and protocol reconnect timing are follow-ups in [`current/g3-follow-up.md`](current/g3-follow-up.md). **G0–G4 closed on filesystem `a`, 2026-11-16.** G5 proof gate closed 2026-11-16. **Next milestone: G5-S** (`current/single-rank-concurrency.md`). G3 application pass remains `/var/tmp/g3-native-r19`. Details: `current/g0-g4-closeout.md`, `current/g5-concurrency.md`. The October status above is unchanged history.
 
 ## 1. Where things stand
 
@@ -332,7 +332,7 @@ Independent re-review ACCEPTED all five contract amendments. They cover persiste
 
 **Closed:** G0–G4 on filesystem `a` (`current/g0-g4-closeout.md`, commit `a3d8655`). Production daemon is one rank, root shard, one stream (`rmds.wal.0.0`). Engine shard actors and cross-shard journal kinds are proven offline; `Server` still uses one `Engine`.
 
-**Next (in order):** G5 — measured concurrency and `MetadataTxn` per [`design/transactions.md`](design/transactions.md). Do not grow the scalar WAL into multi-stream layout before G5 passes.
+**Next (in order):** **G6** multi-rank (G5-S closed 2026-11-16; `scripts/automated-local-gates.sh`, `current/single-rank-concurrency.md`). Do not open `rmds.wal.1.0` on filesystem `a` without assignment.
 
 **Deferred (explicit, not blockers for the G0–G4 record):**
 
@@ -341,7 +341,8 @@ Independent re-review ACCEPTED all five contract amendments. They cover persiste
 | G3 qualification follow-ups | Open | `current/g3-follow-up.md` — reply loss, FLUSH_ACK loss, cold standby, reconnect timing; `full_g3_qualified` false |
 | G3 wire/fault/provider reviews | CHANGES REQUIRED (October) | Frozen packages; r2 corrections unread — historical, not rescoped here |
 | E1 promotion / D5 nonempty finalization | Held | Scoped contract/dependency reviews; no live upgrade authorized |
-| G5 concurrency proof | Not started | Hot-directory overlap, hierarchical locks, replay oracle |
+| G5 concurrency proof | Gate closed 2026-11-16 | `current/g5-concurrency.md`. Client steps stay one stream-0 record on `rmds.wal.0.0` |
+| G5-S single-rank serving | Closed (offline + live) | `scripts/g5-s-closeout.sh`, `devcluster/local-cluster.sh`; `current/single-rank-concurrency.md` |
 | G6 multi-rank / subtree migration | Not started | Pins, cap EXPORT/IMPORT, `max_mds`, live shard handoff |
 | M0b msgr2 | Not started | After G1 platform interfaces |
 | G7 release qualification | Not started | fstests, Rook/CSI, BlueStore fault tiers |

@@ -105,7 +105,9 @@ start_daemon() {
         return 0
     fi
     mkdir -p "$LOG" "$RUN"
-    setsid nohup env \
+    # A sourced env.sh sets CEPH_KEYRING to the admin key. Daemons must use
+    # the per-daemon keyring from ceph.conf.
+    setsid nohup env -u CEPH_KEYRING \
         LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
         PYTHONPATH="$PYPATH${PYTHONPATH:+:$PYTHONPATH}" \
         CEPH_LIB="$LIB" \
@@ -206,7 +208,31 @@ osd_fast_shutdown = false
 
 [mds.rust]
 mds_join_fs = $FS_NAME
+rmds_journal_pipeline = 16
+rmds_metadata_txn = plan
 EOF
+}
+
+ensure_metadata_txn_conf() {
+    [ -f "$CONF" ] || return 0
+    if grep -q '^rmds_metadata_txn' "$CONF"; then
+        return 0
+    fi
+    if grep -q '^\[mds\.rust\]' "$CONF"; then
+        sed -i '/^\[mds\.rust\]/a rmds_metadata_txn = plan' "$CONF"
+        log "added rmds_metadata_txn = plan to $CONF"
+    fi
+}
+
+ensure_pipeline_conf() {
+    [ -f "$CONF" ] || return 0
+    if grep -q '^rmds_journal_pipeline' "$CONF"; then
+        return 0
+    fi
+    if grep -q '^\[mds\.rust\]' "$CONF"; then
+        sed -i '/^\[mds\.rust\]/a rmds_journal_pipeline = 16' "$CONF"
+        log "added rmds_journal_pipeline = 16 to $CONF"
+    fi
 }
 
 write_env() {
@@ -225,6 +251,8 @@ export RMDS_NAME=rust
 export MON_V1=$MON_V1
 export MON_V2=$MON_V2
 export CEPH_FS_NAME=$FS_NAME
+export LOCAL_CLUSTER_DATA=$DATA
+export CEPH_FSID=$(cat "$FSID_FILE")
 EOF
 }
 
@@ -328,6 +356,8 @@ start_cluster() {
         date -Is > "$DATA/created"
     fi
     wait_until 180 "PGs active" pgs_active
+    ensure_pipeline_conf
+    ensure_metadata_txn_conf
     write_env
     log "filesystem $FS_NAME is ready and has no MDS"
     log "source $ENV_FILE"

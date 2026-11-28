@@ -23,6 +23,9 @@ use crate::{
 pub const OP_TIMEOUT: Duration = Duration::from_secs(30);
 pub const SESSION_LIMIT: usize = 4096;
 const RETRIES: usize = 8;
+/// Most checkpoint objects removed before one checkpoint write. The first pass
+/// after an upgrade may find a long backlog. Later passes find two objects.
+const CHECKPOINT_COLLECT_BATCH: usize = 4096;
 
 /// Kept by the daemon after a worker stops. An unknown write is not a rollback.
 #[derive(Clone, Default)]
@@ -196,11 +199,22 @@ pub struct Loaded {
 
 #[derive(Clone)]
 pub enum CommandKind {
-    Append { seq: u64, body: Bytes },
+    Append {
+        seq: u64,
+        body: Bytes,
+    },
+    /// Group commit: consecutive records from `first` in one store append.
+    AppendBatch {
+        first: u64,
+        bodies: Vec<Bytes>,
+    },
     TrimInitial,
     Open(NewSessionRecord),
     Closing(SessionKey),
-    Closed { key: SessionKey, cleanup_seq: u64 },
+    Closed {
+        key: SessionKey,
+        cleanup_seq: u64,
+    },
     Checkpoint(EngineCheckpoint),
 }
 #[derive(Clone)]
@@ -782,13 +796,32 @@ pub async fn worker<
                     tail = committed;
                     Ok(EventKind::Committed(committed))
                 }
+                CommandKind::AppendBatch { first, bodies } => {
+                    if first != tail + 1 || bodies.is_empty() {
+                        return Err(StoreError::Corrupt);
+                    }
+                    let last = first + bodies.len() as u64 - 1;
+                    // The batch identity names the first record. A repeated
+                    // call retains the same pending batch.
+                    let id = operation_id(owner.gid, first);
+                    let committed = retry_unknown!(
+                        &mut gate,
+                        false,
+                        opened.store.append(owner, tail, id, &bodies)
+                    )?;
+                    if committed != last {
+                        return Err(StoreError::Corrupt);
+                    }
+                    tail = committed;
+                    Ok(EventKind::Committed(committed))
+                }
                 CommandKind::TrimInitial => {
                     trim(
                         &opened.store,
                         owner,
                         &descriptor,
                         0,
-                        start.limits.page_keys,
+                        start.limits.trim_keys.max(start.limits.page_keys),
                         &mut gate,
                     )
                     .await?;
@@ -849,10 +882,31 @@ pub async fn worker<
                         .generation
                         .checked_add(1)
                         .ok_or(StoreError::Capacity)?;
+                    // Remove generations that recovery can no longer read. This
+                    // runs before the write so that the backlog check sees the
+                    // space. Only a lost owner stops the checkpoint. Any other
+                    // failure leaves the objects for the next pass.
+                    match opened
+                        .store
+                        .collect_checkpoints(owner, CHECKPOINT_COLLECT_BATCH)
+                        .await
+                    {
+                        Ok(removed) if removed > 0 => {
+                            tracing::info!(removed, "collected old checkpoint objects")
+                        }
+                        Ok(_) => {}
+                        Err(StoreError::Fenced) => return Err(StoreError::Fenced),
+                        Err(error) => {
+                            tracing::warn!(%error, "checkpoint collection failed")
+                        }
+                    }
                     let next = retry_unknown!(
                         &mut gate,
                         false,
                         opened.store.write_checkpoint(owner, generation, &state)
+                    )
+                    .inspect_err(
+                        |error| tracing::warn!(%error, generation, tail, "checkpoint write failed"),
                     )?;
                     retry_unknown!(
                         &mut gate,
@@ -860,16 +914,22 @@ pub async fn worker<
                         opened
                             .store
                             .publish_checkpoint(owner, descriptor.generation, &next)
-                    )?;
+                    )
+                    .inspect_err(|error| {
+                        tracing::warn!(%error, generation, tail, "checkpoint publication failed")
+                    })?;
                     trim(
                         &opened.store,
                         owner,
                         &next,
                         trimmed,
-                        start.limits.page_keys,
+                        start.limits.trim_keys.max(start.limits.page_keys),
                         &mut gate,
                     )
-                    .await?;
+                    .await
+                    .inspect_err(|error| {
+                        tracing::warn!(%error, generation, trimmed, "checkpoint trim failed")
+                    })?;
                     trimmed = next.covered_seq;
                     descriptor = next.clone();
                     Ok(EventKind::Checkpoint(next))
@@ -1224,9 +1284,22 @@ mod tests {
         tokio::task::JoinHandle<()>,
         watch::Sender<Authority>,
     ) {
+        running_with_keep(backend, 0).await
+    }
+    async fn running_with_keep(
+        backend: MemoryBackend,
+        checkpoint_keep: u64,
+    ) -> (
+        crate::server::Server,
+        crate::session::SessionMap,
+        mpsc::Receiver<Event>,
+        tokio::task::JoinHandle<()>,
+        watch::Sender<Authority>,
+    ) {
         let (seed, gate, _seed_authority) = start(1, true);
         seed_only(&backend, seed, gate).await;
-        let (start, gate, authority) = start(2, false);
+        let (mut start, gate, authority) = start(2, false);
+        start.limits.checkpoint_keep = checkpoint_keep;
         let limits = start.limits.clone();
         let (tx, commands) = mpsc::channel(16);
         let (events, mut rx) = mpsc::channel(64);
@@ -1659,6 +1732,30 @@ mod tests {
             "collection must not publish OPEN or grants"
         );
         assert!(!server.try_finish_recovery(&mut sessions));
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn checkpoint_collection_keeps_a_long_run_below_the_generation_cap() {
+        let backend = MemoryBackend::default();
+        let (mut server, mut sessions, mut rx, task, _authority) =
+            running_with_keep(backend.clone(), 2).await;
+        let checkpoints = Limits::default().max_checkpoint_generations * 2;
+        for _ in 0..checkpoints {
+            server.request_checkpoint();
+            settle(&mut server, &mut sessions, &mut rx).await;
+            assert!(server.fatal_error().is_none());
+        }
+        let objects = backend
+            .memory
+            .lock()
+            .unwrap()
+            .objects
+            .keys()
+            .filter(|name| name.starts_with("rmds.checkpoint.0."))
+            .count();
+        // The seed generation, then the published generation and one kept.
+        assert!(objects <= 8, "{objects} checkpoint objects remain");
         task.abort();
     }
 
