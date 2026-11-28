@@ -936,14 +936,14 @@ pub async fn worker<
                                 return Err(StoreError::Corrupt);
                             }
                             let max_value = start.limits.max_record_bytes;
-                            let set = store::dirimage::encode_image(state, 0, max_value)?;
+                            let set = store::dirimage::encode_image(state, opened.store.shard(), max_value)?;
                             retry_unknown!(
                                 &mut gate,
                                 false,
                                 opened.store.write_image(&set, state.covered_seq)
                             )
                             .inspect_err(|error| tracing::warn!(%error, tail, "directory conversion failed"))?;
-                            opened.fold = Some(store::dirimage::Fold::new(state, 0, max_value));
+                            opened.fold = Some(store::dirimage::Fold::new(state, opened.store.shard(), max_value));
                             tracing::info!(objects = set.len(), tail, "converted the checkpoint image to directory objects");
                             tail
                         }
@@ -956,7 +956,7 @@ pub async fn worker<
                         .generation
                         .checked_add(1)
                         .ok_or(StoreError::Capacity)?;
-                    let next = store::CheckpointDescriptor::objects(generation, covered);
+                    let next = store::CheckpointDescriptor::shard_objects(opened.store.shard(), generation, covered);
                     retry_unknown!(
                         &mut gate,
                         false,

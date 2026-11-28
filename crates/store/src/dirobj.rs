@@ -61,6 +61,15 @@ pub struct RootImage {
     pub seq: u64,
 }
 
+/// A subtree root of shard `s >= 1`: the authoritative image, and the
+/// primary dentry in the parent shard that names it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubtreeRootImage {
+    pub inode: InodeCore,
+    pub link: PrimaryLink,
+    pub seq: u64,
+}
+
 pub fn dir_object(ino: u64) -> String {
     format!("rmds.dir.{ino:x}")
 }
@@ -327,6 +336,42 @@ pub fn decode_root(bytes: &Bytes) -> Result<RootImage, DecodeError> {
     Ok(RootImage {
         inode: get_inode(&mut body)?,
         seq: get_u64(&mut body)?,
+    })
+}
+
+pub fn encode_subtree_root(
+    image: &SubtreeRootImage,
+    max_bytes: usize,
+) -> Result<Bytes, StoreError> {
+    check_name(&image.link.name)?;
+    let mut buf = BytesMut::new();
+    let start = encode_start(&mut buf, VERSION, VERSION);
+    put_inode(&mut buf, &image.inode);
+    buf.put_u64_le(image.link.dir);
+    put_blob(&mut buf, &image.link.name);
+    buf.put_u64_le(image.seq);
+    encode_finish(&mut buf, start);
+    bounded(max_bytes, buf)
+}
+
+pub fn decode_subtree_root(bytes: &Bytes) -> Result<SubtreeRootImage, DecodeError> {
+    let mut input = bytes.clone();
+    let frame = decode_start(&mut input, VERSION, "SubtreeRootImage")?;
+    if frame.v < VERSION || !input.is_empty() {
+        return Err(invalid("SubtreeRootImage", "bad frame"));
+    }
+    let mut body = frame.body;
+    let inode = get_inode(&mut body)?;
+    let dir = get_u64(&mut body)?;
+    let name = get_blob(&mut body)?;
+    let seq = get_u64(&mut body)?;
+    if name.len() > MAX_NAME || !body.is_empty() {
+        return Err(invalid("SubtreeRootImage", "body"));
+    }
+    Ok(SubtreeRootImage {
+        inode,
+        link: PrimaryLink { dir, name },
+        seq,
     })
 }
 

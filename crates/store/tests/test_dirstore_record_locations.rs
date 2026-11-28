@@ -14,7 +14,7 @@ fn image(ino: u64) -> InodeCore {
 
 fn located() -> JournalRecord {
     let mut rec = JournalRecord::new(RecordKind::Rename);
-    rec.inodes = vec![image(1), image(0x1000), image(0x1001)];
+    rec.inodes = vec![image(1), image(0x1000), image(0x1001), image(0x2000)];
     rec.inode_locations = vec![
         InodeLocation::Root,
         InodeLocation::Primary {
@@ -22,6 +22,10 @@ fn located() -> JournalRecord {
             name: b"dir".to_vec(),
         },
         InodeLocation::Stray,
+        InodeLocation::SubtreeRoot {
+            dir: 1,
+            name: b"sub".to_vec(),
+        },
     ];
     rec
 }

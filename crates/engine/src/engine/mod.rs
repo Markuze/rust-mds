@@ -484,6 +484,11 @@ impl<J: Journal> Engine<J> {
             return InodeLocation::Root;
         }
         match self.inodes.get(&ino).and_then(|i| i.parent.as_ref()) {
+            // The parent directory belongs to another shard.
+            Some((dir, name)) if !self.inodes.contains_key(dir) => InodeLocation::SubtreeRoot {
+                dir: *dir,
+                name: name.clone(),
+            },
             Some((dir, name)) => InodeLocation::Primary {
                 dir: *dir,
                 name: name.clone(),

@@ -200,7 +200,7 @@ pub fn workload(e: &mut Engine<MemJournal>) {
             e,
             C1,
             Op::Unlink {
-                path: FilePath::child(deep, &format!("f{i}")),
+                path: FilePath::child(deep, format!("f{i}")),
             },
         );
     }

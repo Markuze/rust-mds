@@ -348,6 +348,11 @@ fn put_inode_location(buf: &mut BytesMut, location: &InodeLocation) {
             put_blob(buf, name);
         }
         InodeLocation::Stray => put_u8(buf, 2),
+        InodeLocation::SubtreeRoot { dir, name } => {
+            put_u8(buf, 3);
+            buf.put_u64_le(*dir);
+            put_blob(buf, name);
+        }
     }
     encode_finish(buf, start);
 }
@@ -362,6 +367,10 @@ fn get_inode_location(buf: &mut Bytes) -> Result<InodeLocation, DecodeError> {
             name: get_blob(b, "InodeLocation name")?,
         }),
         2 => Ok(InodeLocation::Stray),
+        3 => Ok(InodeLocation::SubtreeRoot {
+            dir: get_u64(b)?,
+            name: get_blob(b, "InodeLocation name")?,
+        }),
         _ => Err(invalid("InodeLocation", "unknown kind")),
     }
 }

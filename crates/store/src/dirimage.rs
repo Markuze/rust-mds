@@ -12,7 +12,8 @@
 //! | Object | Omap key | Value |
 //! |---|---|---|
 //! | `rmds.dir.<ino>` | dentry name | [`DirEntry`]: primary carries the inode |
-//! | `rmds.root.<s>` | `inode` | [`RootImage`] |
+//! | `rmds.root.<s>` | `inode` (shard 0) | [`RootImage`] of the filesystem root |
+//! | `rmds.root.<s>` | inode number | [`SubtreeRootImage`]: a subtree root whose dentry is in another shard |
 //! | `rmds.stray.<s>` | inode number | [`DirEntry`] of an unlinked inode |
 //! | `rmds.retry.<s>` | session key | [`SessionState`] |
 //! | `rmds.cleanup.<s>` | session key | closing sequence |
@@ -36,10 +37,11 @@ use engine::journal::{CompletedRequest, InodeLocation, JournalRecord};
 use engine::types::{ClientId, Ino};
 
 use crate::dirobj::{
-    DirEntry, RootImage, SEQ_XATTR, SessionState, cleanup_object, decode_alloc, decode_dir_entry,
-    decode_id_key, decode_job, decode_root, decode_seq, decode_session, decode_session_key,
-    dir_object, encode_alloc, encode_dir_entry, encode_id_key, encode_job, encode_root, encode_seq,
-    encode_session, encode_session_key, jobs_object, meta_object, retry_object, root_object,
+    DirEntry, PrimaryLink, RootImage, SEQ_XATTR, SessionState, SubtreeRootImage, cleanup_object,
+    decode_alloc, decode_dir_entry, decode_id_key, decode_job, decode_root, decode_seq,
+    decode_session, decode_session_key, decode_subtree_root, dir_object, encode_alloc,
+    encode_dir_entry, encode_id_key, encode_job, encode_root, encode_seq, encode_session,
+    encode_session_key, encode_subtree_root, jobs_object, meta_object, retry_object, root_object,
     stray_object,
 };
 use crate::stable::StoreError;
@@ -105,6 +107,22 @@ pub fn encode_image(
             let entry = primary_entry(&i.core);
             let value = encode_dir_entry(&entry, max_value)?;
             match &i.parent {
+                // The parent directory belongs to another shard.
+                Some((dir, name)) if !parents.contains_key(dir) => {
+                    let root = SubtreeRootImage {
+                        inode: i.core.clone(),
+                        link: PrimaryLink {
+                            dir: *dir,
+                            name: name.clone(),
+                        },
+                        seq: cp.covered_seq,
+                    };
+                    put(
+                        root_object(shard),
+                        encode_id_key(ino).to_vec(),
+                        encode_subtree_root(&root, max_value)?,
+                    );
+                }
                 Some((dir, name)) => put(dir_object(*dir), name.clone(), value),
                 None => put(stray_object(shard), encode_id_key(ino).to_vec(), value),
             }
@@ -221,15 +239,26 @@ pub fn decode_image(set: &ObjectSet, shard: u64) -> Result<EngineCheckpoint, Sto
 
     // Inode images by number, with their primary link.
     let mut cores: BTreeMap<Ino, (InodeCore, PrimaryParent)> = BTreeMap::new();
-    let root = set
-        .get(&root_object(shard))
-        .and_then(|o| o.omap.get(ROOT_KEY))
-        .ok_or(StoreError::MissingState)
-        .and_then(|v| decode_root(v).map_err(corrupt))?;
-    if root.inode.ino != CEPH_INO_ROOT {
-        return Err(StoreError::Corrupt);
+    // Shard 0 holds the filesystem root. Any shard may hold subtree roots.
+    let roots = set.get(&root_object(shard));
+    match (shard, roots.and_then(|o| o.omap.get(ROOT_KEY))) {
+        (0, Some(v)) => {
+            let root = decode_root(v).map_err(corrupt)?;
+            if root.inode.ino != CEPH_INO_ROOT {
+                return Err(StoreError::Corrupt);
+            }
+            cores.insert(CEPH_INO_ROOT, (root.inode, None));
+        }
+        (0, None) => return Err(StoreError::MissingState),
+        (_, Some(_)) => return Err(StoreError::Corrupt),
+        (_, None) => {}
     }
-    cores.insert(CEPH_INO_ROOT, (root.inode, None));
+    for (ino, root) in subtree_roots(set, shard)? {
+        let parent = Some((root.link.dir, root.link.name));
+        if cores.insert(ino, (root.inode, parent)).is_some() {
+            return Err(StoreError::Corrupt);
+        }
+    }
     if let Some(stray) = set.get(&stray_object(shard)) {
         for (key, value) in &stray.omap {
             let ino = decode_id_key(key).map_err(corrupt)?;
@@ -598,7 +627,7 @@ impl Fold {
         if let Some(stray) = set.get(&stray_object(shard)) {
             stray.omap.values().try_for_each(&mut note)?;
         }
-        dirs.insert(CEPH_INO_ROOT);
+        dirs.extend(closure_roots(set, shard)?);
         Ok(Fold {
             shard,
             max_value,
@@ -710,17 +739,40 @@ impl Fold {
                     // image in exactly one place.
                     self.delta
                         .remove(stray_object(shard), encode_id_key(core.ino).to_vec());
+                    self.delta
+                        .remove(root_object(shard), encode_id_key(core.ino).to_vec());
                 }
                 InodeLocation::Stray => {
                     let value = encode_dir_entry(&primary_entry(core), max)?;
                     self.delta
                         .put(stray_object(shard), encode_id_key(core.ino).to_vec(), value);
+                    self.delta
+                        .remove(root_object(shard), encode_id_key(core.ino).to_vec());
+                }
+                InodeLocation::SubtreeRoot { dir, name } => {
+                    let root = SubtreeRootImage {
+                        inode: core.clone(),
+                        link: PrimaryLink {
+                            dir: *dir,
+                            name: name.clone(),
+                        },
+                        seq,
+                    };
+                    self.delta.put(
+                        root_object(shard),
+                        encode_id_key(core.ino).to_vec(),
+                        encode_subtree_root(&root, max)?,
+                    );
+                    self.delta
+                        .remove(stray_object(shard), encode_id_key(core.ino).to_vec());
                 }
             }
         }
         for ino in &r.purged {
             self.delta
                 .remove(stray_object(shard), encode_id_key(*ino).to_vec());
+            self.delta
+                .remove(root_object(shard), encode_id_key(*ino).to_vec());
             if self.dirs.remove(ino) {
                 self.delta.delete(dir_object(*ino));
             }
@@ -837,7 +889,7 @@ pub fn recover(
     delta.apply(set);
     // A removed directory whose parent entry was flushed before the crash
     // but whose own object was not deleted is left without an image.
-    let mut known: BTreeSet<Ino> = BTreeSet::from([CEPH_INO_ROOT]);
+    let mut known: BTreeSet<Ino> = closure_roots(set, shard)?;
     for (name, object) in set.iter() {
         if name.starts_with(DIR_PREFIX) || *name == stray_object(shard) {
             for value in object.omap.values() {
@@ -894,9 +946,42 @@ pub fn touched_dirs(records: &[(u64, JournalRecord)]) -> BTreeSet<Ino> {
     dirs
 }
 
-/// Every directory inode imaged in the set, including the root.
-pub fn dir_inodes(set: &ObjectSet) -> Result<BTreeSet<Ino>, StoreError> {
-    let mut dirs = BTreeSet::from([CEPH_INO_ROOT]);
+/// Subtree roots of `shard` by inode number.
+fn subtree_roots(set: &ObjectSet, shard: u64) -> Result<Vec<(Ino, SubtreeRootImage)>, StoreError> {
+    let Some(object) = set.get(&root_object(shard)) else {
+        return Ok(Vec::new());
+    };
+    let mut roots = Vec::new();
+    for (key, value) in &object.omap {
+        if key.as_slice() == ROOT_KEY {
+            continue;
+        }
+        let ino = decode_id_key(key).map_err(corrupt)?;
+        let root = decode_subtree_root(value).map_err(corrupt)?;
+        if root.inode.ino != ino {
+            return Err(StoreError::Corrupt);
+        }
+        roots.push((ino, root));
+    }
+    Ok(roots)
+}
+
+/// Inodes the startup closure starts from: the filesystem root for shard 0
+/// and every subtree root of `shard`.
+pub fn closure_roots(set: &ObjectSet, shard: u64) -> Result<BTreeSet<Ino>, StoreError> {
+    let mut roots: BTreeSet<Ino> = subtree_roots(set, shard)?
+        .into_iter()
+        .map(|(ino, _)| ino)
+        .collect();
+    if shard == 0 {
+        roots.insert(CEPH_INO_ROOT);
+    }
+    Ok(roots)
+}
+
+/// Every directory inode imaged in the set, including the closure roots.
+pub fn dir_inodes(set: &ObjectSet, shard: u64) -> Result<BTreeSet<Ino>, StoreError> {
+    let mut dirs = closure_roots(set, shard)?;
     for (name, object) in set {
         if name.starts_with(DIR_PREFIX) || name.starts_with("rmds.stray.") {
             for value in object.omap.values() {

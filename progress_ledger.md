@@ -306,3 +306,5 @@ Log:
   `/var/tmp/g0-g4-closeout/g2-trial/`. G4 live scenario with target-g4. Next G5.
 - [2026-11-28] fs `a` converted to directory objects (`design/dirstore.md`); live restart,
   mdtest, flush and mounted restart passed. Next: subtree shards stage 1.
+- [2026-11-28] Subtree shards stage 1, store part (offline, uncommitted): per-shard
+  streams, owner guards and objects; subtree-root location. 639 engine/store/daemon tests pass.

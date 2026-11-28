@@ -125,6 +125,11 @@ pub enum InodeLocation {
     Primary { dir: Ino, name: Vec<u8> },
     /// No primary dentry: unlinked but alive (caps or pending purge).
     Stray,
+    /// A subtree root of this shard: its primary dentry `name` lives in
+    /// directory `dir` of another shard, which keeps a boundary copy.
+    /// The authoritative image stays with this shard
+    /// (`current/subtree-shards.md` section 2).
+    SubtreeRoot { dir: Ino, name: Vec<u8> },
 }
 
 /// A dentry change: `link` is the new linkage, `None` removes the name.
@@ -208,7 +213,9 @@ impl JournalRecord {
         }
         for l in &self.inode_locations {
             n = n.saturating_add(match l {
-                InodeLocation::Primary { name, .. } => 32 + name.len(),
+                InodeLocation::Primary { name, .. } | InodeLocation::SubtreeRoot { name, .. } => {
+                    32 + name.len()
+                }
                 InodeLocation::Root | InodeLocation::Stray => 16,
             });
         }

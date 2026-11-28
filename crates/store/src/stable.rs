@@ -14,7 +14,25 @@ use crate::{
     framing::{self, FrameKind},
 };
 
+/// Control and WAL object of shard 0, as tests name it.
+#[cfg(test)]
 const OBJECT: &str = "rmds.wal.0.0";
+
+/// Control and WAL object of `shard` (`design/store.md` section 3). Each
+/// shard's owner guard lives on its own object.
+pub fn wal_object(shard: u64) -> String {
+    format!("rmds.wal.{shard}.0")
+}
+
+/// Name prefix of the full-image checkpoint objects of `shard`.
+fn checkpoint_prefix(shard: u64) -> String {
+    format!("rmds.checkpoint.{shard}.")
+}
+
+/// `rmds.checkpoint.{shard}.{epoch}.{generation}.{kind}`.
+fn checkpoint_name(shard: u64, epoch: u64, generation: u64, kind: &str) -> String {
+    format!("{}{epoch}.{generation}.{kind}", checkpoint_prefix(shard))
+}
 const IDENTITY: &str = "rmds.identity";
 const OWNER: &str = "rmds.owner";
 const TAIL: &str = "rmds.tail";
@@ -166,11 +184,15 @@ pub struct CheckpointDescriptor {
 
 impl CheckpointDescriptor {
     pub(crate) fn encode(&self) -> Result<Bytes, StoreError> {
-        if self.is_objects() {
-            // Version 2 names the directory objects. A binary that knows
-            // only full images rejects it and fails closed.
+        if let Some(shard) = self.objects_shard() {
+            // Version 2 names the directory objects of shard 0; version 3
+            // adds the shard. A binary that knows only full images rejects
+            // both and fails closed.
             let mut b = BytesMut::new();
-            b.put_u8(2);
+            b.put_u8(if shard == 0 { 2 } else { 3 });
+            if shard != 0 {
+                b.put_u64_le(shard);
+            }
             b.put_u64_le(self.generation);
             b.put_u64_le(self.covered_seq);
             return Ok(b.freeze());
@@ -200,6 +222,19 @@ impl CheckpointDescriptor {
             let generation = b.get_u64_le();
             let covered_seq = b.get_u64_le();
             return Ok(Some(Self::objects(generation, covered_seq)));
+        }
+        if bytes[0] == 3 {
+            if bytes.len() != 25 {
+                return Err(StoreError::Corrupt);
+            }
+            let mut b = bytes.slice(1..);
+            let shard = b.get_u64_le();
+            if shard == 0 {
+                return Err(StoreError::Corrupt);
+            }
+            let generation = b.get_u64_le();
+            let covered_seq = b.get_u64_le();
+            return Ok(Some(Self::shard_objects(shard, generation, covered_seq)));
         }
         if bytes.len() < 25 {
             return Err(StoreError::Corrupt);
@@ -306,11 +341,24 @@ pub struct StableStore<B> {
     pub(crate) backend: B,
     pub(crate) identity: StoreIdentity,
     pub(crate) limits: Limits,
+    /// Shard whose stream this facade writes. Shard 0 keeps the names of
+    /// the single-shard store.
+    shard: u64,
     pending: Option<PendingBatch>,
 }
 
 impl<B: Backend> StableStore<B> {
     pub fn new(backend: B, identity: StoreIdentity, limits: Limits) -> Result<Self, StoreError> {
+        Self::for_shard(backend, identity, limits, 0)
+    }
+
+    /// A facade for the stream of `shard`.
+    pub fn for_shard(
+        backend: B,
+        identity: StoreIdentity,
+        limits: Limits,
+        shard: u64,
+    ) -> Result<Self, StoreError> {
         if limits.page_keys == 0
             || limits.max_batch_records == 0
             || limits.max_record_bytes < framing::OVERHEAD
@@ -323,8 +371,18 @@ impl<B: Backend> StableStore<B> {
             backend,
             identity,
             limits,
+            shard,
             pending: None,
         })
+    }
+
+    /// The shard this facade writes.
+    pub fn shard(&self) -> u64 {
+        self.shard
+    }
+
+    fn wal(&self) -> String {
+        wal_object(self.shard)
     }
 
     async fn operate(&self, name: &str, op: ObjectOperation) -> Result<OpReply, StoreError> {
@@ -338,7 +396,7 @@ impl<B: Backend> StableStore<B> {
         for name in [IDENTITY, OWNER, TAIL, BATCH, CHECKPOINT, TRIMMED, AUTHORITY] {
             op.getxattr(name);
         }
-        let r = self.operate(OBJECT, op).await?;
+        let r = self.operate(&self.wal(), op).await?;
         if r.out(0) != self.identity.encode() {
             return Err(StoreError::WrongFormat);
         }
@@ -431,7 +489,7 @@ impl<B: Backend> StableStore<B> {
         guards(&mut op, &self.identity, expected.owner, &old)?;
         op.setxattr(OWNER, new_owner.encode());
         op.setxattr(AUTHORITY, new.encode()?);
-        match self.operate(OBJECT, op).await {
+        match self.operate(&self.wal(), op).await {
             Ok(_) | Err(StoreError::UnknownOutcome | StoreError::GuardRejected) => {
                 let now = self.inspect_frozen().await?;
                 if now.owner == new_owner && now.authority == new {
@@ -611,7 +669,7 @@ impl<B: Backend> StableStore<B> {
         op.omap_set_vals(&batch.values);
         op.setxattr(TAIL, decimal(batch.identity.tail));
         op.setxattr(BATCH, batch.identity.encode());
-        match self.operate(OBJECT, op).await {
+        match self.operate(&self.wal(), op).await {
             Ok(_) => {
                 self.pending = None;
                 Ok(batch.identity.tail)
@@ -669,7 +727,7 @@ impl<B: Backend> StableStore<B> {
                 &checkpoint_bytes(opened.checkpoint.as_ref())?,
             );
             op.omap_get_vals(&key(next), b"r/", n);
-            let r = self.operate(OBJECT, op).await?;
+            let r = self.operate(&self.wal(), op).await?;
             let (values, more) = decode_page(&r.out(5), n as usize, self.limits.max_record_bytes)?;
             if values.is_empty() {
                 return Err(StoreError::Corrupt);
@@ -732,14 +790,8 @@ impl<B: Backend> StableStore<B> {
         {
             return Err(StoreError::Capacity);
         }
-        let name = format!(
-            "rmds.checkpoint.0.{}.{}.state",
-            owner.shard_epoch, generation
-        );
-        let manifest_name = format!(
-            "rmds.checkpoint.0.{}.{}.manifest",
-            owner.shard_epoch, generation
-        );
+        let name = checkpoint_name(self.shard, owner.shard_epoch, generation, "state");
+        let manifest_name = checkpoint_name(self.shard, owner.shard_epoch, generation, "manifest");
         self.check_checkpoint_backlog([&name, &manifest_name])
             .await?;
         let transaction = [0; 16];
@@ -824,7 +876,7 @@ impl<B: Backend> StableStore<B> {
             .await?
         } else {
             let (published_epoch, published_generation) =
-                checkpoint_object_id(published.manifest_name.as_bytes())
+                checkpoint_object_id(self.shard, published.manifest_name.as_bytes())
                     .ok_or(StoreError::Corrupt)?;
             let floor = published_generation.saturating_add(1).saturating_sub(keep);
             self.list_checkpoint_objects(max_deletes, |epoch, generation| {
@@ -898,7 +950,7 @@ impl<B: Backend> StableStore<B> {
                 if !object.namespace.is_empty() {
                     continue;
                 }
-                if let Some((epoch, generation)) = checkpoint_object_id(&object.name)
+                if let Some((epoch, generation)) = checkpoint_object_id(self.shard, &object.name)
                     && select(epoch, generation)
                 {
                     names.push(object.name);
@@ -960,7 +1012,11 @@ impl<B: Backend> StableStore<B> {
                 return Err(StoreError::Capacity);
             }
             for object in page.objects {
-                if object.namespace.is_empty() && object.name.starts_with(b"rmds.checkpoint.0.") {
+                if object.namespace.is_empty()
+                    && object
+                        .name
+                        .starts_with(checkpoint_prefix(self.shard).as_bytes())
+                {
                     count = count.checked_add(1).ok_or(StoreError::Capacity)?;
                     if planned.iter().any(|name| name.as_bytes() == object.name) {
                         existing.insert(object.name);
@@ -1037,9 +1093,11 @@ impl<B: Backend> StableStore<B> {
             descriptor.covered_seq,
             4096,
         )?;
-        let expected_manifest = format!(
-            "rmds.checkpoint.0.{}.{}.manifest",
-            decoded.owner.shard_epoch, descriptor.generation
+        let expected_manifest = checkpoint_name(
+            self.shard,
+            decoded.owner.shard_epoch,
+            descriptor.generation,
+            "manifest",
         );
         if descriptor.manifest_name != expected_manifest {
             return Err(StoreError::Corrupt);
@@ -1056,9 +1114,11 @@ impl<B: Backend> StableStore<B> {
         let name = std::str::from_utf8(&b[..n])
             .map_err(|_| StoreError::Corrupt)?
             .to_owned();
-        let expected_name = format!(
-            "rmds.checkpoint.0.{}.{}.state",
-            owner.shard_epoch, descriptor.generation
+        let expected_name = checkpoint_name(
+            self.shard,
+            owner.shard_epoch,
+            descriptor.generation,
+            "state",
         );
         if name != expected_name {
             return Err(StoreError::Corrupt);
@@ -1106,11 +1166,16 @@ impl<B: Backend> StableStore<B> {
             }
             return Ok(());
         }
+        if descriptor.objects_shard().is_some_and(|s| s != self.shard) {
+            return Err(StoreError::Fenced);
+        }
         if !descriptor.is_objects()
             && descriptor.manifest_name
-                != format!(
-                    "rmds.checkpoint.0.{}.{}.manifest",
-                    owner.shard_epoch, descriptor.generation
+                != checkpoint_name(
+                    self.shard,
+                    owner.shard_epoch,
+                    descriptor.generation,
+                    "manifest",
                 )
         {
             return Err(StoreError::Fenced);
@@ -1141,7 +1206,7 @@ impl<B: Backend> StableStore<B> {
         );
         op.cmpxattr_str(TAIL, cmp_op::EQ, &decimal(c.tail));
         op.setxattr(CHECKPOINT, descriptor.encode()?);
-        self.operate(OBJECT, op).await.map(|_| ())
+        self.operate(&self.wal(), op).await.map(|_| ())
     }
 
     pub async fn trim(
@@ -1184,7 +1249,7 @@ impl<B: Backend> StableStore<B> {
         op.cmpxattr_str(TRIMMED, cmp_op::EQ, &decimal(c.trimmed));
         op.omap_rm_keys(&remaining.iter().map(|s| key(*s)).collect::<BTreeSet<_>>());
         op.setxattr(TRIMMED, decimal(through));
-        self.operate(OBJECT, op).await.map(|_| ())
+        self.operate(&self.wal(), op).await.map(|_| ())
     }
 
     pub(crate) fn no_pending(&self) -> Result<(), StoreError> {
@@ -1196,11 +1261,11 @@ impl<B: Backend> StableStore<B> {
     }
 }
 
-/// Parse `rmds.checkpoint.0.{epoch}.{generation}.{state|manifest}`.
-fn checkpoint_object_id(name: &[u8]) -> Option<(u64, u64)> {
+/// Parse `rmds.checkpoint.{shard}.{epoch}.{generation}.{state|manifest}`.
+fn checkpoint_object_id(shard: u64, name: &[u8]) -> Option<(u64, u64)> {
     let rest = std::str::from_utf8(name)
         .ok()?
-        .strip_prefix("rmds.checkpoint.0.")?;
+        .strip_prefix(checkpoint_prefix(shard).as_str())?;
     let (epoch, rest) = rest.split_once('.')?;
     let (generation, kind) = rest.split_once('.')?;
     if kind != "state" && kind != "manifest" {
@@ -3963,5 +4028,206 @@ mod tests {
         );
         assert_eq!(run(store.reconcile_pending()), Ok(2));
         assert_eq!(backend.0.lock().unwrap().writes, 1);
+    }
+
+    /// Subtree shards stage 1 (`current/subtree-shards.md` section 6): a
+    /// second shard has its own stream, owner guard and directory objects.
+    /// Its subtree root keeps the dentry that names it in shard 0.
+    #[test]
+    fn a_second_shard_stream_is_independent_of_shard_zero() {
+        use crate::dirimage::{self, Fold};
+        use engine::inode::InodeCore;
+        use engine::journal::{DentryLink, DentryUpdate, InodeLocation, JournalRecord, RecordKind};
+        use engine::types::Timestamp;
+
+        let (backend, mut zero) = fixture();
+        let zero_before = backend.0.lock().unwrap().objects[OBJECT].attrs.clone();
+        let mut one =
+            StableStore::for_shard(backend.clone(), identity(), Limits::default(), 1).unwrap();
+        let semantics = RecoverySemantics::RetainedTargets3;
+        let opened = run(one.create_stream(owner(), writer(owner()), semantics)).unwrap();
+        assert_eq!(opened.tail, 0);
+        assert_eq!(
+            opened.checkpoint,
+            Some(CheckpointDescriptor::shard_objects(1, 1, 0))
+        );
+        // A retry after an uncertain create is the same stream.
+        let again = run(one.create_stream(owner(), writer(owner()), semantics)).unwrap();
+        assert_eq!(again.checkpoint, opened.checkpoint);
+        {
+            let memory = backend.0.lock().unwrap();
+            assert!(memory.objects.contains_key("rmds.wal.1.0"));
+            assert!(memory.objects.contains_key("rmds.meta.1"));
+            assert_eq!(
+                memory.objects[OBJECT].attrs, zero_before,
+                "shard 0 untouched"
+            );
+        }
+        // Shard 0 cannot be created this way, and another owner's stream is
+        // not adopted.
+        assert!(run(zero.create_stream(owner(), writer(owner()), semantics)).is_err());
+        let mut stranger = owner();
+        stranger.gid += 7;
+        assert_eq!(
+            run(one.create_stream(stranger, writer(stranger), semantics)).err(),
+            Some(StoreError::AlreadyExists)
+        );
+
+        // Shard 1 owns directory D, named "d" in the root of shard 0.
+        let stamp = Timestamp::new(1, 0);
+        let d = InodeCore::new(0x2000, 0o040755, 0, 0, stamp);
+        let f = InodeCore::new(0x2001, 0o100644, 0, 0, stamp);
+        let root_link = InodeLocation::SubtreeRoot {
+            dir: 1,
+            name: b"d".to_vec(),
+        };
+        let mut mkdir = JournalRecord::new(RecordKind::Mkdir);
+        mkdir.inodes = vec![d.clone()];
+        mkdir.inode_locations = vec![root_link.clone()];
+        let mut create = JournalRecord::new(RecordKind::Create);
+        create.inodes = vec![f.clone(), d.clone()];
+        create.inode_locations = vec![
+            InodeLocation::Primary {
+                dir: d.ino,
+                name: b"f".to_vec(),
+            },
+            root_link,
+        ];
+        create.dentries = vec![DentryUpdate {
+            dir: d.ino,
+            name: b"f".to_vec(),
+            link: Some(DentryLink {
+                ino: f.ino,
+                primary: true,
+            }),
+        }];
+        let bodies: Vec<Bytes> = [&mkdir, &create]
+            .iter()
+            .map(|r| crate::record::encode_record(r))
+            .collect();
+        assert_eq!(run(one.append(owner(), 0, [9; 16], &bodies)).unwrap(), 2);
+
+        // Flush, publish and trim shard 1 alone.
+        let max_value = 1 << 20;
+        let start = dirimage::decode_image(
+            &{
+                let mut set = dirimage::ObjectSet::new();
+                let memory = backend.0.lock().unwrap();
+                let meta = &memory.objects["rmds.meta.1"];
+                set.insert(
+                    "rmds.meta.1".to_owned(),
+                    dirimage::Object {
+                        omap: meta
+                            .values
+                            .iter()
+                            .map(|(k, v)| (k.to_vec(), v.clone()))
+                            .collect(),
+                        xattrs: Default::default(),
+                    },
+                );
+                dirimage::advance_expiry(&mut set, 1, 0);
+                set
+            },
+            1,
+        )
+        .unwrap();
+        assert!(start.inodes.is_empty());
+        let mut fold = Fold::new(&start, 1, max_value);
+        fold.fold(1, &mkdir).unwrap();
+        fold.fold(2, &create).unwrap();
+        let delta = fold.take();
+        run(one.write_delta(&delta)).unwrap();
+        let published = CheckpointDescriptor::shard_objects(1, 2, 2);
+        run(one.publish_checkpoint(owner(), 1, &published)).unwrap();
+        // A shard 0 descriptor never lands on shard 1.
+        assert_eq!(
+            run(one.publish_checkpoint(owner(), 2, &CheckpointDescriptor::objects(3, 2))),
+            Err(StoreError::Fenced)
+        );
+        run(one.trim(owner(), &published, &[1, 2])).unwrap();
+        {
+            let memory = backend.0.lock().unwrap();
+            assert!(memory.objects["rmds.wal.1.0"].values.is_empty());
+            assert!(memory.objects.contains_key("rmds.root.1"));
+            assert!(
+                memory
+                    .objects
+                    .contains_key(&crate::dirobj::dir_object(d.ino))
+            );
+            assert!(
+                !memory.objects.contains_key(&crate::dirobj::dir_object(1)),
+                "shard 1 never writes the parent shard's directory"
+            );
+            assert_eq!(
+                memory.objects[OBJECT].attrs, zero_before,
+                "shard 0 untouched"
+            );
+        }
+
+        // A new owner of shard 1 fences only shard 1.
+        let expected = run(one.inspect_control()).unwrap();
+        let mut next = owner();
+        next.shard_epoch += 1;
+        next.incarnation += 1;
+        next.gid += 1;
+        let evidence = FencedWriter {
+            writer: expected.writer.clone(),
+            verified_osd_epoch: 55,
+        };
+        let reopened = run(one.open(&expected, next, writer(next), evidence)).unwrap();
+        let (state, fold) = run(one.load_objects(&reopened, max_value)).unwrap();
+        assert_eq!(fold.last_seq(), 2);
+        assert_eq!(state.covered_seq, 2);
+        let inos: Vec<_> = state.inodes.iter().map(|i| i.core.ino).collect();
+        assert_eq!(inos, vec![d.ino, f.ino]);
+        assert_eq!(state.inodes[0].parent, Some((1, b"d".to_vec())));
+        assert_eq!(state.inodes[1].parent, Some((d.ino, b"f".to_vec())));
+        assert_eq!(state.inodes[0].entries.len(), 1);
+        assert_eq!(
+            run(one.append(owner(), 2, [10; 16], &bodies[..1])),
+            Err(StoreError::Fenced)
+        );
+        // Shard 0 still accepts its own owner.
+        assert_eq!(
+            run(zero.append(owner(), 0, [11; 16], &records())).unwrap(),
+            2
+        );
+
+        // The shard 1 image round-trips through the codec.
+        let set = dirimage::encode_image(&state, 1, max_value).unwrap();
+        assert!(!set.contains_key(&crate::dirobj::dir_object(1)));
+        assert_eq!(dirimage::decode_image(&set, 1).unwrap(), state);
+    }
+
+    #[test]
+    fn objects_descriptors_name_their_shard() {
+        let zero = CheckpointDescriptor::objects(4, 9);
+        let bytes = zero.encode().unwrap();
+        assert_eq!((bytes[0], bytes.len()), (2, 17), "shard 0 bytes unchanged");
+        assert_eq!(CheckpointDescriptor::decode(&bytes).unwrap(), Some(zero));
+        let five = CheckpointDescriptor::shard_objects(5, 4, 9);
+        assert_eq!(five.objects_shard(), Some(5));
+        let bytes = five.encode().unwrap();
+        assert_eq!((bytes[0], bytes.len()), (3, 25));
+        assert_eq!(CheckpointDescriptor::decode(&bytes).unwrap(), Some(five));
+        let mut zero_v3 = bytes.to_vec();
+        zero_v3[1..9].copy_from_slice(&0u64.to_le_bytes());
+        assert_eq!(
+            CheckpointDescriptor::decode(&Bytes::from(zero_v3)),
+            Err(StoreError::Corrupt)
+        );
+        assert_eq!(wal_object(3), "rmds.wal.3.0");
+        assert_eq!(
+            checkpoint_name(0, 2, 7, "state"),
+            "rmds.checkpoint.0.2.7.state"
+        );
+        assert_eq!(
+            checkpoint_object_id(1, b"rmds.checkpoint.1.2.7.state"),
+            Some((2, 7))
+        );
+        assert_eq!(
+            checkpoint_object_id(1, b"rmds.checkpoint.10.2.7.state"),
+            None
+        );
     }
 }

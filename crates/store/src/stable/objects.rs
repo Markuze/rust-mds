@@ -1,4 +1,4 @@
-//! Directory-object store I/O for shard 0 (`design/dirstore.md`).
+//! Directory-object store I/O of one shard (`design/dirstore.md`).
 //!
 //! The published checkpoint descriptor names the objects instead of a full
 //! image. Its `covered_seq` is the expiry point `E`. Publication, owner
@@ -16,7 +16,10 @@ use engine::durability::EngineCheckpoint;
 use engine::types::Ino;
 use osdc::ObjectOperation;
 
-use super::{CheckpointDescriptor, OpenedShard, StableStore, StoreError};
+use super::{
+    AUTHORITY, Authority, BATCH, CHECKPOINT, CheckpointDescriptor, IDENTITY, OWNER, OpenedShard,
+    OwnerToken, StableStore, StoreError, TAIL, TRIMMED, WriterIdentity, decimal, rank_owner,
+};
 use crate::backend::Backend;
 use crate::dirimage::{self, Delta, Fold, Object, ObjectSet};
 use crate::dirobj::{self, SEQ_XATTR};
@@ -31,17 +34,33 @@ const PARALLEL: usize = 64;
 impl CheckpointDescriptor {
     /// A descriptor that names the directory objects of shard 0.
     pub fn objects(generation: u64, covered_seq: u64) -> Self {
+        Self::shard_objects(0, generation, covered_seq)
+    }
+
+    /// A descriptor that names the directory objects of `shard`.
+    pub fn shard_objects(shard: u64, generation: u64, covered_seq: u64) -> Self {
         CheckpointDescriptor {
             generation,
             covered_seq,
-            manifest_name: dirobj::meta_object(0),
+            manifest_name: dirobj::meta_object(shard),
             manifest_checksum: 0,
         }
     }
 
+    /// The shard whose directory objects this descriptor names, or `None`
+    /// for a full image.
+    pub fn objects_shard(&self) -> Option<u64> {
+        let shard = self
+            .manifest_name
+            .strip_prefix("rmds.meta.")?
+            .parse()
+            .ok()?;
+        (self.manifest_name == dirobj::meta_object(shard)).then_some(shard)
+    }
+
     /// Whether this descriptor names directory objects, not a full image.
     pub fn is_objects(&self) -> bool {
-        self.manifest_name == dirobj::meta_object(0)
+        self.objects_shard().is_some()
     }
 }
 
@@ -152,6 +171,90 @@ impl<B: Backend + Sync + Send> StableStore<B> {
         run_bounded(futures).await
     }
 
+    /// Create the stream of a new shard (`shard >= 1`; bootstrap creates
+    /// shard 0). The stream starts at sequence 0 with a directory-object
+    /// descriptor, generation 1, and no subtree roots. Its owner guard is
+    /// `owner` on its own control object, so fencing one shard does not
+    /// touch another. A retry after an uncertain create finds the same
+    /// control values and succeeds; any other existing stream is refused.
+    pub async fn create_stream(
+        &self,
+        owner: OwnerToken,
+        writer: WriterIdentity,
+        semantics: engine::durability::RecoverySemantics,
+    ) -> Result<OpenedShard, StoreError> {
+        self.no_pending()?;
+        let shard = self.shard();
+        if shard == 0 || owner.gid == 0 || rank_owner(owner) != writer.rank_owner {
+            return Err(StoreError::WrongFormat);
+        }
+        let authority = Authority {
+            required_semantics: semantics,
+            revision: 1,
+            writer,
+            predecessor: None,
+        };
+        let descriptor = CheckpointDescriptor::shard_objects(shard, 1, 0);
+        let same = |opened: &OpenedShard, authority: &Authority| {
+            opened.owner == owner
+                && opened.tail == 0
+                && opened.checkpoint.as_ref() == Some(&descriptor)
+                && opened.frozen.authority == *authority
+        };
+        match self.inspect_frozen().await {
+            Ok(frozen) => {
+                let opened = OpenedShard::from_frozen(frozen);
+                return if same(&opened, &authority) {
+                    Ok(opened)
+                } else {
+                    Err(StoreError::AlreadyExists)
+                };
+            }
+            Err(StoreError::MissingState) => {}
+            Err(e) => return Err(e),
+        }
+        // The tables first: a control object always names readable objects.
+        let empty = EngineCheckpoint {
+            recovery_semantics: semantics,
+            covered_seq: 0,
+            inodes: Vec::new(),
+            ino_alloc: Default::default(),
+            sessions: Vec::new(),
+            jobs: Vec::new(),
+            next_job_id: 1,
+            last_cap_id: 0,
+            cleanup_receipts: Vec::new(),
+            stream_coverage: Default::default(),
+        };
+        let set = dirimage::encode_image(&empty, shard, self.limits.max_record_bytes)?;
+        // The descriptor is the authoritative expiry point.
+        self.write_image(&set, 0).await?;
+        let mut op = ObjectOperation::new();
+        op.create(true);
+        for (name, value) in [
+            (IDENTITY, self.identity.encode()),
+            (OWNER, owner.encode()),
+            (AUTHORITY, authority.encode()?),
+            (TAIL, decimal(0)),
+            (TRIMMED, decimal(0)),
+            (BATCH, Bytes::new()),
+            (CHECKPOINT, descriptor.encode()?),
+        ] {
+            op.setxattr(name, value);
+        }
+        match self.operate(&self.wal(), op).await {
+            Ok(_) | Err(StoreError::UnknownOutcome | StoreError::AlreadyExists) => {
+                let opened = OpenedShard::from_frozen(self.inspect_frozen().await?);
+                if same(&opened, &authority) {
+                    Ok(opened)
+                } else {
+                    Err(StoreError::AlreadyExists)
+                }
+            }
+            Err(e) => Err(e),
+        }
+    }
+
     /// Write a whole object set, as conversion does.
     pub async fn write_image(&self, set: &ObjectSet, seq: u64) -> Result<(), StoreError> {
         let mut delta = Delta {
@@ -233,8 +336,11 @@ impl<B: Backend + Sync + Send> StableStore<B> {
     ) -> Result<(EngineCheckpoint, Fold), StoreError> {
         self.no_pending()?;
         let descriptor = opened.checkpoint.as_ref().ok_or(StoreError::MissingState)?;
-        if !descriptor.is_objects() {
-            return Err(StoreError::WrongFormat);
+        let shard = self.shard();
+        match descriptor.objects_shard() {
+            Some(s) if s == shard => {}
+            Some(_) => return Err(StoreError::Corrupt),
+            None => return Err(StoreError::WrongFormat),
         }
         let mut records = Vec::new();
         for (seq, bytes) in self.load_tail(&opened.frozen).await? {
@@ -242,7 +348,6 @@ impl<B: Backend + Sync + Send> StableStore<B> {
                 crate::record::decode_record(&bytes).map_err(crate::record::store_decode_error)?;
             records.push((seq, record));
         }
-        let shard = 0;
         let mut set = ObjectSet::new();
         let tables: BTreeSet<String> = [
             dirobj::meta_object(shard),
@@ -257,7 +362,7 @@ impl<B: Backend + Sync + Send> StableStore<B> {
         // The descriptor is the authoritative expiry point.
         dirimage::advance_expiry(&mut set, shard, descriptor.covered_seq);
         let touched = dirimage::touched_dirs(&records);
-        self.load_closure(&mut set, touched).await?;
+        self.load_closure(&mut set, shard, touched).await?;
         let mut fold = Fold::from_objects(&set, shard, max_value)?;
         for (seq, record) in &records {
             if *seq <= fold.last_seq() {
@@ -271,7 +376,7 @@ impl<B: Backend + Sync + Send> StableStore<B> {
         fold.pending().apply(&mut set);
         dirimage::advance_expiry(&mut set, shard, fold.last_seq());
         // Directories that became reachable through the tail.
-        self.load_closure(&mut set, BTreeSet::new()).await?;
+        self.load_closure(&mut set, shard, BTreeSet::new()).await?;
         let checkpoint = dirimage::decode_image(&set, shard)?;
         Ok((checkpoint, fold))
     }
@@ -281,11 +386,14 @@ impl<B: Backend + Sync + Send> StableStore<B> {
     async fn load_closure(
         &self,
         set: &mut ObjectSet,
+        shard: u64,
         extra: BTreeSet<Ino>,
     ) -> Result<(), StoreError> {
-        let mut wanted: BTreeSet<String> =
-            extra.iter().map(|ino| dirobj::dir_object(*ino)).collect();
-        wanted.insert(dirobj::dir_object(engine::consts::CEPH_INO_ROOT));
+        let mut wanted: BTreeSet<String> = extra
+            .iter()
+            .chain(&dirimage::closure_roots(set, shard)?)
+            .map(|ino| dirobj::dir_object(*ino))
+            .collect();
         let mut seen: BTreeSet<String> = BTreeSet::new();
         loop {
             wanted.retain(|n| !seen.contains(n));
@@ -294,7 +402,7 @@ impl<B: Backend + Sync + Send> StableStore<B> {
             }
             self.read_into(set, &wanted).await?;
             seen.extend(wanted.iter().cloned());
-            wanted = dirimage::dir_inodes(set)?
+            wanted = dirimage::dir_inodes(set, shard)?
                 .into_iter()
                 .map(dirobj::dir_object)
                 .collect();

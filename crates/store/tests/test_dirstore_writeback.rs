@@ -9,8 +9,11 @@ mod dirstore;
 use dirstore::*;
 use store::dirimage::{self, Fold, ObjectSet};
 
+/// Omap contents by object name.
+type Omaps = Vec<(String, Vec<(Vec<u8>, Vec<u8>)>)>;
+
 /// Omap contents of every object; a missing object equals an empty one.
-fn omaps(set: &ObjectSet) -> Vec<(String, Vec<(Vec<u8>, Vec<u8>)>)> {
+fn omaps(set: &ObjectSet) -> Omaps {
     set.iter()
         .filter(|(_, o)| !o.omap.is_empty())
         .map(|(name, o)| {
@@ -104,7 +107,7 @@ fn fold_with_cadence(every: usize) {
     let expected = dirimage::encode_image(&cp, 0, MAX).unwrap();
     let (got, want) = (omaps(&set), omaps(&expected));
     if got != want {
-        let flat = |v: &[(String, Vec<(Vec<u8>, Vec<u8>)>)]| {
+        let flat = |v: &Omaps| {
             v.iter()
                 .flat_map(|(o, kv)| {
                     kv.iter()
