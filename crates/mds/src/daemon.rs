@@ -554,6 +554,7 @@ impl Daemon {
                 - store::framing::OVERHEAD,
             journal_pipeline_depth: self.persistence_config.journal_pipeline_depth,
             metadata_txn_mode: self.persistence_config.metadata_txn_mode,
+            read_only: self.persistence_config.ceph_readonly,
             ..Default::default()
         };
         self.next_operation += 1;
@@ -599,6 +600,13 @@ impl Daemon {
         };
         let events = self.storage_events.clone();
         self.phase = Phase::Opening;
+        if self.persistence_config.ceph_readonly {
+            if map.in_.len() != 1 || map.max_mds != 1 {
+                bail!("rmds_ceph_format = readonly serves one rank only");
+            }
+            tokio::spawn(crate::cephfs_ro::worker(backend, start, gate, rx, events));
+            return Ok(());
+        }
         tokio::spawn(persistence::worker(backend, start, gate, fence, rx, events));
         Ok(())
     }
@@ -657,7 +665,10 @@ impl Daemon {
                     return Ok(());
                 }
             };
-            server.set_objecter(self.objecter.clone());
+            // Without it no data object can be purged, truncated or probed.
+            if !self.persistence_config.ceph_readonly {
+                server.set_objecter(self.objecter.clone());
+            }
             server.set_evict_channel(self.evict_tx.clone());
             server.set_mdsmap(map);
             server.raise_epoch_barrier(server.epoch_barrier());

@@ -170,6 +170,10 @@ impl<J: Journal> Engine<J> {
         dirty: u32,
         out: &mut Vec<Effect>,
     ) {
+        // No client holds a write cap, so nothing can be dirty or extended.
+        if self.config.read_only {
+            return;
+        }
         let ino = m.ino;
         if self.stepping
             && dirty == 0

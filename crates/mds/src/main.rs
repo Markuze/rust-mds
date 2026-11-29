@@ -9,6 +9,7 @@
 //! - `proto`: translation between wire messages and engine calls and effects.
 
 mod auth_caps;
+mod cephfs_ro;
 mod config;
 mod daemon;
 mod fencing;
