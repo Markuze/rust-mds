@@ -1,0 +1,15 @@
+[package]
+name = "ur063"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+engine = { path = "/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine" }
+
+[workspace]
+
+[profile.release]
+debug = 1
+
+[profile.dev]
+opt-level = 1

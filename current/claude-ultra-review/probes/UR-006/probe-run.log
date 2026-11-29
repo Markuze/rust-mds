@@ -1,0 +1,41 @@
+    Blocking waiting for file lock on build directory
+   Compiling store v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-006/crates/store)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1m 14s
+     Running tests/ultra_probe_ur_006.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-1/debug/deps/ultra_probe_ur_006-d530a09c9f16f918)
+
+running 4 tests
+test ur006_16500_file_checkpoint_fits_default_limit ... UR-006: one file inode: client_ranges=1 old_layouts=0 xattrs=0 pool_ns=0 parent_name=8 entries=0 remote_links=0
+UR-006: sessions=1 completed_requests=1 jobs=0 free_ranges=1 delegated=0
+UR-006: inodes=16501 (files=16500), real encoding=7029586 bytes = 426.0 bytes/inode = 10.47 % of limit 67108756
+UR-006: encode_checkpoint_bounded(limit=67108756) -> Err(Capacity)
+
+thread 'ur006_16500_file_checkpoint_fits_default_limit' (2506737) panicked at crates/store/tests/ultra_probe_ur_006.rs:150:5:
+assertion `left == right` failed: DEFECT: the production preflight rejects a 7029586-byte checkpoint (10.47 % of the 67108756-byte bound) for 16501 inodes
+  left: Err(Capacity)
+ right: Ok(7029586)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ur006_control_bounded_encoder_matches_when_preflight_fits ... UR-006 control: encode_checkpoint_bounded(80 MiB) -> Ok(7029586 bytes), equal to unbounded = true
+ok
+test ur006_preflight_rejects_only_near_the_limit ... UR-006: largest accepted: 15533 files, 15534 inodes, real encoding 6617644 bytes = 9.86 % of limit
+UR-006: first rejected: 15534 files, 15535 inodes, real encoding 6618070 bytes = 9.86 % of limit 67108756; bounded -> Err(Capacity)
+
+thread 'ur006_preflight_rejects_only_near_the_limit' (2506748) panicked at crates/store/tests/ultra_probe_ur_006.rs:264:5:
+DEFECT: the preflight rejects at 15534 files, but the real encoding is 6618070 bytes, 9.86 % of the 67108756-byte bound
+FAILED
+test ur006_write_checkpoint_with_default_limits_reaches_backend ... UR-006: StableStore::write_checkpoint(Limits::default()) -> Err(Capacity); backend operations issued: 0
+
+thread 'ur006_write_checkpoint_with_default_limits_reaches_backend' (2506749) panicked at crates/store/tests/ultra_probe_ur_006.rs:223:5:
+DEFECT: write_checkpoint returns Capacity before any backend operation for 16501 inodes (7029586 encoded bytes)
+FAILED
+
+failures:
+
+failures:
+    ur006_16500_file_checkpoint_fits_default_limit
+    ur006_preflight_rejects_only_near_the_limit
+    ur006_write_checkpoint_with_default_limits_reaches_backend
+
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+
+error: test failed, to rerun pass `-p store --test ultra_probe_ur_006`

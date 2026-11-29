@@ -1,0 +1,49 @@
+    Blocking waiting for file lock on build directory
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-026/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 52.13s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-1/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 7 tests
+test server::runtime::tests::ultra_probe_ur_026::ur026_completed_tid_resent_with_other_op_must_not_fail_stop_rank ... UR-026 (c) completed CREATE tid=1 resent as GETATTR: fatal_error=Some("invalid retry identity; exact returned input retained") reply_to_offender=None other_session_reply=None has_work=false
+
+thread 'server::runtime::tests::ultra_probe_ur_026::ur026_completed_tid_resent_with_other_op_must_not_fail_stop_rank' (2560374) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_026.rs:76:5:
+UR-026 (c) completed CREATE tid=1 resent as GETATTR: one MClientRequest from client 42 fail-stopped the rank. fatal_error=Some("invalid retry identity; exact returned input retained"); well-formed GETATTR of client 43 got reply None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test server::runtime::tests::ultra_probe_ur_026::ur026_control_takeover_well_formed_floor_is_served ... UR-026 (takeover control) tid=10 oldest_client_tid=10 GETATTR held in reconnect: recovery_finished=true fatal_before_active=None fatal_after_active=None reply_to_offender=Some(0)
+ok
+test server::runtime::tests::ultra_probe_ur_026::ur026_control_well_formed_floor_keeps_rank_serving ... UR-026 control tid=10 oldest_client_tid=10 GETATTR: fatal_error=None reply_to_offender=Some(0) other_session_reply=Some(0) has_work=false
+ok
+test server::runtime::tests::ultra_probe_ur_026::ur026_floor_above_tid_must_not_fail_stop_rank ... UR-026 (a) tid=10 oldest_client_tid=11 GETATTR: fatal_error=Some("invalid retry identity; exact returned input retained") reply_to_offender=None other_session_reply=None has_work=false
+
+thread 'server::runtime::tests::ultra_probe_ur_026::ur026_floor_above_tid_must_not_fail_stop_rank' (2560377) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_026.rs:76:5:
+UR-026 (a) tid=10 oldest_client_tid=11 GETATTR: one MClientRequest from client 42 fail-stopped the rank. fatal_error=Some("invalid retry identity; exact returned input retained"); well-formed GETATTR of client 43 got reply None
+FAILED
+test server::runtime::tests::ultra_probe_ur_026::ur026_floor_above_tid_must_not_fail_stop_replacement_after_takeover ... UR-026 (takeover T1) restored floor=Some(0); tid=10 oldest_client_tid=11 GETATTR held in reconnect: recovery_finished=true fatal_before_active=None fatal_after_active=Some("invalid retry identity; exact returned input retained") reply_to_offender=None has_work=false
+
+thread 'server::runtime::tests::ultra_probe_ur_026::ur026_floor_above_tid_must_not_fail_stop_replacement_after_takeover' (2560378) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_026.rs:240:5:
+UR-026 (takeover T1): the replacement fail-stopped on the same MClientRequest. recovery_finished=true; fatal_error=Some("invalid retry identity; exact returned input retained")
+FAILED
+test server::runtime::tests::ultra_probe_ur_026::ur026_new_tid_below_observed_floor_must_not_fail_stop_rank ... UR-026 (b) floor 20 then tid=15 oldest_client_tid=15 GETATTR: fatal_error=Some("invalid retry identity; exact returned input retained") reply_to_offender=None other_session_reply=None has_work=false
+
+thread 'server::runtime::tests::ultra_probe_ur_026::ur026_new_tid_below_observed_floor_must_not_fail_stop_rank' (2560379) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_026.rs:76:5:
+UR-026 (b) floor 20 then tid=15 oldest_client_tid=15 GETATTR: one MClientRequest from client 42 fail-stopped the rank. fatal_error=Some("invalid retry identity; exact returned input retained"); well-formed GETATTR of client 43 got reply None
+FAILED
+test server::runtime::tests::ultra_probe_ur_026::ur026_tid_below_restored_floor_must_not_stop_recovery ... UR-026 (takeover T2) restored floor=Some(5); tid=3 oldest_client_tid=3 GETATTR in reconnect: recovery_finished=false fatal_before_active=Some("invalid retry identity; exact returned input retained") fatal_after_active=Some("invalid retry identity; exact returned input retained") recovered=false reply_to_offender=None
+
+thread 'server::runtime::tests::ultra_probe_ur_026::ur026_tid_below_restored_floor_must_not_stop_recovery' (2560380) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_026.rs:274:5:
+UR-026 (takeover T2): one held MClientRequest stopped the replacement. recovery_finished=false; fatal_before_active=Some("invalid retry identity; exact returned input retained"); fatal_error=Some("invalid retry identity; exact returned input retained")
+FAILED
+
+failures:
+
+failures:
+    server::runtime::tests::ultra_probe_ur_026::ur026_completed_tid_resent_with_other_op_must_not_fail_stop_rank
+    server::runtime::tests::ultra_probe_ur_026::ur026_floor_above_tid_must_not_fail_stop_rank
+    server::runtime::tests::ultra_probe_ur_026::ur026_floor_above_tid_must_not_fail_stop_replacement_after_takeover
+    server::runtime::tests::ultra_probe_ur_026::ur026_new_tid_below_observed_floor_must_not_fail_stop_rank
+    server::runtime::tests::ultra_probe_ur_026::ur026_tid_below_restored_floor_must_not_stop_recovery
+
+test result: FAILED. 2 passed; 5 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

@@ -1,0 +1,53 @@
+    Blocking waiting for file lock on build directory
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-023/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 16.51s
+     Running tests/ultra_probe_ur_023.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-0/debug/deps/ultra_probe_ur_023-c50db7eff60db427)
+
+running 3 tests
+test ur023_change_attr_max_flush_then_mkdir_in_root_does_not_panic ... C1 cap on /: issued 0x3dd
+
+thread 'ur023_change_attr_max_flush_then_mkdir_in_root_does_not_panic' (2506571) panicked at crates/engine/src/engine/ops_ns.rs:117:9:
+attempt to add with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'ur023_change_attr_max_flush_then_mkdir_in_root_does_not_panic' (2506571) panicked at crates/engine/tests/ultra_probe_ur_023.rs:229:5:
+assertion `left == right` failed: UR-023: MKDIR /d after a flush of change_attr = u64::MAX must not panic
+  left: Err("attempt to add with overflow")
+ right: Ok(0)
+FAILED
+test ur023_change_attr_max_survives_restart_then_mkdir_in_root_does_not_panic ... C1 cap on /: issued 0x3dd
+
+thread 'ur023_change_attr_max_survives_restart_then_mkdir_in_root_does_not_panic' (2506572) panicked at crates/engine/src/engine/ops_ns.rs:117:9:
+attempt to add with overflow
+WAL replay: MKDIR result Err("attempt to add with overflow"); new journal records 0
+
+thread 'ur023_change_attr_max_survives_restart_then_mkdir_in_root_does_not_panic' (2506572) panicked at crates/engine/src/engine/ops_ns.rs:117:9:
+attempt to add with overflow
+checkpoint restore: MKDIR result Err("attempt to add with overflow"); new journal records 0
+
+thread 'ur023_change_attr_max_survives_restart_then_mkdir_in_root_does_not_panic' (2506572) panicked at crates/engine/tests/ultra_probe_ur_023.rs:263:5:
+assertion `left == right` failed: UR-023: MKDIR /d after each restart must not panic
+  left: [("WAL replay", Err("attempt to add with overflow")), ("checkpoint restore", Err("attempt to add with overflow"))]
+ right: [("WAL replay", Ok(0)), ("checkpoint restore", Ok(0))]
+FAILED
+test ur023_xattr_version_max_flush_then_setxattr_on_root_does_not_panic ... C1 cap on /: issued 0x3dd
+
+thread 'ur023_xattr_version_max_flush_then_setxattr_on_root_does_not_panic' (2506573) panicked at crates/engine/src/engine/ops_xattr.rs:90:9:
+attempt to add with overflow
+
+thread 'ur023_xattr_version_max_flush_then_setxattr_on_root_does_not_panic' (2506573) panicked at crates/engine/tests/ultra_probe_ur_023.rs:292:5:
+assertion `left == right` failed: UR-023: SETXATTR user.a on / after a flush of xattr_version = u64::MAX must not panic
+  left: Err("attempt to add with overflow")
+ right: Ok(0)
+FAILED
+
+failures:
+
+failures:
+    ur023_change_attr_max_flush_then_mkdir_in_root_does_not_panic
+    ur023_change_attr_max_survives_restart_then_mkdir_in_root_does_not_panic
+    ur023_xattr_version_max_flush_then_setxattr_on_root_does_not_panic
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_023`

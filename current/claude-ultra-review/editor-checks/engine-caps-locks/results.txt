@@ -1,0 +1,65 @@
+Scratch run of engine tests (cargo test --offline --no-fail-fast -p engine), HEAD 57c30b3 plus editor-checks.diff.
+
+A. UR-147 fix only: 292 passed, 1 failed (editor_ur060, UR-060 not yet fixed).
+B. Plus UR-060 parity (wrapping_add) and test_g0_caps.rs:438 -> v + 2: 293 passed, 0 failed.
+C. Plus UR-148 three-site guard: 295 passed, 0 failed (editor_ur148 checks included; 296 after the writer check).
+
+D. Plus UR-150 engine change WITHOUT the retry_charge.rs projection change:
+test default_byte_boundary_fails_protected_control_without_using_a_held_watermark ... FAILED
+test engine::client_caps::compat_close_r4_tests::r4_counter_callback_capacity_keeps_later_state_and_uncertain_commit ... FAILED
+test engine::client_caps::compat_close_r4_tests::r4_ordinary_capacity_stops_close_and_release_before_later_state ... FAILED
+test engine::retry_charge::tests::distinct_completions_share_one_derived_target_charge ... FAILED
+test engine::retry_charge::tests::e1x_1_composite_layout_and_quota_maps_are_bounded_before_allocation ... FAILED
+test engine::retry_charge::tests::e1x_1_fitting_nested_array_extensions_keep_existing_layout_semantics ... FAILED
+test engine::retry_charge::tests::e1x_1_parser_threshold_accounts_for_coexisting_projection_map_before_parse ... FAILED
+test engine::retry_charge::tests::e1x_1_wide_json_is_rejected_before_projection_or_execution_allocates_a_tree ... FAILED
+test engine::retry_charge::tests::e1x_2_active_range_commit_keeps_one_context_until_callback_materialization ... FAILED
+test engine::retry_charge::tests::editor_ur148_ordinary_request_applies_release ... FAILED
+test engine::retry_charge::tests::editor_ur148_replay_request_keeps_cap_state ... FAILED
+test engine::retry_charge::tests::editor_ur148_replay_writer_release_projection_matches ... FAILED
+test engine::retry_charge::tests::scalar_projection_matches_layout_history_namespace_and_creators ... FAILED
+test engine::retry_charge::tests::scalar_projection_matches_remote_rename_promotion_and_retained_directory ... FAILED
+test engine::retry_charge::tests::scalar_projection_preserves_existing_xattr_key_capacity ... FAILED
+test gather_discovers_range_free_strays_and_replays_purge_before_callback ... FAILED
+test readers_share_without_revocation ... FAILED
+test rename_file_basic_and_over_existing ... FAILED
+test stale_reader_caps_are_revoked_silently ... FAILED
+test state_4_semantic_validation_runs_after_terminal_retirement_on_the_final_candidate ... FAILED
+   passed 276 failed 20
+
+E. Plus the projection change (writer=true for Mknod S_IFREG at retry_charge.rs:533-534):
+test default_byte_boundary_fails_protected_control_without_using_a_held_watermark ... FAILED
+test engine::client_caps::compat_close_r4_tests::r4_counter_callback_capacity_keeps_later_state_and_uncertain_commit ... FAILED
+test engine::client_caps::compat_close_r4_tests::r4_ordinary_capacity_stops_close_and_release_before_later_state ... FAILED
+test gather_discovers_range_free_strays_and_replays_purge_before_callback ... FAILED
+test readers_share_without_revocation ... FAILED
+test rename_file_basic_and_over_existing ... FAILED
+test stale_reader_caps_are_revoked_silently ... FAILED
+test state_4_semantic_validation_runs_after_terminal_retirement_on_the_final_candidate ... FAILED
+   passed 288 failed 8
+
+Failure messages for E:
+---- engine::client_caps::compat_close_r4_tests::r4_counter_callback_capacity_keeps_later_state_and_uncertain_commit stdout ----
+thread 'engine::client_caps::compat_close_r4_tests::r4_counter_callback_capacity_keeps_later_state_and_uncertain_commit' (2655797) panicked at crates/engine/src/engine/compat_close_r4_tests.rs:119:5:
+  left: 2
+ right: 4
+---- engine::client_caps::compat_close_r4_tests::r4_ordinary_capacity_stops_close_and_release_before_later_state stdout ----
+thread 'engine::client_caps::compat_close_r4_tests::r4_ordinary_capacity_stops_close_and_release_before_later_state' (2655799) panicked at crates/engine/src/engine/compat_close_r4_tests.rs:119:5:
+  left: 2
+ right: 4
+---- readers_share_without_revocation stdout ----
+thread 'readers_share_without_revocation' (2655890) panicked at crates/engine/tests/test_g0_caps.rs:85:9:
+  left: 12800
+ right: 0
+---- stale_reader_caps_are_revoked_silently stdout ----
+thread 'stale_reader_caps_are_revoked_silently' (2655899) panicked at crates/engine/tests/test_g0_caps.rs:951:5:
+  left: 0
+ right: 12800
+---- rename_file_basic_and_over_existing stdout ----
+thread 'rename_file_basic_and_over_existing' (2655936) panicked at crates/engine/tests/test_g0_posix.rs:706:5:
+---- state_4_semantic_validation_runs_after_terminal_retirement_on_the_final_candidate stdout ----
+thread 'state_4_semantic_validation_runs_after_terminal_retirement_on_the_final_candidate' (2655985) panicked at crates/engine/tests/test_g1_corrections.rs:653:40:
+---- default_byte_boundary_fails_protected_control_without_using_a_held_watermark stdout ----
+thread 'default_byte_boundary_fails_protected_control_without_using_a_held_watermark' (2656043) panicked at crates/engine/tests/test_g1_retry_targets.rs:1030:13:
+---- gather_discovers_range_free_strays_and_replays_purge_before_callback stdout ----
+thread 'gather_discovers_range_free_strays_and_replays_purge_before_callback' (2656105) panicked at crates/engine/tests/test_g2_regressions.rs:839:5:

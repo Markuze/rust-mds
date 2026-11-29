@@ -1,0 +1,45 @@
+   Compiling msgr v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-011/crates/msgr)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1.13s
+     Running tests/ultra_probe_ur_011.rs (target-ovf-off/debug/deps/ultra_probe_ur_011-25ec3b6b9b8257af)
+
+running 3 tests
+[2m2026-11-29T07:10:07.770094Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:33025/73533817
+[2m2026-11-29T07:10:07.770093Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:37583/2428986983
+[2m2026-11-29T07:10:07.770095Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:32899/84467183
+[2m2026-11-29T07:10:07.770429Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/501 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.ur011-ack [3mglobal_id[0m[2m=[0m5101 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-29T07:10:07.770507Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/503 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.ur011-cseq [3mglobal_id[0m[2m=[0m5103 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-29T07:10:07.770557Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/502 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.ur011-seq [3mglobal_id[0m[2m=[0m5102 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+UR-011 [seq-handshake] seq_state after SEQ acked u64::MAX: (18446744073709551615, 0, 0, 0)
+[2m2026-11-29T07:10:07.811147Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: reconnect to existing session [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/503 [3mconn[0m[2m=[0m1
+[2m2026-11-29T07:10:07.811176Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/503 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.ur011-cseq [3mglobal_id[0m[2m=[0m5103 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m0
+UR-011 [ack] seq_state (out_seq, in_seq, unacked, queued) after peer ACK u64::MAX: (18446744073709551615, 0, 0, 0)
+UR-011 [seq-handshake] client socket after the server queued one message: Ok(Msg { seq: 0 })
+UR-011 [seq-handshake] messenger task panics: []
+UR-011 [seq-handshake] Connection::seq_state: Ok((0, 0, 1, 0))
+UR-011 [seq-handshake] Connection::features: Ok(4546383823830384639)
+UR-011 [seq-handshake] Connection::peer_global_id: Ok(5102)
+UR-011 [seq-handshake] Connection::peer_addr: Ok(EntityAddr { ty: AddrType(1), nonce: 502, addr: Some(127.0.0.1:0) })
+UR-011 [seq-handshake] Connection::send: Ok(true)
+UR-011 [seq-handshake] Connection::mark_down: Ok(())
+UR-011 [connect_seq] client socket after the server queued one message: connect reply tag SEQ connect_seq 0
+UR-011 [connect_seq] messenger task panics: []
+UR-011 [connect_seq] Connection::seq_state: Ok((0, 0, 0, 0))
+UR-011 [connect_seq] Connection::features: Ok(4546383823830384639)
+UR-011 [connect_seq] Connection::peer_global_id: Ok(5103)
+UR-011 [connect_seq] Connection::peer_addr: Ok(EntityAddr { ty: AddrType(1), nonce: 503, addr: Some(127.0.0.1:0) })
+UR-011 [connect_seq] Connection::send: Ok(true)
+UR-011 [connect_seq] Connection::mark_down: Ok(())
+test seq_handshake_acked_u64_max_then_one_message ... ok
+test reconnect_with_connect_seq_u32_max ... ok
+UR-011 [ack] client socket after the server queued one message: Ok(Msg { seq: 0 })
+UR-011 [ack] messenger task panics: []
+UR-011 [ack] Connection::seq_state: Ok((0, 0, 1, 0))
+UR-011 [ack] Connection::features: Ok(4546383823830384639)
+UR-011 [ack] Connection::peer_global_id: Ok(5101)
+UR-011 [ack] Connection::peer_addr: Ok(EntityAddr { ty: AddrType(1), nonce: 501, addr: Some(127.0.0.1:0) })
+UR-011 [ack] Connection::send: Ok(true)
+UR-011 [ack] Connection::mark_down: Ok(())
+test ack_u64_max_on_idle_session_then_one_message ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+

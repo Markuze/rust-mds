@@ -1,0 +1,546 @@
+diff -ruN /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/caps_eval.rs ws/crates/engine/src/engine/caps_eval.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/caps_eval.rs	2026-11-16 17:00:09.000000000 +0000
++++ ws/crates/engine/src/engine/caps_eval.rs	2026-11-29 07:33:17.448961863 +0000
+@@ -263,7 +263,7 @@
+                 let cap = self.inodes.get_mut(&ino).unwrap().caps.get_mut(&c).unwrap();
+                 let lose = cap.pending() & !target;
+                 if lose != 0 {
+-                    if lose & CEPH_CAP_ANY_WR != 0 {
++                    if (cap.revoking() | lose) & CEPH_CAP_ANY_WR != 0 {
+                         if self.evicting.insert(c) {
+                             out.push(Effect::EvictClient { client: c });
+                         }
+diff -ruN /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/client_caps.rs ws/crates/engine/src/engine/client_caps.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/client_caps.rs	2026-11-16 17:00:09.000000000 +0000
++++ ws/crates/engine/src/engine/client_caps.rs	2026-11-29 07:34:00.302422252 +0000
+@@ -310,12 +310,15 @@
+             && *ver > c.xattr_version
+         {
+             let bytes: u64 = map.iter().map(|(k, v)| (k.len() + v.len()) as u64).sum();
+-            // An oversized blob is ignored but the version still
+-            // advances (`Locker::decode_new_xattrs`).
++            // `Locker::decode_new_xattrs`: an oversized blob is dropped and the
++            // version moves one past the client's, so the client replaces its
++            // cached copy when it next gets the MDS blob without `Xx`.
+             if bytes <= max_xattr {
+                 c.xattrs = map.clone();
++                c.xattr_version = *ver;
++            } else {
++                c.xattr_version = ver.wrapping_add(1);
+             }
+-            c.xattr_version = *ver;
+         }
+     }
+ 
+diff -ruN /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/mod.rs ws/crates/engine/src/engine/mod.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/mod.rs	2026-11-16 17:00:09.000000000 +0000
++++ ws/crates/engine/src/engine/mod.rs	2026-11-29 07:35:03.920050131 +0000
+@@ -766,7 +766,9 @@
+         }
+         if completed.is_none() {
+             self.observe_request_floor(client, req.oldest_client_tid);
+-            self.process_request_releases(client, &req, out);
++            if !req.is_replay() {
++                self.process_request_releases(client, &req, out);
++            }
+         }
+         let epoch = self.session_epoch(client);
+         let mut p = Pending {
+diff -ruN /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/ops_ns.rs ws/crates/engine/src/engine/ops_ns.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/ops_ns.rs	2026-11-16 17:00:09.000000000 +0000
++++ ws/crates/engine/src/engine/ops_ns.rs	2026-11-29 07:37:42.284415310 +0000
+@@ -542,6 +542,10 @@
+         core.xattrs = xattrs;
+         if is_reg(mode) {
+             core.layout = self.inherited_layout(dir).0;
++            // `Server::handle_client_mknod`: a regular-file creator gets a
++            // writeable range in the same record.
++            core.client_ranges
++                .insert(p.client, u64::from(core.layout.stripe_unit));
+         }
+         if let Some(t) = symlink {
+             core.size = t.len() as u64;
+@@ -552,6 +556,16 @@
+         self.install_new(&mut txn, dir, &name, core, stamp, p.client);
+         // The creator's cap (cap id 1, `CInode::add_client_cap(new_inode)`).
+         self.ensure_cap(ino, p.client, true);
++        if is_reg(mode) {
++            let cap = self
++                .inodes
++                .get_mut(&ino)
++                .unwrap()
++                .caps
++                .get_mut(&p.client)
++                .unwrap();
++            cap.set_wanted(caps_for_mode(CEPH_FILE_MODE_RDWR));
++        }
+         self.complete_request(p, &mut txn, Some(ino), Some(ino));
+         let r = self.created_reply(p, dir, name, ino, false);
+         txn.deferred.push(r);
+diff -ruN /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/retry.rs ws/crates/engine/src/engine/retry.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/retry.rs	2026-11-16 17:00:09.000000000 +0000
++++ ws/crates/engine/src/engine/retry.rs	2026-11-29 07:35:03.920217344 +0000
+@@ -408,7 +408,9 @@
+         if !p.started {
+             if p.completed.is_none() {
+                 self.observe_request_floor(p.client, p.req.oldest_client_tid);
+-                self.process_request_releases(p.client, &p.req, out);
++                if !p.req.is_replay() {
++                    self.process_request_releases(p.client, &p.req, out);
++                }
+             }
+             p.started = true;
+         }
+diff -ruN /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/retry_charge.rs ws/crates/engine/src/engine/retry_charge.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/retry_charge.rs	2026-11-16 17:00:09.000000000 +0000
++++ ws/crates/engine/src/engine/retry_charge.rs	2026-11-29 07:38:08.500077661 +0000
+@@ -410,50 +410,52 @@
+         // Embedded releases change range policy before the request executes.
+         // Caps are outside retry metadata accounting; only these scalar results
+         // enter the projection. Do not mutate the live capability.
+-        let release_peak = req.releases.iter().try_fold(0usize, |n, r| {
+-            let cap = self
+-                .engine
+-                .inodes
+-                .get(&r.ino)
+-                .and_then(|i| i.caps.get(&key.client));
+-            let Some(cap) = cap.filter(|c| c.cap_id == r.cap_id && r.mseq >= c.mseq) else {
+-                return Some(n);
+-            };
+-            let count = cap.revoke_history().count();
+-            let capacity = if count == 0 {
+-                0
+-            } else {
+-                count.checked_next_power_of_two()?
+-            };
+-            n.checked_add(entry::<Ino, crate::caps::Capability>())?
+-                .checked_add(vec_storage::<crate::caps::RevokeInfo>(capacity)?)?
+-                .checked_add(entry::<(Ino, ClientId), (u32, u32)>())
+-        });
+-        if !self.account_preflight_peak(release_peak) {
+-            return;
+-        }
+-        let mut released = BTreeMap::new();
+-        for r in &req.releases {
+-            if let Some(cap) = self
+-                .engine
+-                .inodes
+-                .get(&r.ino)
+-                .and_then(|i| i.caps.get(&key.client))
+-                && r.cap_id == cap.cap_id
+-                && r.mseq >= cap.mseq
+-            {
+-                let cap = released.entry(r.ino).or_insert_with(|| cap.clone());
+-                cap.confirm_receipt(r.seq, r.caps & cap.issued());
+-                cap.set_wanted(if r.issue_seq == cap.last_issue {
+-                    r.wanted
++        if !req.is_replay() {
++            let release_peak = req.releases.iter().try_fold(0usize, |n, r| {
++                let cap = self
++                    .engine
++                    .inodes
++                    .get(&r.ino)
++                    .and_then(|i| i.caps.get(&key.client));
++                let Some(cap) = cap.filter(|c| c.cap_id == r.cap_id && r.mseq >= c.mseq) else {
++                    return Some(n);
++                };
++                let count = cap.revoke_history().count();
++                let capacity = if count == 0 {
++                    0
+                 } else {
+-                    cap.wanted() | r.wanted
+-                });
++                    count.checked_next_power_of_two()?
++                };
++                n.checked_add(entry::<Ino, crate::caps::Capability>())?
++                    .checked_add(vec_storage::<crate::caps::RevokeInfo>(capacity)?)?
++                    .checked_add(entry::<(Ino, ClientId), (u32, u32)>())
++            });
++            if !self.account_preflight_peak(release_peak) {
++                return;
++            }
++            let mut released = BTreeMap::new();
++            for r in &req.releases {
++                if let Some(cap) = self
++                    .engine
++                    .inodes
++                    .get(&r.ino)
++                    .and_then(|i| i.caps.get(&key.client))
++                    && r.cap_id == cap.cap_id
++                    && r.mseq >= cap.mseq
++                {
++                    let cap = released.entry(r.ino).or_insert_with(|| cap.clone());
++                    cap.confirm_receipt(r.seq, r.caps & cap.issued());
++                    cap.set_wanted(if r.issue_seq == cap.last_issue {
++                        r.wanted
++                    } else {
++                        cap.wanted() | r.wanted
++                    });
++                }
++            }
++            for (ino, cap) in released {
++                self.cap_changes
++                    .insert((ino, key.client), (cap.issued(), cap.wanted()));
+             }
+-        }
+-        for (ino, cap) in released {
+-            self.cap_changes
+-                .insert((ino, key.client), (cap.issued(), cap.wanted()));
+         }
+         // Wire WRITE includes volatile file-lock operations. Only durable
+         // namespace/attribute mutations reserve a completion here. OPEN
+@@ -530,8 +532,9 @@
+                         None,
+                         namespace,
+                         old_pool,
+-                        matches!(req.op, Op::Create { .. })
+-                            && flags & CEPH_O_ACCMODE != CEPH_O_RDONLY,
++                        (matches!(req.op, Op::Create { .. })
++                            && flags & CEPH_O_ACCMODE != CEPH_O_RDONLY)
++                            || (matches!(req.op, Op::Mknod { .. }) && mode & S_IFMT == S_IFREG),
+                     );
+                 } else {
+                     mutation = false;
+diff -ruN /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/retry_charge_tests.rs ws/crates/engine/src/engine/retry_charge_tests.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/retry_charge_tests.rs	2026-11-16 17:00:09.000000000 +0000
++++ ws/crates/engine/src/engine/retry_charge_tests.rs	2026-11-29 07:37:22.716669149 +0000
+@@ -559,3 +559,120 @@
+     assert_eq!(e.owned_completion_contexts(), Some(0));
+     assert_eq!(e.retry_charge().active_slots, Some(2));
+ }
++
++/// Area-editor check for UR-148 on the production step path.
++fn editor_ur148_case(replay: bool) -> ((u32, u32), (u32, u32), Option<usize>, Option<usize>) {
++    let mut e = engine();
++    let ino = e.ino_alloc.peek().unwrap();
++    apply(
++        &mut e,
++        1,
++        node(FilePath::child(CEPH_INO_ROOT, "file"), S_IFREG | 0o644),
++    );
++    apply(
++        &mut e,
++        2,
++        Op::Open {
++            path: FilePath::ino(ino),
++            flags: CEPH_O_RDONLY,
++            mode: 0,
++            mask: 0,
++            old_size: 0,
++        },
++    );
++    let cap = e.cap(ino, CLIENT).unwrap().clone();
++    let before = (cap.issued(), cap.wanted());
++    let mut request = Request::new(3, Op::Getattr { path: FilePath::ino(ino), mask: 0 })
++        .with_stamp(Timestamp::new(2003, 0));
++    if replay {
++        request = request.with_flags(CEPH_MDS_FLAG_REPLAY);
++    }
++    request.releases.push(crate::RequestRelease {
++        ino,
++        cap_id: cap.cap_id,
++        caps: CEPH_CAP_PIN,
++        wanted: 0,
++        seq: cap.last_sent,
++        issue_seq: cap.last_issue,
++        mseq: cap.mseq,
++        dname: None,
++    });
++    let input = EngineInput::Request {
++        key: key(&e),
++        request,
++    };
++    let projected = e.projected_retry_charge(&input, None);
++    let step = e.step(Some(input), permit()).unwrap();
++    drain(&mut e, step);
++    let actual = e.retry_charge();
++    let cap = e.cap(ino, CLIENT).unwrap();
++    ((before), (cap.issued(), cap.wanted()), projected.bytes, actual.bytes)
++}
++
++#[test]
++fn editor_ur148_replay_request_keeps_cap_state() {
++    let (before, after, projected, actual) = editor_ur148_case(true);
++    eprintln!("REPLAY: before={before:x?} after={after:x?} projected={projected:?} actual={actual:?}");
++    assert_eq!(projected, actual, "projection equals execution");
++    assert_eq!(after, before, "a REPLAY request applies no embedded release");
++}
++
++#[test]
++fn editor_ur148_ordinary_request_applies_release() {
++    let (before, after, projected, actual) = editor_ur148_case(false);
++    eprintln!("ordinary: before={before:x?} after={after:x?} projected={projected:?} actual={actual:?}");
++    assert_eq!(projected, actual, "projection equals execution");
++    assert_ne!(after, before, "an ordinary request applies its embedded release");
++}
++
++/// UR-148: a REPLAY request whose release would end a writer range.
++#[test]
++fn editor_ur148_replay_writer_release_projection_matches() {
++    let mut e = engine();
++    let ino = e.ino_alloc.peek().unwrap();
++    apply(
++        &mut e,
++        1,
++        node(FilePath::child(CEPH_INO_ROOT, "file"), S_IFREG | 0o644),
++    );
++    apply(
++        &mut e,
++        2,
++        Op::Open {
++            path: FilePath::ino(ino),
++            flags: CEPH_O_RDWR,
++            mode: 0,
++            mask: 0,
++            old_size: 0,
++        },
++    );
++    let cap = e.cap(ino, CLIENT).unwrap().clone();
++    let ranges_before = e.inodes[&ino].core.client_ranges.clone();
++    let mut request = Request::new(3, Op::Getattr { path: FilePath::ino(ino), mask: 0 })
++        .with_stamp(Timestamp::new(2003, 0))
++        .with_flags(CEPH_MDS_FLAG_REPLAY);
++    request.releases.push(crate::RequestRelease {
++        ino,
++        cap_id: cap.cap_id,
++        caps: CEPH_CAP_PIN,
++        wanted: 0,
++        seq: cap.last_sent,
++        issue_seq: cap.last_issue,
++        mseq: cap.mseq,
++        dname: None,
++    });
++    let input = EngineInput::Request {
++        key: key(&e),
++        request,
++    };
++    let projected = e.projected_retry_charge(&input, None);
++    let step = e.step(Some(input), permit()).unwrap();
++    drain(&mut e, step);
++    let actual = e.retry_charge();
++    eprintln!(
++        "writer REPLAY: ranges before={ranges_before:?} after={:?} projected={:?}/{:?} actual={:?}/{:?}",
++        e.inodes[&ino].core.client_ranges, projected.bytes, projected.completions, actual.bytes, actual.completions
++    );
++    assert_eq!(projected.bytes, actual.bytes);
++    assert_eq!(projected.completions, actual.completions);
++}
+diff -ruN /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/tests/editor_ur060.rs ws/crates/engine/tests/editor_ur060.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/tests/editor_ur060.rs	1970-01-01 00:00:00.000000000 +0000
++++ ws/crates/engine/tests/editor_ur060.rs	2026-11-29 07:31:48.323837606 +0000
+@@ -0,0 +1,49 @@
++//! Area-editor check for UR-060: an oversized Xx flush must move the inode
++//! xattr_version past the client's version (Locker::decode_new_xattrs).
++mod common;
++
++use common::*;
++use engine::consts::*;
++use engine::*;
++
++fn flush(fs: &Fs, client: ClientId, ino: Ino, tid: u64, dirty: u32) -> CapUpdate {
++    let cap = fs.e.cap(ino, client).unwrap().clone();
++    CapUpdate {
++        op: CEPH_CAP_OP_FLUSH,
++        ino,
++        cap_id: cap.cap_id,
++        seq: cap.last_sent,
++        issue_seq: cap.last_issue,
++        mseq: cap.mseq,
++        caps: cap.issued(),
++        wanted: cap.wanted(),
++        dirty,
++        flush_tid: tid,
++        oldest_flush_tid: tid,
++        ..Default::default()
++    }
++}
++
++#[test]
++fn ur060_oversized_xattr_flush_moves_the_version_past_the_client() {
++    let mut fs = Fs::new();
++    let f = fs.create(C1, ROOT, "f", CEPH_O_RDWR).unwrap();
++    assert_ne!(fs.issued(f, C1) & XX, 0);
++    let before = fs.stat(f);
++    let v = before.xattr_version;
++    let mut big = XattrMap::new();
++    big.insert(b"user.big".to_vec(), vec![0; 70_000]);
++    let mut m = flush(&fs, C1, f, 1, XX);
++    m.xattrs = Some((v + 1, big));
++    fs.cap_update(C1, m);
++    let after = fs.stat(f);
++    assert_eq!(after.xattrs, before.xattrs, "the oversized blob is dropped");
++    let st = fs.getattr(C2, f, XS).unwrap();
++    eprintln!(
++        "flushed v+1={} stored={} getattr reply xattr_version={}",
++        v + 1,
++        after.xattr_version,
++        st.xattr_version
++    );
++    assert_eq!(after.xattr_version, v + 2, "C++ stores client version + 1");
++}
+diff -ruN /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/tests/editor_ur147.rs ws/crates/engine/tests/editor_ur147.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/tests/editor_ur147.rs	1970-01-01 00:00:00.000000000 +0000
++++ ws/crates/engine/tests/editor_ur147.rs	2026-11-29 07:32:52.210868563 +0000
+@@ -0,0 +1,150 @@
++//! Area-editor check for UR-147: a stale cap that still owes write bits must
++//! not be force-revoked when a later eval removes only read bits
++//! (Locker::revoke_stale_cap tests cap->revoking() & CEPH_CAP_ANY_WR).
++mod common;
++
++use common::*;
++use engine::consts::*;
++use engine::*;
++
++fn evicts(eff: &[Effect], c: ClientId) -> usize {
++    eff.iter()
++        .filter(|e| matches!(e, Effect::EvictClient { client } if *client == c))
++        .count()
++}
++
++fn mode_change(fs: &mut Fs, c: ClientId, f: Ino) -> (u64, Vec<Effect>) {
++    fs.send(
++        c,
++        Op::Setattr {
++            path: FilePath::ino(f),
++            args: SetattrArgs {
++                mask: CEPH_SETATTR_MODE,
++                mode: 0o600,
++                ..Default::default()
++            },
++        },
++    )
++}
++
++fn open(fs: &mut Fs, c: ClientId, f: Ino, flags: u32) -> (u64, Vec<Effect>) {
++    fs.send(
++        c,
++        Op::Open {
++            path: FilePath::ino(f),
++            flags,
++            mode: 0,
++            mask: 0,
++            old_size: 0,
++        },
++    )
++}
++
++/// Corrected reproduction: C1 keeps no write bit in `pending`, so the later
++/// loss is read-only while Fx|Fw|Fb are still being revoked.
++#[test]
++fn ur147_corrected_stale_cap_keeps_outstanding_write_revocation() {
++    let mut fs = Fs::new();
++    let f = fs.create(C1, ROOT, "f", CEPH_O_RDWR).unwrap();
++    fs.want(C1, f, P | FS | FR | FC);
++    let (_t2, eff) = open(&mut fs, C2, f, CEPH_O_RDONLY);
++    let rv: Vec<_> = revokes(&eff).into_iter().filter(|m| m.client == C1).collect();
++    let c1 = fs.e.cap(f, C1).unwrap().clone();
++    eprintln!(
++        "after C2 RDONLY open: C1 revokes={} pending={:#x} issued={:#x} revoking={:#x}",
++        rv.len(),
++        c1.pending(),
++        c1.issued(),
++        c1.revoking()
++    );
++    assert_ne!(c1.revoking() & (FX | FW | FB), 0, "setup: write bits under revocation");
++    assert_eq!(c1.pending() & CEPH_CAP_ANY_WR, 0, "setup: no write bit left in pending");
++    let eff = fs.e.session_stale(C1);
++    assert_eq!(evicts(&eff, C1), 1);
++    let (_t3, eff) = mode_change(&mut fs, C3, f);
++    let c1 = fs.e.cap(f, C1).unwrap().clone();
++    eprintln!(
++        "after C3 SETATTR mode: pending={:#x} issued={:#x} second-evicts={}",
++        c1.pending(),
++        c1.issued(),
++        evicts(&eff, C1)
++    );
++    let (t4, eff) = open(&mut fs, C2, f, CEPH_O_RDWR);
++    let c2_write = reply_for(&eff, C2, t4)
++        .and_then(|r| r.target.as_ref())
++        .map_or(0, |t| t.cap.caps & (FW | FB))
++        | caps_to(&eff, C2)
++            .iter()
++            .fold(0, |a, m| a | (m.caps & (FW | FB)));
++    eprintln!("C2 RDWR open: write bits granted to C2 = {c2_write:#x}");
++    assert_eq!(
++        c1.issued() & (FX | FW | FB),
++        FX | FW | FB,
++        "the stale writer still owes Fx|Fw|Fb until it is fenced"
++    );
++    assert_eq!(c2_write, 0, "no second writer before the stale writer is closed");
++}
++
++/// The member proposal's steps: C2 opens O_RDWR, so C1 keeps Fw in pending
++/// and every later loss contains Fw. HEAD already evicts here.
++#[test]
++fn ur147_member_proposal_steps_do_not_reach_the_defect() {
++    let mut fs = Fs::new();
++    let f = fs.create(C1, ROOT, "f", CEPH_O_RDWR).unwrap();
++    let (_t2, _eff) = open(&mut fs, C2, f, CEPH_O_RDWR);
++    let c1 = fs.e.cap(f, C1).unwrap().clone();
++    eprintln!(
++        "after C2 RDWR open: pending={:#x} issued={:#x} revoking={:#x}",
++        c1.pending(),
++        c1.issued(),
++        c1.revoking()
++    );
++    let eff = fs.e.session_stale(C1);
++    assert_eq!(evicts(&eff, C1), 1);
++    let (_t3, _eff) = mode_change(&mut fs, C3, f);
++    let c1 = fs.e.cap(f, C1).unwrap().clone();
++    eprintln!(
++        "after C3 SETATTR mode: pending={:#x} issued={:#x} revoking={:#x}",
++        c1.pending(),
++        c1.issued(),
++        c1.revoking()
++    );
++    assert_ne!(c1.issued() & (FX | FB), 0, "HEAD keeps the write bits on this path");
++}
++
++/// Trace what C2 and C3 get at HEAD after the forced revocation.
++#[test]
++fn ur147_trace_second_writer() {
++    let mut fs = Fs::new();
++    let f = fs.create(C1, ROOT, "f", CEPH_O_RDWR).unwrap();
++    fs.want(C1, f, P | FS | FR | FC);
++    let (t2, eff2) = open(&mut fs, C2, f, CEPH_O_RDONLY);
++    eprintln!("t2 reply now: {}", reply_for(&eff2, C2, t2).is_some());
++    fs.e.session_stale(C1);
++    let (t3, eff3) = mode_change(&mut fs, C3, f);
++    eprintln!(
++        "after SETATTR: t2 reply={} t3 reply={} C2 caps msgs={:?}",
++        reply_for(&eff3, C2, t2).map(|r| r.result).is_some(),
++        reply_for(&eff3, C3, t3).map(|r| r.result).is_some(),
++        caps_to(&eff3, C2).iter().map(|m| (m.op_name(), m.caps)).collect::<Vec<_>>()
++    );
++    let eff = fs.settle(&eff3);
++    eprintln!(
++        "settled: t3 reply={} C2 caps msgs={:?}",
++        reply_for(&eff, C3, t3).map(|r| r.result).is_some(),
++        caps_to(&eff, C2).iter().map(|m| (m.op_name(), m.caps)).collect::<Vec<_>>()
++    );
++    // A new writer that nobody else blocks.
++    let (t5, eff5) = open(&mut fs, C3, f, CEPH_O_RDWR);
++    let eff5b = fs.settle(&eff5);
++    let mut all = eff5.clone();
++    all.extend(eff5b);
++    let r = reply_for(&all, C3, t5);
++    eprintln!(
++        "C3 RDWR open: reply={:?} caps msgs to C3={:?} C1 issued={:#x} C1 cap present={}",
++        r.map(|r| (r.result, r.target.as_ref().map(|t| t.cap.caps))),
++        caps_to(&all, C3).iter().map(|m| (m.op_name(), m.caps)).collect::<Vec<_>>(),
++        fs.e.cap(f, C1).map_or(0, |c| c.issued()),
++        fs.e.cap(f, C1).is_some()
++    );
++}
+diff -ruN /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/tests/test_g0_caps.rs ws/crates/engine/tests/test_g0_caps.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/tests/test_g0_caps.rs	2026-11-16 17:00:09.000000000 +0000
++++ ws/crates/engine/tests/test_g0_caps.rs	2026-11-29 07:34:00.307095430 +0000
+@@ -435,7 +435,7 @@
+     m.xattrs = Some((v + 1, big));
+     fs.cap_update(C1, m);
+     assert_eq!(fs.stat(f).xattrs, x);
+-    assert_eq!(fs.stat(f).xattr_version, v + 1);
++    assert_eq!(fs.stat(f).xattr_version, v + 2);
+     // Old version: ignored.
+     let mut m = flush(&fs, C1, f, 6, XX, 0);
+     m.xattrs = Some((1, XattrMap::new()));

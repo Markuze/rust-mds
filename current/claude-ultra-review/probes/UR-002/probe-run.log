@@ -1,0 +1,112 @@
+    Blocking waiting for file lock on build directory
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-002/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 23.15s
+     Running unittests src/lib.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-1/debug/deps/engine-9c2b2d3166293ef7)
+
+running 3 tests
+test engine::ultra_probe_ur_002_tests::ur002_max_size_of_i64_max_is_not_zero ... UR-002 calc_new_max_size(default layout, 2^63-1, 1024) = 0
+
+thread 'engine::ultra_probe_ur_002_tests::ur002_max_size_of_i64_max_is_not_zero' (2498161) panicked at crates/engine/src/engine/ultra_probe_ur_002_tests.rs:25:5:
+assertion `left != right` failed: a writer range for size 2^63-1 must not be 0
+  left: 0
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test engine::ultra_probe_ur_002_tests::ur002_max_size_of_u64_max_does_not_panic ... 
+thread 'engine::ultra_probe_ur_002_tests::ur002_max_size_of_u64_max_does_not_panic' (2498162) panicked at crates/engine/src/engine/mod.rs:1855:23:
+attempt to add with overflow
+UR-002 calc_new_max_size(u64::MAX) -> None
+
+thread 'engine::ultra_probe_ur_002_tests::ur002_max_size_of_u64_max_does_not_panic' (2498162) panicked at crates/engine/src/engine/ultra_probe_ur_002_tests.rs:32:5:
+calc_new_max_size(u64::MAX) panicked: attempt to add with overflow
+FAILED
+test engine::ultra_probe_ur_002_tests::ur002_max_size_of_u64_max_minus_one_does_not_panic ... 
+thread 'engine::ultra_probe_ur_002_tests::ur002_max_size_of_u64_max_minus_one_does_not_panic' (2498163) panicked at crates/engine/src/engine/mod.rs:1864:5:
+attempt to multiply with overflow
+UR-002 calc_new_max_size(u64::MAX - 1) -> None
+
+thread 'engine::ultra_probe_ur_002_tests::ur002_max_size_of_u64_max_minus_one_does_not_panic' (2498163) panicked at crates/engine/src/engine/ultra_probe_ur_002_tests.rs:45:5:
+calc_new_max_size(u64::MAX - 1) panicked: attempt to multiply with overflow
+FAILED
+
+failures:
+
+failures:
+    engine::ultra_probe_ur_002_tests::ur002_max_size_of_i64_max_is_not_zero
+    engine::ultra_probe_ur_002_tests::ur002_max_size_of_u64_max_does_not_panic
+    engine::ultra_probe_ur_002_tests::ur002_max_size_of_u64_max_minus_one_does_not_panic
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 79 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --lib`
+     Running tests/ultra_probe_ur_002.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-1/debug/deps/ultra_probe_ur_002-840c922142174fce)
+
+running 7 tests
+test ur002_setattr_2pow63_keeps_rstat_sane_and_unlink_does_not_panic ... UR-002 SETATTR size 2^63: Ok(9223372036854775808); committed_seq=3; root rbytes=-9223372036854775808
+UR-002 checkpoint restore of that image: root rbytes Ok(-9223372036854775808)
+
+thread 'ur002_setattr_2pow63_keeps_rstat_sane_and_unlink_does_not_panic' (2498165) panicked at crates/engine/src/types.rs:161:24:
+attempt to multiply with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+UR-002 later UNLINK /f by C2: Err("attempt to multiply with overflow")
+
+thread 'ur002_setattr_2pow63_keeps_rstat_sane_and_unlink_does_not_panic' (2498165) panicked at crates/engine/tests/ultra_probe_ur_002.rs:175:5:
+acknowledged SETATTR left root rbytes negative: -9223372036854775808
+FAILED
+test ur002_setattr_i64_max_beside_other_bytes_does_not_panic ... UR-002 root rbytes before: 1
+
+thread 'ur002_setattr_i64_max_beside_other_bytes_does_not_panic' (2498166) panicked at crates/engine/src/types.rs:161:9:
+attempt to add with overflow
+
+thread 'ur002_setattr_i64_max_beside_other_bytes_does_not_panic' (2498166) panicked at crates/engine/tests/ultra_probe_ur_002.rs:118:19:
+SETATTR size 2^63-1 beside 1 byte panicked: attempt to add with overflow
+FAILED
+test ur002_setattr_u64_max_does_not_panic ... 
+thread 'ur002_setattr_u64_max_does_not_panic' (2498167) panicked at crates/engine/src/engine/mod.rs:1853:23:
+attempt to add with overflow
+
+thread 'ur002_setattr_u64_max_does_not_panic' (2498167) panicked at crates/engine/tests/ultra_probe_ur_002.rs:104:19:
+SETATTR size u64::MAX panicked the engine: attempt to add with overflow
+FAILED
+test ur002_step_cap_update_u64_max_size_does_not_panic ... 
+thread 'ur002_step_cap_update_u64_max_size_does_not_panic' (2498168) panicked at crates/engine/src/engine/mod.rs:1853:23:
+attempt to add with overflow
+
+thread 'ur002_step_cap_update_u64_max_size_does_not_panic' (2498168) panicked at crates/engine/tests/ultra_probe_ur_002.rs:151:19:
+Engine::step panicked on one MClientCaps: attempt to add with overflow
+FAILED
+test ur002_zero_writer_range_checkpoint_restores ... UR-002 OPEN O_WRONLY acknowledged: size=9223372036854775807 max_size=0 client_ranges={4101: 0} committed_seq=4
+
+thread 'ur002_zero_writer_range_checkpoint_restores' (2498169) panicked at crates/engine/tests/ultra_probe_ur_002.rs:62:5:
+checked restore of the live checkpoint failed: Some(Invalid("layout or writable range"))
+FAILED
+test ur002_zero_writer_range_on_populated_tree_checkpoint_restores ... UR-002 SETATTR 0x10000000001 size 9223372036854775808: root rbytes -9223372036854771712
+UR-002 SETATTR 0x10000000002 size 9223372036854775807: root rbytes 4095
+UR-002 OPEN O_WRONLY acknowledged: max_size=0 client_ranges={4101: 0}
+
+thread 'ur002_zero_writer_range_on_populated_tree_checkpoint_restores' (2498170) panicked at crates/engine/tests/ultra_probe_ur_002.rs:211:5:
+checked restore of the live checkpoint failed: Some(Invalid("layout or writable range"))
+FAILED
+test ur002_zero_writer_range_wal_replays ... UR-002 OPEN O_WRONLY acknowledged: size=9223372036854775807 max_size=0 client_ranges={4101: 0} committed_seq=4
+
+thread 'ur002_zero_writer_range_wal_replays' (2498171) panicked at crates/engine/tests/ultra_probe_ur_002.rs:87:9:
+replay of committed record 4 (ClientRanges) failed: Some(Invalid("layout or writable range"))
+FAILED
+
+failures:
+
+failures:
+    ur002_setattr_2pow63_keeps_rstat_sane_and_unlink_does_not_panic
+    ur002_setattr_i64_max_beside_other_bytes_does_not_panic
+    ur002_setattr_u64_max_does_not_panic
+    ur002_step_cap_update_u64_max_size_does_not_panic
+    ur002_zero_writer_range_checkpoint_restores
+    ur002_zero_writer_range_on_populated_tree_checkpoint_restores
+    ur002_zero_writer_range_wal_replays
+
+test result: FAILED. 0 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_002`
+error: 2 targets failed:
+    `-p engine --lib`
+    `-p engine --test ultra_probe_ur_002`

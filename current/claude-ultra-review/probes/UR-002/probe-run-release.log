@@ -1,0 +1,76 @@
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-002/crates/engine)
+    Finished `release` profile [optimized + debuginfo] target(s) in 8.14s
+     Running unittests src/lib.rs (target-isolated/release/deps/engine-76312ddfddf75704)
+
+running 3 tests
+test engine::ultra_probe_ur_002_tests::ur002_max_size_of_i64_max_is_not_zero ... UR-002 calc_new_max_size(default layout, 2^63-1, 1024) = 0
+
+thread 'engine::ultra_probe_ur_002_tests::ur002_max_size_of_i64_max_is_not_zero' (2498436) panicked at crates/engine/src/engine/ultra_probe_ur_002_tests.rs:25:5:
+assertion `left != right` failed: a writer range for size 2^63-1 must not be 0
+  left: 0
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test engine::ultra_probe_ur_002_tests::ur002_max_size_of_u64_max_does_not_panic ... UR-002 calc_new_max_size(u64::MAX) -> Some(0)
+ok
+test engine::ultra_probe_ur_002_tests::ur002_max_size_of_u64_max_minus_one_does_not_panic ... UR-002 calc_new_max_size(u64::MAX - 1) -> Some(0)
+ok
+
+failures:
+
+failures:
+    engine::ultra_probe_ur_002_tests::ur002_max_size_of_i64_max_is_not_zero
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 79 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --lib`
+     Running tests/ultra_probe_ur_002.rs (target-isolated/release/deps/ultra_probe_ur_002-9ef724e29406d396)
+
+running 7 tests
+test ur002_setattr_2pow63_keeps_rstat_sane_and_unlink_does_not_panic ... UR-002 SETATTR size 2^63: Ok(9223372036854775808); committed_seq=3; root rbytes=-9223372036854775808
+UR-002 checkpoint restore of that image: root rbytes Ok(-9223372036854775808)
+UR-002 later UNLINK /f by C2: Ok(Ok(0))
+
+thread 'ur002_setattr_2pow63_keeps_rstat_sane_and_unlink_does_not_panic' (2498440) panicked at crates/engine/tests/ultra_probe_ur_002.rs:175:5:
+acknowledged SETATTR left root rbytes negative: -9223372036854775808
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ur002_setattr_i64_max_beside_other_bytes_does_not_panic ... UR-002 root rbytes before: 1
+UR-002 SETATTR size 2^63-1 returned Ok(InodeStat { ino: 1099511627777, snapid: 18446744073709551614, rdev: 0, version: 6, xattr_version: 0, cap: ReplyCap { caps: 1109, wanted: 0, cap_id: 1, seq: 3, mseq: 0, realm: 1, flags: 1 }, layout: FileLayout { stripe_unit: 4194304, stripe_count: 1, object_size: 4194304, pool_id: 2, pool_ns: "" }, ctime: Timestamp { sec: 2004, nsec: 0 }, mtime: Timestamp { sec: 2004, nsec: 0 }, atime: Timestamp { sec: 2003, nsec: 0 }, btime: Timestamp { sec: 2003, nsec: 0 }, time_warp_seq: 0, size: 9223372036854775807, max_size: 0, truncate_size: 18446744073709551615, truncate_seq: 1, mode: 33188, uid: 1000, gid: 1000, nlink: 1, dirstat: DirStat { mtime: Timestamp { sec: 0, nsec: 0 }, change_attr: 0, nfiles: 0, nsubdirs: 0 }, rstat: Rstat { rctime: Timestamp { sec: 2004, nsec: 0 }, rbytes: 9223372036854775807, rfiles: 1, rsubdirs: 0, rsnaps: 0 }, dir_hash: 0, symlink: [], xattrs: None, inline_version: 18446744073709551615, quota: Quota { max_bytes: 0, max_files: 0 }, change_attr: 1, export_pin: -1, subvolume_id: 0, fscrypt_auth: [], fscrypt_file: [] })
+ok
+test ur002_setattr_u64_max_does_not_panic ... UR-002 SETATTR size u64::MAX returned Ok(InodeStat { ino: 1099511627776, snapid: 18446744073709551614, rdev: 0, version: 6, xattr_version: 0, cap: ReplyCap { caps: 1109, wanted: 0, cap_id: 1, seq: 3, mseq: 0, realm: 1, flags: 1 }, layout: FileLayout { stripe_unit: 4194304, stripe_count: 1, object_size: 4194304, pool_id: 2, pool_ns: "" }, ctime: Timestamp { sec: 2002, nsec: 0 }, mtime: Timestamp { sec: 2002, nsec: 0 }, atime: Timestamp { sec: 2001, nsec: 0 }, btime: Timestamp { sec: 2001, nsec: 0 }, time_warp_seq: 0, size: 18446744073709551615, max_size: 0, truncate_size: 18446744073709551615, truncate_seq: 1, mode: 33188, uid: 1000, gid: 1000, nlink: 1, dirstat: DirStat { mtime: Timestamp { sec: 0, nsec: 0 }, change_attr: 0, nfiles: 0, nsubdirs: 0 }, rstat: Rstat { rctime: Timestamp { sec: 2002, nsec: 0 }, rbytes: -1, rfiles: 1, rsubdirs: 0, rsnaps: 0 }, dir_hash: 0, symlink: [], xattrs: None, inline_version: 18446744073709551615, quota: Quota { max_bytes: 0, max_files: 0 }, change_attr: 1, export_pin: -1, subvolume_id: 0, fscrypt_auth: [], fscrypt_file: [] })
+ok
+test ur002_step_cap_update_u64_max_size_does_not_panic ... UR-002 Engine::step returned Ok(Idle)
+ok
+test ur002_zero_writer_range_checkpoint_restores ... UR-002 OPEN O_WRONLY acknowledged: size=9223372036854775807 max_size=0 client_ranges={4101: 0} committed_seq=4
+
+thread 'ur002_zero_writer_range_checkpoint_restores' (2498444) panicked at crates/engine/tests/ultra_probe_ur_002.rs:62:5:
+checked restore of the live checkpoint failed: Some(Invalid("layout or writable range"))
+FAILED
+test ur002_zero_writer_range_on_populated_tree_checkpoint_restores ... UR-002 SETATTR 0x10000000001 size 9223372036854775808: root rbytes -9223372036854771712
+UR-002 SETATTR 0x10000000002 size 9223372036854775807: root rbytes 4095
+UR-002 OPEN O_WRONLY acknowledged: max_size=0 client_ranges={4101: 0}
+
+thread 'ur002_zero_writer_range_on_populated_tree_checkpoint_restores' (2498445) panicked at crates/engine/tests/ultra_probe_ur_002.rs:211:5:
+checked restore of the live checkpoint failed: Some(Invalid("layout or writable range"))
+FAILED
+test ur002_zero_writer_range_wal_replays ... UR-002 OPEN O_WRONLY acknowledged: size=9223372036854775807 max_size=0 client_ranges={4101: 0} committed_seq=4
+
+thread 'ur002_zero_writer_range_wal_replays' (2498446) panicked at crates/engine/tests/ultra_probe_ur_002.rs:87:9:
+replay of committed record 4 (ClientRanges) failed: Some(Invalid("layout or writable range"))
+FAILED
+
+failures:
+
+failures:
+    ur002_setattr_2pow63_keeps_rstat_sane_and_unlink_does_not_panic
+    ur002_zero_writer_range_checkpoint_restores
+    ur002_zero_writer_range_on_populated_tree_checkpoint_restores
+    ur002_zero_writer_range_wal_replays
+
+test result: FAILED. 3 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_002`
+error: 2 targets failed:
+    `-p engine --lib`
+    `-p engine --test ultra_probe_ur_002`

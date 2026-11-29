@@ -1,8 +1,10 @@
 # Ultra review: rust-mds at HEAD 57c30b3
 
-> **Status: final, 2026-11-29.** Review target: `57c30b3d7f5683cbe26915815d35db5dc0b43062` (2026-11-16). Companion document: [`ultra_fix_proposal.md`](ultra_fix_proposal.md), with one fix per issue, the order of work and the procedure for agents that take a fix. Task ledger: [`current/claude-ultra-review.md`](current/claude-ultra-review.md). Evidence: [`current/claude-ultra-review/`](current/claude-ultra-review/README.md), in this working tree only (not in git).
+> **Status: final, 2026-11-29.** Review target: `57c30b3d7f5683cbe26915815d35db5dc0b43062` (2026-11-16). Companion document: [`ultra_fix_proposal.md`](ultra_fix_proposal.md), with one fix per issue, the order of work and the procedure for agents that take a fix. Task ledger: [`current/claude-ultra-review.md`](current/claude-ultra-review.md). Evidence: [`current/claude-ultra-review/`](current/claude-ultra-review/README.md).
+>
+> **Main moved after the review.** `57c30b3..a7a5c23` adds 13 commits (123 files, +17,542/−318 lines): a new `cephfs` crate, directory-object checkpoints, per-shard store streams, and changes in `engine`, `mds` and `monc`. All citations stay 57c30b3 lines. Some issues can have moved, changed or closed. Check each defect at your base commit (`ultra_fix_proposal.md` section 2.3, step 2). The 27 probe patches apply to both 57c30b3 and a7a5c23.
 
-**How to use this document.** The issue ids `UR-001` to `UR-247` are stable. Each issue has one full entry in Appendix A (heading `### UR-NNN`) and one fix entry in `ultra_fix_proposal.md` (anchor `fix-ur-NNN`). Appendix A lists the issues by severity, then by area, then by id. To print one issue with its fix, its tracker row and its probe files, run `python3 current/claude-ultra-review/tools/show.py UR-NNN` from the repository root. Every `path:line` citation of a tracked file is a line of HEAD 57c30b3, unless the text names another commit. The documents also cite untracked files of this working tree as of 2026-11-29: design notes of other tasks (for example `design/feature-triage.md`), the fault-hook draft, untracked QA tooling and the probe copies. A fresh clone does not have the untracked files. Appendix B lists them. Later commits move lines, so check the code before you act on a line number.
+**How to use this document.** The issue ids `UR-001` to `UR-247` are stable. Each issue has one full entry in Appendix A (heading `### UR-NNN`) and one fix entry in `ultra_fix_proposal.md` (anchor `fix-ur-NNN`). Appendix A lists the issues by severity, then by area, then by id. To print one issue with its fix, its tracker row and its probe files, run `python3 current/claude-ultra-review/tools/show.py UR-NNN` from the repository root. Every `path:line` citation of a tracked file is a line of HEAD 57c30b3, unless the text names another commit. The documents also cite untracked files of this working tree as of 2026-11-29: design notes of other tasks (for example `design/feature-triage.md`), the fault-hook draft and untracked QA tooling. A fresh clone does not have the untracked files. Appendix B lists them. Later commits move lines, so check the code before you act on a line number.
 
 **Terms.**
 
@@ -185,7 +187,7 @@ Standing rules applied: P0 constants (one journal record in flight, 1,024 sessio
 
 ## 3. Build, test and CI state at HEAD
 
-Fresh run on a clean HEAD export, 2026-11-28 22:12-22:16 UTC, rustc 1.99.0, offline. Logs: `target-claude-ultra-review/logs/` (copied to `current/claude-ultra-review/baseline/`).
+Fresh run on a clean HEAD export, 2026-11-28 22:12-22:16 UTC, rustc 1.99.0, offline. Logs: `current/claude-ultra-review/baseline/`. The orchestrator removed the build directory `target-claude-ultra-review/` after the review.
 
 | Check | Command | Result |
 |---|---|---|
@@ -1570,7 +1572,7 @@ The clustering checker made one more change: [UR-082](#ur-082), high to medium. 
 
 ### 7.4 Reproduction probes
 
-Each probe ran offline in a disposable copy of HEAD. The tests are in `current/claude-ultra-review/probes/UR-NNN/`. `probe.patch` in that folder adds the test to a HEAD tree with `git apply`; the orchestrator checked that all 27 patches apply to HEAD. The run log shows the failure at HEAD. Some folders also hold a fix sketch that a probe agent or an editor wrote to check the probe. A fix sketch is not a reviewed fix.
+Each probe ran offline in a disposable copy of HEAD. The tests are in `current/claude-ultra-review/probes/UR-NNN/`. `probe.patch` in that folder adds the test to a HEAD tree with `git apply`; the orchestrator checked that all 27 patches apply to HEAD 57c30b3 and to a7a5c23. The run log shows the failure at HEAD. Some folders also hold a fix sketch that a probe agent or an editor wrote to check the probe. A fix sketch is not a reviewed fix.
 
 | Issue | Severity | Result | Probe test command | Evidence |
 |---|---|---|---|---|
@@ -1641,7 +1643,7 @@ Nine independent agents reviewed the assembled documents on 2026-11-29 (workflow
 | Fix entry actionable as written | 39 |
 | Fix entry that needed changes | 11 |
 
-The entry reviewers found 111 text errors: wrong line numbers, test names and lists, and imprecise mechanisms or triggers. Each correction names its evidence in the code. The orchestrator applied all 111 through `current/claude-ultra-review/assembly/corrections.json`. No second check of these corrections ran: the orchestrator stopped it as outside the scope of the task. The severities stay as the area editors set them. One reviewer proposes critical for [UR-035](#ur-035) (now high): with a supported `max_xattr_size` setting, the MDS acknowledges a cap flush and drops its xattr blob. This proposal is open for the owner.
+The entry reviewers found 111 text errors: wrong line numbers, test names and lists, and imprecise mechanisms or triggers. Each correction names its evidence in the code. The orchestrator applied all 111 through `current/claude-ultra-review/assembly/corrections.json`. No second check of these corrections ran: the orchestrator stopped it as outside the scope of the task. The severities stay as the area editors set them. One reviewer proposes critical for [UR-035](#ur-035) (now high): with a supported `max_xattr_size` setting, the MDS acknowledges a cap flush and drops its xattr blob. The owner decided to keep high (2026-11-29).
 
 The process reviewer found 38 problems in the hand-written text and the tools: 1 must-fix, 15 should-fix and 22 nits. The must-fix: the tracker order follows only the hard dependencies, but the editors wrote more order rules in the fix entries and the Order paragraphs. `ultra_fix_proposal.md` section 4 now lists the known rules. The orchestrator fixed the other problems in the text. The full review result is in `current/claude-ultra-review/assembly/docreview-result.json`.
 
@@ -6792,7 +6794,7 @@ Controls: with a 1 GiB writer (513 objects) one attempt recovers 1 GiB, the GETA
 
 ## Appendix B. Evidence and commands
 
-**Evidence layout.** All paths are under `current/claude-ultra-review/`. The evidence folder is in this working tree only: it is not in git. [`README.md`](current/claude-ultra-review/README.md) there describes each file.
+**Evidence layout.** All paths are under `current/claude-ultra-review/`. The rows marked "(run `render.py`)" or "(local only)" are not in git. All other files are in git. [`README.md`](current/claude-ultra-review/README.md) there describes each file.
 
 | Path | Content |
 |---|---|
@@ -6817,7 +6819,8 @@ Controls: with a 1 GiB writer (513 objects) one attempt recovers 1 GiB, the GETA
 python3 current/claude-ultra-review/tools/show.py UR-001
 # Add the probe test of an issue to the working tree.
 git apply current/claude-ultra-review/probes/UR-001/probe.patch
-# Check every path:line citation of both documents. Expected: exit 0, with the known exceptions of assembly/citation-exceptions.txt.
+# Check every path:line citation of both documents. At 57c30b3 it exits 0, with the known exceptions of assembly/citation-exceptions.txt.
+# The citations are 57c30b3 lines, so on a later main it reports the lines that moved.
 python3 current/claude-ultra-review/tools/check_citations.py . ultra_review.md ultra_fix_proposal.md
 # Regenerate the fragments and rebuild both documents. This overwrites later edits of the documents.
 python3 current/claude-ultra-review/tools/render.py current/claude-ultra-review

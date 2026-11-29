@@ -1,0 +1,1525 @@
+{
+ "issues": [
+  {
+   "cid": "UR-011",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "needs-changes",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "probe UR-011: ultra_probe_ur_011_ack_frame_u64_max, ultra_probe_ur_011_seq_handshake_u64_max and ultra_probe_ur_011_connect_seq_u32_max in crates/msgr/src/tests.rs (current/claude-ultra-review/probes/UR-011/probe.diff).",
+     "correct_text": "probe UR-011: ack_u64_max_on_idle_session_then_one_message, seq_handshake_acked_u64_max_then_one_message and reconnect_with_connect_seq_u32_max in crates/msgr/tests/ultra_probe_ur_011.rs (current/claude-ultra-review/probes/UR-011/probe.diff).",
+     "evidence": "probe.patch and probe.diff add only crates/msgr/tests/ultra_probe_ur_011.rs, with these three #[tokio::test] functions; probe-run.log reports them. The ultra_probe_ur_011_* names exist only in the stale tests.rs copy of the earlier 04:58 attempt (review probe correction 8)."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "In the release profile the ACK case still fails (the client reads seq 0, not 1).",
+     "correct_text": "With overflow checks off, all three probe tests pass (probe-run-overflow-checks-off.log). The probe checks only task panics and accessor results, and the client reads MSG seq 0 in the ACK and SEQ cases. To check the C++ ACK rule, add an assertion that the ACK case reads seq 1.",
+     "evidence": "probe-run-overflow-checks-off.log: 'test result: ok. 3 passed' and '[ack] client socket after the server queued one message: Ok(Msg { seq: 0 })'. The release failure 'expected seq 1 or a clean fault, client got seq Some(0)' in probe-run-release.log comes from the earlier tests.rs attempt, whose ACK test asserted seq 1."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "handle_seq (2619)",
+     "correct_text": "handle_seq (2620)",
+     "evidence": "/home/ubuntu/ceph/src/msg/async/ProtocolV1.cc:2620 is `out_seq = discard_requeued_up_to(out_seq, newly_acked_seq);` in handle_seq; line 2619 is the `<< dendl;` of the log statement."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "used at 1783 and 2619)",
+     "correct_text": "used at 1783 and 2620)",
+     "evidence": "ProtocolV1.cc:1783 (handle_ack_seq) and ProtocolV1.cc:2620 (handle_seq) assign discard_requeued_up_to; 2619 is a log line."
+    }
+   ],
+   "checked": "Read crates/msgr/src/conn.rs in full (trim_sent 327-341, read_loop 364-455, write_loop 457-510, bump_gen/fault 239-325), v1.rs:99-212 (decide), 232-492 (accept), 499-673 (connect), 841-862 (ACK decode), lib.rs:223-331, messenger.rs:39-52 and 207-235, Cargo.toml:22-26 (no .cargo dir), mds main.rs:29-46, session.rs:247-400, daemon.rs:186-189, 297-330, 1535-1560, server/runtime/d6.rs:405-455, msgr tests.rs:110-130 and 315-340. C++ ProtocolV1.cc:602-637, 1130-1142, 1236-1262, 1765-1790, 2488-2500, 2603-2622, ProtocolV1.h:128-131, AsyncMessenger.cc:1065-1084. Probe folder: probe.patch test names, probe-run.log, probe-run-overflow-checks-off.log, probe-run-release.log, tests.rs; git apply --check of probe.patch succeeds.",
+   "notes": "Mechanism, line numbers and C++ parity hold: ACK adoption at conn.rs:337-340 via conn.rs:427, panic at conn.rs:487 under the guard from conn.rs:463, connect_seq panic at v1.rs:409, poison of every locking accessor, block_on at main.rs:45 with no catch_unwind. High fits (panic reachable from network input that stops the rank). The Change addresses both root causes and matches C++ (handle_tag_ack only trims; discard_requeued_up_to adopts; __u32/uint64 wrap). Regression tests 1-3 compute correctly against HEAD. Only the Reproduction test paragraph mixes the earlier tests.rs attempt with the current probe."
+  },
+  {
+   "cid": "UR-012",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "probe UR-012 (runs in parallel; evidence will be in current/claude-ultra-review/probes/UR-012/).",
+     "correct_text": "probe UR-012 (crates/msgr/tests/ultra_probe_ur_012.rs; current/claude-ultra-review/probes/UR-012/probe-run.log): at HEAD ur012_replace_cancelled_in_seq_read_latches_session and ur012_new_cancelled_first_accept_latches_peer fail with only RETRY_GLOBAL replies, and the control ur012_control_completed_reconnect_reattaches passes.",
+     "evidence": "The probe exists and ran: probe.patch adds these three tests, probe-run.log shows 1 passed and 2 failed, repeat-runs.log shows 5 identical runs. The entry's own Probe line says reproduced at HEAD."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "Their error arms call conn.fault(sgen), but the listener runs the whole accept() under tokio::time::timeout",
+     "correct_text": "The reply-write and acked-seq-read error arms call conn.fault(sgen), and the Accepted send discards its result. But the listener runs the whole accept() under tokio::time::timeout",
+     "evidence": "v1.rs:446-448 and v1.rs:465-469 call conn.fault(sgen); v1.rs:457-462 is `let _ = conn.events.send(Event::Accepted { .. }).await;` with no fault arm."
+    }
+   ],
+   "checked": "Read v1.rs:99-212 (decide, Connecting guard 125-131) and 369-491 (commit 405-434, awaits 446, 457-462, 465, start_io 485-489), conn.rs:143-361, messenger.rs:207-235, lib.rs:137-160, daemon.rs:321-324 and 1759-1761, git grep for mark_down in crates/mds (only test_backend/data.rs:107), HANDOVER.md:314-331, msgr tests.rs RawClient 143-240. C++ ProtocolV1.cc:150-160, 2160-2180, 2440-2470, 2545-2602, AsyncConnection.cc:380-418 and 845-870, global.yaml.in:1324-1329. Kernel messenger_v1.c:850-876. tokio-1.53.2 runtime/time/mod.rs:255-282. Probe: probe.patch tests, probe-run.log, repeat-runs.log; git apply --check succeeds.",
+   "notes": "All cited lines and C++ references hold (C++ also re-arms the connect_timeout_us tick for a replaced connection at ProtocolV1.cc:2461-2463). The latch reasoning and the two probe paths are confirmed by the logs. High is defensible: the session can never reattach, so recovery for that client cannot finish, although the trigger window is narrow. The Change (reserve before decide, AcceptGuard fault on drop, disarm after start_io) addresses the root cause; the fixed reference tests trace correctly against decide(). Minor: the reference test writes send_connect(n); RawClient::send_connect takes (connect_seq, auth), and fixture_with does not exist yet (the entry says to add it)."
+  },
+  {
+   "cid": "UR-013",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "The MDS never applies the flush and never sends FLUSH_ACK, so fsync() on A blocks until the session is evicted.",
+     "correct_text": "The MDS never applies the flush and never sends FLUSH_ACK. sync() and syncfs() on A then wait for that flush until a later flush of the inode is acknowledged or the session is evicted (ceph_mdsc_sync, fs/ceph/mds_client.c:6742-6771). fsync() waits only when the flush carries dirty bits outside CEPH_CAP_ANY_FILE_WR (Fw, Fb, Fx), for example Ax or Xx (fs/ceph/caps.c:2547-2551).",
+     "evidence": "Kernel (read only): ceph_fsync waits on caps_are_flushed only if `dirty & ~CEPH_CAP_ANY_FILE_WR` (caps.c:2547-2556); try_flush_caps returns the flushing set (caps.c:2366-2372); CEPH_CAP_ANY_FILE_WR is Fw|Fb|Fx (ceph_fs.h:727-728). ceph_mdsc_sync calls wait_caps_flush for last_cap_flush_tid (mds_client.c:6742-6771). handle_cap_flush_ack removes every earlier tid (caps.c:3927)."
+    }
+   ],
+   "checked": "Read conn.rs:239-325 and 364-510, v1.rs:402-490, lib.rs:1-14 and 150-160, messenger.rs:191-205, Cargo.lock:599-603, tokio-1.53.2 sync/batch_semaphore.rs:625-645, sync/mpsc/bounded.rs:1105-1120 and 1712-1730, msgr tests.rs RawClient, v1.rs finish_message 777-788 (RawMessage has no seq). C++ ProtocolV1.cc:741-768 and 1025-1085. Kernel fs/ceph/caps.c:2327-2372, 2540-2556, 3920-3930, mds_client.c:2472-2497 and 6742-6771, include/linux/ceph/ceph_fs.h:725-730.",
+   "notes": "Defect mechanism, line numbers and tokio/C++ citations hold: in_seq at conn.rs:398 and the ACK wake at conn.rs:408 precede the awaited send at conn.rs:410-420, and bump_gen aborts the parked reader. The fix (reserve, commit and Permit::send under the lock, then wake the writer) matches C++ handle_message_footer and closes the window. Reproduction-test detail: Event::Message carries a RawMessage without a sequence number, so the 'exactly one Event::Message with seq 1' check must match the resent payload or tid; fixture_with comes from the UR-012 fix."
+  },
+  {
+   "cid": "UR-014",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "If B claims the MDS host IP with nonce 0, or the MDS's exact address, check_blocklists bails at daemon.rs:1118 and the rank stops; a respawn on the same host fails until the entry expires.",
+     "correct_text": "If B claims the MDS host IP with nonce 0, or the MDS's exact address, check_blocklists bails at daemon.rs:1118 and the rank stops. After the nonce-0 claim, a respawn on the same host also fails until the entry expires, because the entry fences the whole IP. After an exact-address claim, a respawn binds a new random nonce (messenger.rs:183-190) and is not fenced.",
+     "evidence": "daemon.rs:150-153 binds through Messenger::bind, and messenger.rs:183-190 draws a random non-zero nonce per process. osdmap.rs:1048-1057 matches the exact address or, after setting port 0 and nonce 0, a whole-IP entry, so an exact entry with the old nonce does not match the new address."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "the self-fence ends in a bail and an external respawn on the same host fails until the entry expires (1 h by default)",
+     "correct_text": "the self-fence ends in a bail; after a nonce-0 claim of the MDS IP an external respawn on the same host fails until the entry expires (1 h by default), while after an exact-address claim the respawn's new nonce is not fenced",
+     "evidence": "Same as above: messenger.rs:183-190 random nonce per process; osdmap.rs:1048-1057 exact or whole-IP (port 0, nonce 0) match only."
+    }
+   ],
+   "checked": "Read v1.rs:46-76 and 232-265, 405-434; lib.rs:251-254; session.rs:181-215 and 595-615; server/runtime.rs:1955-1990; server.rs:940-950, 995-1072, 1205-1292, 798-811; auth_caps.rs:85-105; daemon.rs:135-165, 186-210, 1095-1160, 1300-1320, 1455-1505; fencing.rs:110-160; monclient.rs:410-421; osdmap.rs:1040-1062; recovery.rs:1105-1125; messenger.rs:183-191; catalog lines 61 and 698. C++ ProtocolV1.cc:1895-1933, OSDMonitor.cc:13730-13810, mon.yaml.in:1168-1175, PrimaryLogPG.cc:2135-2150, Message.h get_source_addr, AsyncMessenger.cc:1155-1185, SessionMap.cc:1155-1170, MDSRank.cc:3955-3982. Kernel messenger.c:1668-1695, messenger_v1.c:715-740. Probe: probe.patch (msgr and rmds tests), probe-run.log; git apply --check succeeds.",
+   "notes": "All code and C++ citations hold, including the OSD check of the claimed address (PrimaryLogPG::do_op uses m->get_source_addr()), the monitor accepting a port-0/nonce-0 entry with 1 h default expiry, and the probe failure lines 225, 256 and 182. The rmds probe test ur014_network_grant_is_checked_against_the_claimed_banner_ip also fails at HEAD and is selected by the probe command; commit 1 rule (a) makes it pass. Reference only (not counted as an error): the owner decision cites F-ADM-004 (catalog:61, peer-type message filtering); the catalog row for network clauses is F-ADM-016 at design/minimum-feature-set-catalog.md:698."
+  },
+  {
+   "cid": "UR-016",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "the beacon puts the address only into sys_info (crates/monc/src/beacon.rs:181-184, crates/mds/src/daemon.rs:232), which the monitor ignores.",
+     "correct_text": "the beacon puts the address only into sys_info (crates/monc/src/beacon.rs:181-184, crates/mds/src/daemon.rs:232). The monitor stores sys_info only as daemon metadata (MDSMonitor.cc:736) and never takes the map address from it.",
+     "evidence": "MDSMonitor::prepare_beacon calls update_metadata(m->get_global_id(), m->get_sys_info()) at BOOT (MDSMonitor.cc:736), which stores pending_metadata (MDSMonitor.cc:1994-2006); the address comes from m->get_orig_source_addrs() (MDSMonitor.cc:640)."
+    }
+   ],
+   "checked": "Read messenger.rs:183-191 and 247-255; v1.rs:520-528; monc beacon.rs:170-196 and messages.rs:444-530 (sys_info only at BOOT); daemon.rs:107-120, 186-187, 231-235; AGENTS.md:108; devcluster/README.md:86-91; HANDOVER.md:247 and 346; design/minimum-feature-set.md:94 and 478-486; design/workplan.md:82-86; scripts/smoke.sh:131; devcluster/mount-kernel.sh; git grep for msgr2 code in crates/msgr/src (none). C++ MDSMonitor.cc:636-644, 728-737, 1994-2006; MDSMap.cc:626-643; MMDSBeacon.h:320-357; mount.ceph.c:40-46, 295-312, 895-915. Kernel libceph.h:144-150, mdsmap.c:208-220 and 421-441, decode.c:144-145, mds_client.c:7060-7082, ceph_features.h SERVER_NAUTILUS.",
+   "notes": "The failure chain holds: v1-only addrvec from the msgr1 beacon connection, v10 mds_info encoding with the addrvec, kernel msgr2 mode requires a TYPE_MSGR2 entry, -ENOENT shuts the mount down, mount.ceph adds ms_mode=prefer-crc for the new syntax without ms_mode= or mon_addr= and falls back only on -EINVAL. The interim check `git grep -n 'uses v1 unless mounted with' AGENTS.md devcluster/README.md` finds exactly 2 lines at HEAD. The warn! site daemon.rs:187 exists. High is defensible (default new-syntax mount fails in normal operation), though the gap is a planned M0b deferral."
+  },
+  {
+   "cid": "UR-001",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "critical",
+   "fix_verdict": "needs-changes",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "No engine test feeds a result below the recorded size or mtime. Every Recovered case starts at recorded size 0 or at an equal size, so the suite cannot detect the defect.",
+     "correct_text": "No engine test applies a result below the recorded size, and no engine test checks mtime after a completion. Every applied Recovered case starts at recorded size 0 or at an equal size. recovery_recalls_remaining_writer_and_accepts_its_dirty_ack applies mtime 0 below the recorded creation mtime (test_g2_durability.rs:1164-1166) and checks only job retirement. The daemon test g2_fault_lifecycle_partial_io_retry asserts the probed mtime 42 over the later creation mtime (crates/mds/src/daemon/tests/faults.rs:542), so it encodes the defect. The suite therefore cannot detect the defect.",
+     "evidence": "test_g2_durability.rs:1077-1171 creates f through the Fs harness (stamps 2000+n, tests/common/mod.rs:59-62); its FLUSH with mtime 0 does not lower mtime (client_caps.rs:276-279); Recovered{4096, ZERO} retires the job. faults.rs:348-542 creates the file through dispatch_client_raw with a zero stamp that now_ts() fills (server.rs:211-216, 580-584; runtime.rs:1935); the objects have mtime 30 and 42; line 542 asserts mtime 42."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "crates/mds/src/server/runtime/tests.rs:448-454 and 972-978, crates/mds/src/daemon/tests/faults.rs:636-650.",
+     "correct_text": "crates/mds/src/server/runtime/tests.rs:448-454 and 972-978, crates/mds/src/daemon/tests/faults.rs:636-650. One daemon test must change: g2_fault_lifecycle_partial_io_retry (probe kind, crates/mds/src/daemon/tests/faults.rs:534-542) asserts mtime 42, the newest object mtime, but the file's creation mtime comes from now_ts() and is later. After the fix the inode keeps its creation mtime, as C++ does, so assert that value instead.",
+     "evidence": "faults.rs:542 `assert_eq!(inode.mtime, engine::Timestamp::new(42, 0));` after a RecoverSize completion on a file created with stamp now_ts() (SystemTime::now, server.rs:211-216; InodeCore::new sets mtime = stamp, inode.rs:94-95). With the max rule, mtime = max(creation, 42) = creation, so cargo test -p rmds (item 8) fails unless the assertion changes."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "`crates/mds/src/rados.rs`, `crates/engine/tests/test_g2_durability.rs`, `design/persistence-contract.md`",
+     "correct_text": "`crates/mds/src/rados.rs`, `crates/engine/tests/test_g2_durability.rs`, `crates/mds/src/daemon/tests/faults.rs`, `design/persistence-contract.md`",
+     "evidence": "The fix must update the mtime assertion at crates/mds/src/daemon/tests/faults.rs:542 (see the regression-test correction)."
+    }
+   ],
+   "checked": "Read durable.rs:880-939; mod.rs:1370-1440; client_caps.rs:395-440 and 270-293; ops_ns.rs:55-128 and 272-293; inode.rs:80-100; rados.rs:112-160, 218-305, 306-320; durability.rs:55-64; retry_charge.rs:1020-1062; design/persistence-contract.md:149; design/recovery-contract.md:51; design/feature-triage.md:86-92 and 440. Every Recovered constructor in tests: test_g1_recovery.rs:540-620 and 795-835, test_g1_retry_targets.rs:1679-1750, test_g2_durability.rs:440-530, 972-1035, 1076-1172, test_g2_regressions.rs:320-470, 940-1000, 1100-1195, mds server/runtime/tests.rs:385-470 and 955-990, daemon/tests/faults.rs:55-272, 347-545, 557-690; test_runtime.rs:60-75 and 240-277; server.rs:211-216, 403-412, 575-584; tests/common/mod.rs:55-85. C++ Locker.cc:3077-3152, RecoveryQueue.cc:187-235. Kernel caps.c:2540-2556. Probe: probe.patch, probe-run.log, fix-check.patch, fix-check.log; git apply --check of both patches succeeds.",
+   "notes": "Defect, trigger and C++ rule are verified; critical fits (acknowledged size and mtime lost durably, reproduced through restore plus replay). The proposed code matches Locker::check_inode_max_size (zero probe ignored, max of size and mtime, ctime follows a later mtime; rbytes and rctime via update_file_rstat). All other listed positive cases keep their asserted values: they assert only sizes, and each probe is at least the recorded size. Only the daemon partial-I/O test asserts the probed mtime and will fail after the fix."
+  },
+  {
+   "cid": "UR-002",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "critical",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "Sizes at or above 2^63, or ancestor sums above i64::MAX, therefore panic in debug.",
+     "correct_text": "`size as i64` turns a size at or above 2^63 into a negative rbytes without a panic. In debug the delta at ops_ns.rs:87 panics when it leaves the i64 range, for example size 2^63 over an old size above 0. Rstat::add panics when an ancestor sum leaves the i64 range, for example size 2^63-1 beside 1 byte, or when an unlink computes `-1 * i64::MIN`.",
+     "evidence": "ops_ns.rs:75 `i.core.size as i64`, ops_ns.rs:87 `new.rbytes - old.rbytes`, types.rs:161. probe-run.log: SETATTR 2^63 on an empty file commits with root rbytes -9223372036854775808 and no panic; the populated-tree variant reaches root rbytes -9223372036854771712 without a panic; the panics are at types.rs:161:9 (2^63-1 beside 1 byte) and types.rs:161:24 (UNLINK). The entry's own Verification says `size as i64` wraps without a panic."
+    }
+   ],
+   "checked": "Read engine mod.rs:1850-1898 (calc_new_max_size and max_size_rounding); ops_attr.rs:15-54, 56-165, 252-265; client_caps.rs:180-230 and 270-293; retry_charge.rs:177-190, 255-283, 381, 560-578, 923-985; step.rs:340-356; durable.rs:105-120, 240-275, 745-756; ops_ns.rs:59-93; types.rs:63-100 and 150-168; replay.rs:46-70; mds server.rs:465-472, 620-632, 798-811; monc mdsmap.rs:435; Cargo.toml:22-23; git grep of all five calc_new_max_size callers. C++ Locker.cc:2979-2989. Kernel inode.c:2938-2947, mds_client.c:7060-7067, ceph_fs.h; Client.cc:8711. Probe: probe.patch tests, probe-run.log, probe-run-release.log, probe-backtrace-cap-step.log; git apply --check succeeds.",
+   "notes": "All mechanism claims except the rstat-panic sentence hold: (size+1)<<1 drops the high bit so calc(2^63-1)=0 in every profile; u64::MAX panics at the add and sizes within half a period of 2^64 at the multiply; the projection reaches calc before any is_file check (retry_charge.rs:974); validate_state rejects zero ranges on restore and replay. Critical fits (unloadable store). Fix arithmetic checks out: calc(default, 2^63-1, 1024) = 2^63 + 4 GiB, calc(default, u64::MAX, 1024) = 2^64 - 4 MiB, calc(FileLayout::none(), u64::MAX, 1024) = u64::MAX (period 0); wrapping rstat restores ancestors exactly; commit 1 alone passes 9 of 10 probe tests, and only ur002_setattr_2pow63_keeps_rstat_sane_and_unlink_does_not_panic needs commit 2."
+  },
+  {
+   "cid": "UR-017",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "Adoption needs the 'p' flag, and mgr/volumes normally flags empty directories.",
+     "correct_text": "Adoption needs the 'p' flag. mgr/volumes v2 flags a new subvolume directory when it holds only the new <uuid> directory (src/pybind/mgr/volumes/fs/operations/versions/subvolume_v2.py:171-172), far below the cliff.",
+     "evidence": "subvolume_v2.py:171-172 runs fs.mkdirs(base_path/<uuid>) and then mark_subvolume() on base_path, so the flagged directory already has one child. design/minimum-feature-set.md:532 says 'mgr/volumes v2 may flag a non-empty directory'. Only v1 (subvolume_v1.py:65-69) flags the empty <uuid> directory."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "the fatal text at runtime.rs:746 names rmds_max_record_bytes",
+     "correct_text": "the fatal text at runtime.rs:747 names rmds_max_record_bytes",
+     "evidence": "crates/mds/src/server/runtime.rs:746 is `r.terminal_write = self.engine.journal_mut().take_write();`. The fatal text `self.fail_runtime(error, format!(\"engine failure: {error:?}\"))` is at line 747."
+    }
+   ],
+   "checked": "Read engine mod.rs:807-834 (execute gate order) and 1397-1510 (submit; size check at 1496-1506), journal.rs:157-204 (size_bound), ops_ns.rs:31-57, 96-119, 176-249, 297-322, ops_xattr.rs:61-80, 130-154, 311-372 and `git show a3d8655` for ops_xattr.rs, mds runtime.rs:303-307 and 738-750, mds journal.rs:27-40 and 64-74, store framing.rs:8-11, stable.rs:224-237, record.rs:25-62, daemon.rs:802-815, auth_caps.rs:111, server.rs:1178-1191, mds config.rs:297, test_g2_durability.rs:171-233 and 1178-1215, test_g0_xattrs.rs:453, design store.md:29, transactions.md:136, persistence-contract.md:72 and 120, minimum-feature-set.md:532, recovery-contract.md R4, feature-triage 3.3/3.4, C++ Server.cc:6546-6632, 3563-3576, 7195-7212 and 3748-3756, and mgr/volumes subvolume_v1.py and subvolume_v2.py. Also read the UR-017 probe patch (3 engine tests plus 2 daemon tests in a cfg(test) module) and both logs, and recomputed 1,048,468, 255 images, 1,053,152, 1,250,688, 837,888 and the 252-file cliff.",
+   "notes": "The mechanism, numbers, probe claims and C++ comparison hold. The probe commands name existing targets and tests. The insertion point between mod.rs:831-833 and :834 and reply_error at mod.rs:1093-1110 are correct. Two one-line range offsets are harmless and not reported: journal.rs:160-180 is 161-181 for the per-image loop, and durable.rs:905-910 is 906-910."
+  },
+  {
+   "cid": "UR-018",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "stalls every tenant on the rank for the whole probe, or until a remaining writer acknowledges its revoke.",
+     "correct_text": "stalls every tenant on the rank until any remaining writer acknowledges its revoke and the probe completes.",
+     "evidence": "probes/UR-018/probe-run.log: 'after C2 ack: pending_jobs()=1, C3 GETATTR /b reply=None', then 'after LifecycleCompleted: C3 GETATTR /b reply=Some(0)'. The gate at mod.rs:823-830 holds while any RecoverSize job exists, and the job leaves only when its completion commits. The entry's own probe correction 2 says 'revoke wait ... plus the probe time'."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "HEAD parks GETATTR /b until C2 acknowledges.",
+     "correct_text": "HEAD parks GETATTR /b until C2 acknowledges and the probe completes; after C2's ack it still has no reply.",
+     "evidence": "probe-run.log for ur018_ineligible_recover_size_job_still_parks_unrelated_requests: 'after C2 ack: pending_jobs()=1, C3 GETATTR /b reply=None'. The reply comes only after LifecycleCompleted."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "every lost writer stalls all tenants for the probe or until a remaining writer acknowledges its revoke",
+     "correct_text": "every lost writer stalls all tenants until any remaining writer acknowledges its revoke and the probe completes",
+     "evidence": "Same probe log: the stall continues after the remaining writer's ack until the RecoverSize completion commits (mod.rs:823-830)."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "it also feeds recovery readiness (runtime.rs:565), so the recovery marker could move; rejected.",
+     "correct_text": "it also feeds recovery readiness (runtime.rs:565), so the point where ordinary service resumes after recovery could move; the recovery marker uses is_quiescent (runtime.rs:544) and does not change; rejected.",
+     "evidence": "runtime.rs:565 is inside refresh_recovery_readiness, which sets r.recovered. recovery_marker_ready (runtime.rs:539-549) calls self.engine.is_quiescent(), not replay_quiescent. The same fix uses 'recovery marker' for runtime.rs:539-548 in regression test (6)."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "(4) A request parked on cap revocation (holds not empty) still blocks as before: a_waiting_file_lock_does_not_block_another_client (test_g1_retry_targets.rs:1406) and the hold tests of test_g1_recovery.rs.",
+     "correct_text": "(4) A request parked on cap revocation (holds not empty) still blocks as before: the hold tests of test_g1_recovery.rs, and a_file_stat_completes_while_the_writer_waits_for_a_lock (test_g1_retry_targets.rs:1531), whose GETATTR still waits for the writer's revoke ack. A lock wait stays inert: a_waiting_file_lock_does_not_block_another_client (test_g1_retry_targets.rs:1406).",
+     "evidence": "test_g1_retry_targets.rs:1405-1475 parks only a SETFILELOCK wait. It then checks that another client's mask-0 GETATTR replies at once, so no request waits on a cap revocation. test_g1_retry_targets.rs:1581-1585 is the test where a GETATTR waits for a revoke ack."
+    }
+   ],
+   "checked": "Read engine mod.rs:542-612 (parked_blocker_summary, explain_parked_op), 806-834 (gate before retry_completed and dispatch), 1240-1382, 1457-1482. Read step.rs:12-130 (is_quiescent, replay_quiescent, parked_ready at 124-128) and 140-560 (control and Busy gate 225-237, charges, parked retry 465-515), durable.rs:91-109, 795-825, 895-933, client_caps.rs:165-190 and 415-444, caps_eval.rs:170-190, journal.rs CompletedRequest fields and lib.rs:15-16. Read mds runtime.rs:24-27, 445-466, 530-590, 684-712, 950-1035 and 2111-2160, daemon.rs:36-37, 318-332, 1215-1232 and 1610-1635, rados.rs:228-249 and 305-315, and the grep of replay_quiescent and has_file_lock_wait call sites (runtime.rs:565, 583, 691, 706, 960, 979, 998, 2120). Read persistence-contract.md:66, section 3 and :149, wal-sharding-reconciliation row j, feature-triage 3.4 #3, C++ Locker.cc:4345-4377, 5797-5800, 5946-5955 and 6006-6036 and locks.c:123-124. Also read the UR-018 probe patch and probe-run.log.",
+   "notes": "The gate location, Busy mechanism, checkpoint blocking, eligibility rule, C++ comparison and probe outcomes hold. The probe command names an existing target. Both tests should pass after commit 1. The commit 2 call sites are cited correctly. Owner decision (2) names design/minimum-feature-set.md 8.1, which is not in the Files list; this is not reported."
+  },
+  {
+   "cid": "UR-003",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "critical",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "A FileXlock hold excludes Fs, Fx, Fr, Fw and Fl for every client, the requester included (inode.rs:226-228).",
+     "correct_text": "A FileXlock hold excludes Fs, Fx, Fr, Fw, Fa and Fl (every file cap except Fc and Fb) for every client, the requester included (inode.rs:226-228).",
+     "evidence": "inode.rs:226-228: FileXlock => (0xff << CEPH_CAP_SFILE) & !(CEPH_CAP_FILE_CACHE | CEPH_CAP_FILE_BUFFER). consts.rs:15-22 define the eight file bits, including CEPH_CAP_GWREXTEND = 64 (Fa). The HoldKind doc at inode.rs:184 says 'everybody keeps at most Fc Fb'."
+    }
+   ],
+   "checked": "Read client_caps.rs:225-320 (FlushAck at 241-251; stale_exclusive at 281-292) and the pre-ea8e25c update_cap_fields (git show ea8e25c^), ops_attr.rs:80-180 and 186-290 (holds at 85-90 and 233-238; truncate_from at 145 and 263), and the truncate_from readers mod.rs:1409-1420 and caps_eval.rs:612-631. Read durable.rs:895-933, inode.rs:44, 93 and 178-245, consts.rs:15-43, store record.rs:604 and 657, test_g0_caps.rs:1183-1217 and the cited tests at :214, :281 and :391, test_g0_posix.rs:972 and the grep of truncate_from. Read C++ Locker.cc:4003-4023 and MDCache.cc:6785-6797, kernel caps.c:1297 and inode.c:2780-2787, git log -S stale_exclusive, and the UR-003 probe patch/log, prototype diff and editor-series-suite.log.",
+   "notes": "The review entry is accurate. The cited editor-series-suite.log is a run of several fixes. Its other failures do not come from this change: last_resumed_release_item_wakes_a_directory_reader comes from the UR-020 prototype, and the three UR-022 probes are still unfixed. So 'only the codifying test failed' holds for UR-003. In production, 'only the UR-021 exemption breaks this order' also holds: the non-Open exemption reaches only missed-reconnect sessions, which are fenced."
+  },
+  {
+   "cid": "UR-004",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "critical",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "A Legacy2 upgrade candidate with such a value then fails the store equality check, which fails closed.",
+     "correct_text": "A Legacy2 upgrade source with such a value restores with the clamped floor. The source image and the candidate both come from that engine (crates/store/src/upgrade.rs:587-631), so the equality check passes and the candidate stores the clamped value.",
+     "evidence": "In clean_source, Engine::restore (upgrade.rs:587, which would clamp) runs before both images are taken. source = engine.checkpoint() at :621 and candidate = engine.checkpoint_for_retry_upgrade() at :623-625 come from the same engine, and checkpoint_for_retry_upgrade uses state_image() (durable.rs:191). The later checks at upgrade.rs:320-321, 379-381 and 467-469 compare that candidate with re-derived or re-read copies of itself. No check compares it with the original stored bytes."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "run: `cargo test --offline -p engine --test ultra_probe_ur_004 -- --nocapture --test-threads=1`.",
+     "correct_text": "run: `cargo test --offline -p engine --test ultra_probe_ur_004 -- --nocapture --test-threads=1`; `cargo test --offline -p store --test ultra_probe_ur_004 -- --nocapture`.",
+     "evidence": "probe.patch:189-190 also adds crates/store/tests/ultra_probe_ur_004.rs, with test ur004_store_round_trip_of_near_max_reconnect_checkpoint_loads at probe.patch:252-253. The Reproduction test requires that test to load. probe-run-store.log ran it with '-p store --test ultra_probe_ur_004'."
+    }
+   ],
+   "checked": "Read client_caps.rs:120-150, 325-360 and 579-634, reconnect.rs:30-70, caps_eval.rs:203-226, durable.rs:60-135, 173-199, 240-256 and 520-548, and the grep of last_cap_id writers. Read mds recovery.rs:1420-1441 and runtime.rs:303-307, 954-960 and 2148-2153, store record.rs:64 and 1055-1098, stable.rs:421-450, upgrade.rs:295-330, 365-390, 460-480 and 523-633, Cargo.toml profiles and store upgrade_tests.rs. Read C++ Server.cc:1725-1730, CInode.cc:3613 and MDCache.cc:3317 (last_cap_id is not persisted). Also read the engine and store probe sources, probe-run.log, probe-run-release.log, probe-run-store.log and the prototype diff.",
+   "notes": "The review mechanism, probe results and C++ comparison hold at HEAD. The clamp steps use correct lines (client_caps.rs:623, durable.rs:126, caps_eval.rs:216, durable.rs:249 style). The 2^63-grant argument is right. The store probe builds its state through the engine, so it should load after steps 1-3."
+  },
+  {
+   "cid": "UR-019",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [],
+   "checked": "Read ops_lock.rs:40-75 (note_lock_state), 117-212 (SETFILELOCK grant 153-156, wait 168-171, drop_client_locks early return at 204-207) and step.rs:225-237 and 518-560 (close_step lock_inos drain at 535-543). Read caps_eval.rs:711-800 (maybe_purge_stray, purge_inode), ops_ns.rs:176-249, client_caps.rs:370-383 (remove_cap drops locks at 381) and 446-470, reconnect.rs:115-131, retry_charge.rs:1014-1027, runtime.rs:950-1035 and daemon.rs:318-332, plus the grep of lock_inos uses. Read C++ CInode.cc:3645-3661. Also read the engine and daemon probe sources (daemon precondition at ultra_probe_ur_019.rs:106), probe-run.log, probe-run-daemon.log and the prototype diff, and confirmed that the patch applies.",
+   "notes": "No errors. Probe commands, test names, the daemon test path and the line 106 precondition match the probe. Two trivial one-line range offsets are not reported: caps_eval.rs:746-752 is 747-752, and :746-750 is 747-751."
+  },
+  {
+   "cid": "UR-020",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [],
+   "checked": "Read step.rs:170-560: preempt at 203-205, Busy gate at 232-237, two full charges at 349-352 and 395, the CapRelease cursor at 441-454 and close_step at 518-560. Read retry_charge.rs:990-1035 (control models the first item or cap only), 1119-1170 (charge walks sessions and inodes) and 1233-1259, mod.rs:979-1004 (run_parked returns in stepping) and 1496-1506, client_caps.rs:325-444, caps_eval.rs:233-330 (eval_caps never submits) and 711-734, runtime.rs:950-1035, daemon.rs:36-37 and 1610-1630, persistence-contract.md:66 and workplan.md:74. Read kernel mds_client.h:243 and the ceph_fs.h cap release structs (170 items with 4 KiB pages). Also read the editor probe source and log, the prototype diff and the series suite log.",
+   "notes": "No errors. The HEAD measurements (1,001/4,001/16,001 steps, 40 ms/653 ms/14.1 s, 880 us/step, 170 steps for a 170-item release) match editor-probe-run.log. The prototype figures (5/17/64 steps, 1.5/9.3/93 ms) have no log in the probe folder, so I could not verify them. The record-free predicate is sound: remove_cap submits only through cleanup_client_range with a range or through maybe_purge_stray with nlink 0."
+  },
+  {
+   "cid": "UR-021",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "critical",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "The exemption covers every HoldKind (FileRead, FileXlock, AuthXlock, XattrXlock, LinkXlock, DirWrlock), fcntl and flock waiters, and any byte range.",
+     "correct_text": "The exemption covers every HoldKind (FileRead, FileXlock, AuthRead, AuthXlock, XattrRead, XattrXlock, LinkXlock, DirWrlock, RenameSrcWrlock; inode.rs:180-211), fcntl and flock waiters, and any byte range.",
+     "evidence": "crates/engine/src/inode.rs:180-211 defines nine HoldKind variants. hold_satisfied (mod.rs:1305-1313) applies caps_do_not_block_hold to every kind."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "names the blocking client and its caps; fix that cause, not the exemption.\n- **Probe:** reproduced at HEAD. Apply: `git apply current/claude-ultra-review/probes/UR-021/probe.patch`",
+     "correct_text": "names the blocking client and its caps only for a parked GETATTR or LOOKUP; for other parked ops it shows only 'op' (explain_parked_op, crates/engine/src/engine/mod.rs:574-604). Fix that cause, not the exemption.\n- **Probe:** reproduced at HEAD. Apply: `git apply current/claude-ultra-review/probes/UR-021/probe.patch`",
+     "evidence": "The warning prints parked_blocker_summary (runtime.rs:2131). That summary calls explain_parked_op (mod.rs:574-604), which returns 'op' for any op other than Getattr or Lookup (mod.rs:575-578). So a stalled SETATTR or OPEN does not name the blocking client."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "names the blocking client and its caps; fix that cause, not the exemption.\n- **[UR-014](#fix-ur-014)**",
+     "correct_text": "names the blocking client and its caps only for a parked GETATTR or LOOKUP; for other parked ops it shows only 'op' (explain_parked_op, crates/engine/src/engine/mod.rs:574-604). Fix that cause, not the exemption.\n- **[UR-014](#fix-ur-014)**",
+     "evidence": "Same claim in the owner-decision summary list (ultra_fix_proposal.md:177). mod.rs:575-578 returns 'op' for every parked op except Getattr and Lookup."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "these cover other inodes and stay green.",
+     "correct_text": "the first stats the locked inode with mask 0 while the waiter holds no cap there, and the other two cover other inodes; all three stay green.",
+     "evidence": "test_g1_retry_targets.rs:1405-1475: C2 waits on `file` without any cap, and C3 sends GETATTR FilePath::ino(file) with mask 0. That is the same inode, and read_holds (ops_read.rs:24-50) takes no hold for mask 0. Tests :1478 (stat of ROOT) and :1531 (lock on `lock`, stat on `file`) cover other inodes."
+    }
+   ],
+   "checked": "Read mod.rs:542-604 (parked_blocker_summary, explain_parked_op with the :590 caller) and 1260-1367 (acquire_holds, hold_satisfied, has_file_lock_wait, lock_wait_on, caps_do_not_block_hold, park_wait), and the pre-ea8e25c hold_satisfied (git show ea8e25c^). Read step.rs:12-45 and 225-237, inode.rs:178-245 (HoldKind and exclusions), ops_read.rs:24-50 and 101-123, ops_attr.rs:140-169, client_caps.rs:263-320, runtime.rs:2111-2142, test_g1_retry_targets.rs:1405-1586, test_g0_locks.rs:386 and 442, and current/local-cluster.md log 15:22-15:41 with git log -S for the exemption and the three tests. Read kernel mds_client.c:3918-3920 and locks.c:157-225, C++ Server.cc:5500-5523 and libcephfs Client::_do_filelock. Also read the UR-021 probe patch/log, the prototype diff and the series suite log.",
+   "notes": "The mechanism, probe outcomes (revoke seq 2 then grant seq 3 before the ack, committed size 4096, mode 600, stat size 0), C++ comparison and the critical rating hold. The 'admission stalled' error appears twice in ultra_fix_proposal.md, at lines 177 and 1655. Each wrong_text includes the following line so that it is unique."
+  },
+  {
+   "cid": "UR-022",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "crates/engine/tests/test_g2_durability.rs:753-818 rejects the whole chunk, and crates/mds/src/server/runtime/tests/recovery.rs:542-600 asserts fatal_error().is_some() at :595. A fix must change both tests.",
+     "correct_text": "crates/engine/tests/test_g2_durability.rs:753-818 rejects the whole chunk for a cap on an unknown inode (12345), and crates/mds/src/server/runtime/tests/recovery.rs:543-604 asserts fatal_error().is_some() at :597. A daemon-side fix must change the daemon test. The engine test stays valid while the engine keeps its unknown-inode check.",
+     "evidence": "tests/recovery.rs:543 is fn g3_malformed_last_lock_or_semantic_chunk_installs_nothing, :597 is assert!(f.server.fatal_error().is_some(), \"case {case}\"), and the function ends at :604. test_g2_durability.rs:781-786 sets bad.ino = 12345 and asserts is_err(). Its lock is start 1, length 0. The fix entry keeps the engine unknown-inode rejection (step 4), and editor-fix-prototype-engine.diff keeps !self.inodes.contains_key(&c.ino). The fix Files list does not name test_g2_durability.rs."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "makes all three daemon tests pass, and 193 other rmds binary tests pass; only the pinning test fails",
+     "correct_text": "makes all three daemon tests pass; 193 of the 194 rmds binary tests pass, and only the pinning test fails",
+     "evidence": "probe-run.log for the rmds binary shows 4 probe tests run and '190 filtered out'. The tracked crates/mds/src has 190 tests, and the probe tree target-claude-ultra-review/probes/UR-022/crates/mds/src has 194. 3 + 193 + 1 = 197 does not fit in 194."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "All four pass with the prototype of steps 1-3, and 193 other rmds binary tests pass",
+     "correct_text": "All four pass with the prototype of steps 1-3. In the rmds binary, 193 of 194 tests pass, and only the pinning test fails",
+     "evidence": "Same count as the review entry: the rmds binary in the probe tree has 194 tests (190 at HEAD plus 4 probe tests, probe-run.log '190 filtered out'). If only the pinning test fails, 193 pass in total, not 193 others."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "`cargo test --offline -p engine --test ultra_probe_ur_022 -- --nocapture --test-threads=1`. It must fail before the fix and pass after it.",
+     "correct_text": "`cargo test --offline -p engine --test ultra_probe_ur_022 -- --nocapture --test-threads=1`. The three daemon defect tests and ur022_engine_reconnect_rejects_a_lock_that_setfilelock_granted must fail before the fix and pass after it. After the fix, ur022_engine_cap_on_unknown_inode_rejects_the_whole_chunk and ur022_engine_unknown_realm_rejects_the_whole_chunk still fail, and ur022_engine_boundary_start1_length_max_is_accepted fails. Change these three engine tests as the Reproduction test says.",
+     "evidence": "probe.patch: the two unknown-element engine tests assert result.is_ok(), and the boundary test asserts that start 2 is_err(). The fix keeps the engine unknown-inode and unknown-realm rejections (step 4) and accepts the overflowing range (step 2). editor-fix-prototype-engine.diff removes only the range check and the cap_id check. So those three engine tests fail after the fix until they are edited."
+    }
+   ],
+   "checked": "reconnect.rs:25-97; filelock.rs:43-49; client_caps.rs:570-634; paths.rs:82-95; engine mod.rs:439-441 (is_served); caps_eval.rs:676-693 (snap_realm_info); recovery.rs:267-280, 1029-1044, 1170-1182, 1236-1262, 1378-1539 (apply_reconnect), 1540-1640 (realm_corrections, recovery_fences); runtime.rs:1427-1456 (gather removal at Closed); server.rs:391-401; mds tests/recovery.rs:542-604; test_g2_durability.rs:752-817; daemon.rs:802-815, 1800. C++ Server.cc:1705-1755, 1945-1965; MDCache.cc:5873-5910, 6034-6035; Client.cc:13742-13785, 13889-13911, 13977-13995; libcephfs ceph_setlk/ceph_ll_setlk exports; kernel caps.c:4160-4190. Probe patch, both prototype diffs and both probe logs.",
+   "notes": "The mechanism, triggers, error strings, C++ comparisons and kernel EXPORT behaviour all hold at HEAD. The probe arithmetic for the lock range (start 200, length 2^64-100) is right. Severity high fits: recovery cannot finish until eviction. The fix addresses the root cause, and is_served, snap_realm_info, freeze_recovery_client and recovery_fences exist as described. The errors are the test line numbers in probe correction 4, the claim that both pinning tests must change, the 193-test count, and the engine probe pass expectation."
+  },
+  {
+   "cid": "UR-023",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "server.rs:632 copies `change_attr: m.change_attr`",
+     "correct_text": "server.rs:635 copies `change_attr: m.change_attr`",
+     "evidence": "crates/mds/src/server.rs:632 is 'ctime: utime(m.ctime),'. grep -n shows 635: 'change_attr: m.change_attr,' inside cap_update_from_proto (606-641)."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "It matches Locker::_update_cap_fields (Locker.cc:3995-4000). Add a one-line comment",
+     "correct_text": "It matches Locker::_update_cap_fields for change_attr (Locker.cc:3995-4000) and Locker::_do_cap_update for xattr_version (Locker.cc:4188-4190). Add a one-line comment",
+     "evidence": "Locker.cc:3995-4000 handles only change_attr. The larger-wins xattr_version rule is Locker.cc:4188-4190 ('m->head.xattr_version > in->get_projected_inode()->xattr_version'), and decode_new_xattrs stores it at Locker.cc:3864."
+    }
+   ],
+   "checked": "client_caps.rs:150-232, 262-320 (update_cap_fields, dirty not masked); server.rs:605-641; ops_ns.rs:100-128; ops_attr.rs:150-157, 252-262; ops_xattr.rs:80-150; grep of every change_attr/xattr_version increment (7 sites plus MDS-owned dirstat at ops_ns.rs:109); durable.rs has no bound on either field; Cargo.toml:22-26, no .cargo config; runtime.rs:1063, 2032; daemon.rs:297; main.rs:41-45; no catch_unwind in crates/mds/src. C++ Locker.cc:3978-4000, 3855-3874, 4185-4232; CInode.cc:2700-2701; ceph_features.h:180-182. Probe patch and both logs (test profile panics, release passes).",
+   "notes": "The cited increment sites, the 0x3dd and 0x355 cap masks, the bit-59 feature overlap and the restart behaviour all hold. Severity high fits: a panic reachable from network input in the documented debug serving build. The fix (wrapping_add at the seven sites) is correct and complete; the probe target and test names exist."
+  },
+  {
+   "cid": "UR-005",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "critical",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "(3) Regular-file grow and shrink still reply 0 and journal the Truncate intent:",
+     "correct_text": "(3) Regular-file grow and shrink still reply 0. The shrink journals the Truncate intent, and the grow journals none:",
+     "evidence": "ops_attr.rs:141-152 sets truncated only when a.size < max(core.size, old_size). The probe control in probe-run.log shows size=1/old_size=0 with 'intents []' and size=0/old_size=1 with a Truncate intent."
+    }
+   ],
+   "checked": "ops_attr.rs:56-230 (op_setattr, op_open O_TRUNC guard); engine mod.rs:325-340, 1090-1110, 1400-1425; inode.rs:90-110; ops_ns.rs:278-293, 540-550; durable.rs:91-120, 258-270, 484-500, 740-760, 900-925; every engine size assignment and Deferred::Truncate push; runtime.rs:298-356; reply.rs:470-488; server.rs:1440-1500; rados.rs:92-101, 196-210; retry_charge.rs:381, 461, 560-583; retry_charge_tests.rs:62-80; design/minimum-feature-set.md:234; test_g0_posix.rs:972, 1051; test_g0_stress.rs:283-298. C++ Server.cc:5598-5770; Client.cc:8515-8840, 9032-9050, 13121-13126; Linux fs/open.c:73-90. Probe patch and both logs.",
+   "notes": "All mechanism claims, both load paths, the root-layout narrowing and the libcephfs trigger hold. Severity critical fits: one authenticated libcephfs call leaves the store unloadable. The EISDIR/EINVAL guard before none_pending fixes the root cause, and no other engine path can store a directory size or a directory Truncate job after it. Probe filters match the probe module names."
+  },
+  {
+   "cid": "UR-024",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "Server::handle_set_vxattr, Server.cc:6498-6499",
+     "correct_text": "Server::handle_client_setvxattr, Server.cc:6498-6499",
+     "evidence": "Server.cc:6342 is 'void Server::handle_client_setvxattr(const MDRequestRef& mdr, CInode *cur)', which contains the ceph.quota branch at 6456-6499. No handle_set_vxattr exists in src/mds."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "update_file_rstat/propagate_rstat only image /q (ops_ns.rs:84, ops_ns.rs:39)",
+     "correct_text": "update_file_rstat images the file (ops_ns.rs:84) and calls propagate_rstat, which only images /q and its ancestors (ops_ns.rs:91, ops_ns.rs:39)",
+     "evidence": "ops_ns.rs:84 is self.image(txn, ino) for the file itself. ops_ns.rs:91 calls propagate_rstat(txn, p, &delta, 1), and its loop images p and each ancestor at :39."
+    }
+   ],
+   "checked": "engine mod.rs:151 (Deferred), 312, 1378-1393, 1400-1546 (submit, images), 1553-1700 (push_quota, process_commits, release order), 1865-1884; ops_xattr.rs:130-153, 166-330, 443; ops_ns.rs:25-128; client_caps.rs:166-232; step.rs:108-122; server.rs:1636-1659; proto is_push_seq_counted; test_g4_subvolume.rs:61-114; test_g0_xattrs.rs:350-450; tests/common Fs. C++ MDCache.cc:2103-2186, 2350-2390, 2455-2470; CInode.cc:2840-2849; Server.cc:6342, 6455-6500; Capability.cc:170-185; mds_dirstat_min_interval default 1; Client::handle_quota. Kernel quota.c:40-82, 325-430; inode.c:1110-1117, 1210-1226. workplan.md:66-72, lib.rs:244-249, HANDOVER.md:144, feature-triage.md:84; git log -S push_quota (a3d8655). Probe patch and log.",
+   "notes": "The eval-set gap, the equality skip, the clear path and the C++ forced-update rule all hold. Severity high fits. I traced both fix commits through the five probe cases and the existing quota tests; they pass as the entry says. Not reported: probe correction 1 lists 'only three cases' that put /q in the eval set; any setxattr, a cap flush or SETATTR on /q itself also touch it. Commit 2 does not depend on that list."
+  },
+  {
+   "cid": "UR-025",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "every struct literal changes (6 sites)",
+     "correct_text": "every struct literal changes (7 sites), and the match arm at mod.rs:837 changes too",
+     "evidence": "git grep LookupIno shows struct literals at server.rs:431, server.rs:1883, test_g0_caps.rs:928 and test_g0_posix.rs:385, 390, 401, 412 (7 sites). mod.rs:837 'Op::LookupIno { ino, mask }' names every field, so a new field breaks it too."
+    }
+   ],
+   "checked": "request.rs:60-72, 160-199; server.rs:408-563 (only many-to-one mapping at :431), 998, 1081-1110, 1151-1176, 1440-1500, 1883; engine mod.rs:830-842, 1093-1110, 1174-1188; ops_read.rs:127-151; runtime.rs:1920-1995; reply.rs:1172-1185; daemon.rs:802-815, 1800; design/minimum-feature-set.md:222; feature-triage.md:322, 646. C++ Server.cc:2841-2845; MClientReply.h:375-382; Client.cc:10877-10901; SyntheticClient.cc:893, 3325-3329; no lookup_hash in libcephfs.h or libcephfs.cc. Kernel strings.c:58. Probe patch and logs.",
+   "notes": "The op mismatch, the withheld reply, the fail-stop path and the narrowed trigger all hold. Severity high fits. The new Op::LookupHash variant fixes the root cause, and the three exhaustive matches (Op::code, the engine dispatch, request_path) are the ones the fix names. Not reported: design/minimum-feature-set.md:222 groups LOOKUPHASH with LOOKUPINO as P0, but it does not literally say 'LOOKUPINO semantics'."
+  },
+  {
+   "cid": "UR-026",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "and by libcephfs (src/client/Client.cc:2968)",
+     "correct_text": "and by libcephfs (Client::handle_client_reply, src/client/Client.cc:3035-3040)",
+     "evidence": "Client.cc:2968 is inside Client::handle_client_request_forward (starts at :2955), which handles a forward message. Client::handle_client_reply starts at :3022 and drops a reply for an unknown tid at :3035-3040."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "`cargo test --offline -p engine --test ultra_probe_ur_026 -- --nocapture`. It must fail before the fix and pass after it.",
+     "correct_text": "`cargo test --offline -p engine --test ultra_probe_ur_026 -- --nocapture`. The five rmds defect tests must fail before the fix and pass after it. The engine test ur026_mechanism_engine_returns_invalid_retry_identity_without_latching passes at HEAD by design and must still pass after the fix.",
+     "evidence": "The engine probe doc comment says 'This test documents the engine half of the defect and PASSES at HEAD'. probe-run-engine.log shows 'test result: ok. 1 passed; 0 failed'. probe-run.log shows the rmds module with 2 passed and 5 failed."
+    }
+   ],
+   "checked": "retry.rs:30-71, 73-112, 114-167, 189-214; step.rs:170-192, 260-288, 330-348; runtime.rs:712-727, 738-786, 1190-1225, 1920-1990; ownership.rs:55-92; recovery.rs:136-152, 335-384, 1274-1292; server.rs:580-592, 923-957; durable.rs:645-661; d5.rs:292-417; retry_wake_tests.rs:41-48, 199-352; test_g1_retry_targets.rs:1233-1305, 1380-1402; recovery-contract.md:81, 142, 176, 197; sol-daemon-e1-d5-plan.md:176, 323, 380, 435; git log for ea8e25c. C++ Server.cc:2656-2706; SessionMap.h:303-321; Client.cc:2955-2970, 3022-3040. Kernel mds_client.c:1289-1322, 3590, 4083-4090. Probe patch and both logs.",
+   "notes": "The three wire shapes, the owned floor-advance returns, the daemon mapping to fail_runtime, the recovery-drain classification and the D5 rows all hold. Severity high fits. The per-request -EINVAL plan names helpers that exist (reply_origin, observe_epoch, reap_recovery_output, consume_step, send_effects). Not reported: the evidence range '1956-1985 (grants)' is really runtime.rs:1958-1986; the offset does not matter."
+  },
+  {
+   "cid": "UR-027",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "needs-changes",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "and overflow fail-stops the rank with a reason that does not name retry pressure (runtime.rs:2084-2087)",
+     "correct_text": "and overflow fail-stops the rank with a reason that does not name retry pressure. For these large requests the byte bound usually binds first in the daemon pre-check input_capacity (runtime.rs:603-611). The daemon then holds later ordinary input (daemon.rs:1617-1641), and the rank fail-stops with 'held client input capacity exhausted' when the hold queue reaches 1,024 messages or 16 MiB (daemon.rs:36-37, 1622-1627). The enqueue overflow at runtime.rs:2084-2087 serves the count bound, which counts retry_wait while input_capacity does not",
+     "evidence": "runtime.rs:603-611 input_capacity checks r.normal.len() < INPUTS and bytes <= INPUT_BYTES - normal_bytes. Retry waiters keep their bytes in normal_bytes, because only release_origin subtracts them. daemon.rs:1617-1641 holds the message when capacity is false and holds every later non-control message behind it. daemon.rs:1624-1627 sets 'held client input capacity exhausted' at MAX_HELD_MESSAGES 1,024 or MAX_HELD_BYTES 16 MiB (daemon.rs:36-37). A never-fitting request is at least about 27.6 KB, so 1,024 of them exceed 16 MiB and the byte bound binds before the enqueue count check (runtime.rs:241-242, 258). The same review describes this route for UR-018 (daemon.rs:1621-1630)."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "About 590 such calls fill the 16 MiB INPUT_BYTES bound and the rank fail-stops;",
+     "correct_text": "About 590 such calls fill the 16 MiB INPUT_BYTES bound. The daemon then holds later ordinary messages of every client, and the rank fail-stops when the hold queue reaches 1,024 messages or 16 MiB (daemon.rs:1617-1641);",
+     "evidence": "daemon.rs:1617-1641: when input_capacity is false, the message goes to self.held, and later ordinary messages queue behind it (!control && !held.is_empty()). The fatal error comes only when held reaches 1,024 messages or 16 MiB (daemon.rs:1624-1627). Filling INPUT_BYTES alone does not fail-stop the rank."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "never fits; about 29 such requests fail-stop the rank.",
+     "correct_text": "never fits; about 29 such requests fill the 16 MiB input bound, and the rank fail-stops when later input fills the daemon hold queue.",
+     "evidence": "About 29 requests of 584 KB fill normal_bytes. input_capacity (runtime.rs:603-611) then sends later messages to the daemon hold queue. The fail-stop needs that queue to reach 1,024 messages or 16 MiB (daemon.rs:1622-1627)."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "preflight_peak) + COMPLETION. It leaves out the retired-target scratch",
+     "correct_text": "preflight_peak) + COMPLETION \u00d7 new_slot, where new_slot is 1 only when the request takes its own completion or context slot (retry_charge.rs:1146-1147). An unconditional COMPLETION rejects a GETATTR with 13,273 matching releases, which fits at HEAD. It leaves out the retired-target scratch",
+     "evidence": "retry_charge.rs:1146-1154 and 1200: transient = phase_transient + (owned contexts + new_slot) * COMPLETION. new_slot is 0 for a read without a completion or context. At HEAD, on an empty engine, a GETATTR with 13,273 releases has transient 13,273*632 = 8,388,536 <= 8,388,608 and fits. With an unconditional +256 it is 8,388,792 and would get -EINVAL. The fix's own compatibility text keeps the HEAD threshold of 13,274."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "answer it with reply_error(EINVAL) and finish_request instead of execute.",
+     "correct_text": "answer it with reply_error(EINVAL) and finish_request instead of execute. Do this before the floor observation and the embedded releases (retry.rs:408-414), so that an unstarted infeasible waiter allocates no release scratch.",
+     "evidence": "retry.rs:408-414 calls observe_request_floor and process_request_releases for an unstarted waiter before execute (retry.rs:415). If only execute is replaced, the release batch whose peak exceeds the 8 MiB bound is still applied. Step 3 of the same fix forbids that for supplied requests."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "Name retry pressure in the overflow reason at runtime.rs:2084-2087, for example 'input queue capacity before engine mutation; retry_wait=N'.",
+     "correct_text": "Name retry pressure in both overflow reasons: the enqueue overflow at runtime.rs:2084-2087 and the daemon hold-queue overflow at crates/mds/src/daemon.rs:1622-1627, which the 16 MiB byte bound usually reaches first. For example: 'input queue capacity before engine mutation; retry_wait=N'.",
+     "evidence": "The byte bound is enforced in input_capacity (runtime.rs:603-611) before enqueue. For large waiters the fatal reason is set at daemon.rs:1627 ('held client input capacity exhausted'), not at runtime.rs:2084-2087."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "HEAD: Err(StepError::RetryCapacity) with no retained history.",
+     "correct_text": "HEAD: Err(StepError::RetryCapacity). parser_engine() retains only its setup MKNOD completion; the parser peak alone exceeds 8 MiB.",
+     "evidence": "retry_charge_tests.rs:300-310: parser_engine() applies and commits MKNOD tid 1. Its oldest_client_tid is 0 (request.rs:251), so that completion and its target stay retained. The engine therefore has retained history. The test still fails at HEAD because 28,001 tokens times 304 bytes is about 8.5 MB."
+    }
+   ],
+   "checked": "step.rs:150-400; retry_charge.rs:1-240, 380-470, 584-640, 700-870, 1060-1287; vxattr.rs:100-290; ops_xattr.rs:150-200; retry.rs:1-110, 114-167, 240-301, 380-423; runtime.rs:15-40, 170-270, 590-712, 1030-1135, 1175-1196, 1935-2150; runtime/ownership.rs:1-120; daemon.rs:36-40, 453-466, 1040-1075, 1600-1716, 1789-1830, 1874-1876; server.rs:1165-1195; proto request.rs (num_releases u16, 44-byte record); retry_charge_tests.rs:1-100, 296-520; d5.rs:252; recovery-contract.md:166-200; editor-evidence UR-027 (main.rs, log); kernel mds_client.c:3400-3450, 3970-4010, 4735-4765 and xattr.c:1176-1236; C++ Server.cc:6195-6240 and setxattr routing (7157-7210), Client.cc _setxattr.",
+   "notes": "The never-fit mechanism and its numbers hold: 304 bytes per token, 632 bytes per release (352+280), a 13,274-copy threshold, about 584 KB per request and about 590 setfattr calls. The C++ comparisons hold, and so do the kernel facts (at most 4 releases, a killed request stays registered, resend on reconnect). Severity high is right. The fix has a second wrinkle that the errors above do not cover. enqueue charges front+data+256 bytes (runtime.rs:1987), while input_capacity charges raw_bytes = front+middle+data+64. So when the free byte gap falls in that 192-byte window, the enqueue fatal error can also fire for a byte overflow. Minor: the server.rs MAY_SET_VXATTR block is at 1178-1191, not 1177-1188. Regression (7)'s 'projection oracle tests (62-80)' points at the apply() oracle helper."
+  },
+  {
+   "cid": "UR-028",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "at default limits the 64 MiB checkpoint wall (B08, about 160,000 inodes) binds first",
+     "correct_text": "at default limits the checkpoint wall binds first: at HEAD the checkpoint preflight refuses at about 15,500 inodes (UR-006), and the 64 MiB object itself (B08) holds about 157,000 inodes",
+     "evidence": "record.rs:92 charges 4,096 bytes per inode, so encode_checkpoint_bounded refuses at about 15,535 inodes (probe UR-006, probe-run.log). The 64 MiB codec ceiling is about 157,000 inodes of 426 bytes each. A retained directory needs about 215,000 entries of about 312 charged bytes to reach 64 MiB, so the conclusion 'binds first' still holds."
+    }
+   ],
+   "checked": "retry.rs:20-110, 114-167, 251-301, 392-423; engine session.rs:40-101; mds session.rs:760-800; proto session.rs:200-220, 395-412; durability.rs:13-26, 139; config.rs:270-339; retry_charge.rs:11-14, 65-77, 735-741, 1065-1209; mod.rs:1827-1847; durable.rs:630-661; ops_ns.rs:440-560; step.rs:170-290; runtime.rs:1114-1135, 1183-1196; test_g1_retry_targets.rs:160-182, 376-582; editor-evidence UR-028 (main.rs, log); recovery-contract.md:172-197; sol-daemon-e1-d5-plan.md:313-326; minimum-feature-set.md:526; workplan.md:64-72; server.rs:677-746, 918-957; C++ Server.cc:830-842, 2562-2589, 2696-2697, SessionMap.h:303-321, SessionMap.cc:437-495, Beacon.cc:409-418, Client.cc:2262-2280, 7778-7786; kernel mds_client.c:1280-1325, 1725-1753, 2116-2139.",
+   "notes": "Retirement only on a later same-session completion or on close holds. The ignored RENEWCAPS v7 field holds, and so does the stale floor in waiters (mod.rs:1843, retry_charge.rs:735). A read floor does not advance the epoch, as the editor log shows. All C++ citations match. 'About 13,000 retained creates' fits CREATE with a writer range (about 5.2 KB each). The MKNOD in the failure scenario costs about 4.6 KB (test_g1_retry_targets.rs:427-429), which gives about 14,500. The fix's claims hold: valid_pending_identity at retry.rs:161-166, the replay check at durable.rs:650-661, request_eviction at server.rs:923, autoclose 300 s, EngineInput in durability.rs, plan row 320, and a continuation revalidated at step.rs:267-279."
+  },
+  {
+   "cid": "UR-029",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "One such name in any pool or in the CRUSH map makes the Incremental that adds it, and every later full map, undecodable, because one field error fails the whole map. The Objecter then logs warn!, sends a retry that MonClient drops as a duplicate, and keeps the last good epoch; a fresh Objecter never installs a first map.",
+     "correct_text": "One such name in any pool makes the Incremental that adds it, and every later full map, undecodable, because one field error fails the whole map. The Objecter then logs warn!, sends a retry that MonClient drops as a duplicate, and keeps the last good epoch. A CRUSH name also makes every later full map undecodable, but Incremental::decode keeps the CRUSH blob raw. OsdMap::apply_incremental fails only after it has advanced the epoch (osdmap.rs:1159, 1389), so the running Objecter publishes the new epoch with the old CRUSH map (UR-066). A fresh Objecter never installs a first map in either case.",
+     "evidence": "osdmap.rs:1530 decodes the CRUSH blob as raw Bytes. osdmap.rs:1159 runs self.epoch += 1 before CrushMap::decode at :1389. objecter.rs:966-971 applies in place through Arc::make_mut and breaks on Err. finish_map_update then publishes and emits MapApplied when the epoch changed (objecter.rs:1112-1118). UR-066 in the same review states this hybrid-map outcome."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "The next incremental carries the whole pg_pool_t. The running rank stays at the previous epoch. It applies no new blocklist entry, so check_blocklists never evicts newly blocklisted clients. Fence and eviction epoch waits fail after CONTROL_TIMEOUT.",
+     "correct_text": "For a pool or snapshot name, the next incremental carries the whole pg_pool_t. The running rank stays at the previous epoch. It applies no new blocklist entry, so check_blocklists never evicts newly blocklisted clients. Fence and eviction epoch waits fail after CONTROL_TIMEOUT. For a CRUSH name, the running rank instead runs on the new epoch with the old CRUSH map and applies later incrementals that carry no CRUSH blob (UR-066).",
+     "evidence": "The scenario lists 'ceph osd setcrushmap' as a trigger. For that trigger the epoch advances before the late CRUSH decode error (osdmap.rs:1159, 1389). maybe_request_map then asks for epoch+1 (objecter.rs:905-906), so later incrementals and their blocklists still apply. The probe tested the Objecter freeze only with a snapshot name in inc.31."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "The result is the same freeze.",
+     "correct_text": "The result is not the same freeze. apply_incremental has already advanced the epoch (osdmap.rs:1159), so the running Objecter publishes the new epoch with the old CRUSH map, emits MapApplied and applies later incrementals without a CRUSH blob (UR-066). A restarted rank still gets no first map, because every later full map fails to decode.",
+     "evidence": "osdmap.rs:1159 (epoch += 1 before mutation) and :1389 (CRUSH decode last). objecter.rs:966-973 and 1116-1118 (in-place apply, MapApplied on an epoch change). The probe's Objecter tests used only a snapshot name. incremental_with_non_utf8_crush_rule_name_applies tests apply_incremental alone."
+    }
+   ],
+   "checked": "denc lib.rs:138-170, 196-235; pool.rs:66-95, 135-170, 350-430; osdmap.rs:325-365, 455-490, 522-600, 684-694, 1107-1215, 1355-1395, 1440-1485, 1520-1625; crush/mod.rs:228-245, 255-335, 388-415, 575-600, 660-680, 757-784; objecter.rs:895-915, 950-1060, 1095-1125, 1735-1750; monclient.rs:173-221, 357-371; daemon.rs:200-212, 512-525, 1077-1095; server.rs:705-716; types.rs:533-535; mds test_backend/data.rs:40-47; probe UR-029 (log, source, git apply --check passes; 12 test names match); C++ CrushWrapper.cc:3252-3269, osd_types.cc:1334-1341, OSDMonitor.cc:8327, 15344-15346, MonCommands.h:1141-1144; UR-066 entry.",
+   "notes": "The 15 strict decode sites, their line numbers and the field and default lines hold. The denc rule at lib.rs:145-146, the empty pool_names map, the MonSub dedup and the C++ references hold too. The probe numbers hold: 10 of 12 tests fail, 0 against 3 or more blocklist entries, epoch 30 and epoch 0. The fix is sound and complete for production code: pool_id keeps &str, Bytes is Ord/Default/clear, and crush encode stays byte-exact through Encode for Bytes. Only osdc tests and examples read the changed fields."
+  },
+  {
+   "cid": "UR-006",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "critical",
+   "fix_verdict": "needs-changes",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "The rank does not fail-stop, so no standby takes over.",
+     "correct_text": "Under light load the rank does not fail-stop, so no standby takes over. Under sustained load the input queue (1,024 inputs or 16 MiB) and then the daemon hold queue (1,024 messages or 16 MiB) fill, and the rank fail-stops (runtime.rs:2084-2087, daemon.rs:1622-1627; B05); each successor latches again at its first checkpoint.",
+     "evidence": "With pressure latched, ordinary inputs stay in r.normal (runtime.rs:975-987). input_capacity (runtime.rs:603-611) then fails at 1,024 queued or 16 MiB. The daemon holds later messages (daemon.rs:1617-1641) and sets 'held client input capacity exhausted' at 1,024 held messages or 16 MiB (daemon.rs:1624-1627). The daemon drains msgr events on every turn (daemon.rs:321-324), so clients get no back-pressure. If the engine owns an input, the enqueue count check can fire first at runtime.rs:2084-2087."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "The beacon stays healthy, so no standby takes over.",
+     "correct_text": "The beacon stays healthy, so no standby takes over until sustained load fills the input and hold queues and the rank fail-stops (B05). Each successor then latches again.",
+     "evidence": "daemon.rs:36-37 and 1617-1641: the hold queue is bounded at 1,024 messages or 16 MiB, and its overflow sets fatal_error. check_failure then exits the process (daemon.rs:802-810)."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "(2) the step 'a full input queue then fail-stops the rank' is not shown, because the daemon applies input backpressure first; instead the WAL-full branch retries the checkpoint without the pressure check (runtime.rs:998-1003) and fails each time (UR-084), with a second misleading hint at runtime.rs:1005-1009;",
+     "correct_text": "(2) the step 'a full input queue then fail-stops the rank' was not probed. The daemon applies no back-pressure: it holds messages after the input queue fills, and a full hold queue (1,024 messages or 16 MiB) fail-stops the rank (daemon.rs:36-37, 1617-1641; B05). Separately, the WAL-full branch retries the checkpoint without the pressure check (runtime.rs:998-1003) and fails each time (UR-084), with a second misleading hint at runtime.rs:1005-1009;",
+     "evidence": "daemon.rs:1617-1641 holds the message instead of stopping the connection, and daemon.rs:1624-1627 makes the overflow fatal. design/scale-bottleneck-review.md B05 says 'Each overflow is fatal ... no TCP back-pressure reaches the clients'. The same review describes this route for UR-018."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "6. Docs: record.rs:28-30, crates/store/README.md:64-66 (exact inode charge, conservative small sections), crates/mds/README.md:89-94 (the 64 MiB object is a separate, fixed limit), design/persistence-contract.md:167-168 (TooLarge).",
+     "correct_text": "6. Docs: add a doc comment to encode_checkpoint_bounded (record.rs:64), which has none, and extend the write_checkpoint text at crates/store/README.md:75-77 (exact inode charge, conservative small sections). record.rs:28-30 and crates/store/README.md:64-66 describe the record encoder; change them only with step 5. Also update crates/mds/README.md:89-94 (the 64 MiB object is a separate, fixed limit) and design/persistence-contract.md:167-168 (TooLarge).",
+     "evidence": "record.rs:28-30 is the doc comment of encode_record_bounded. crates/store/README.md:64-66 describes encode_record_bounded. encode_checkpoint_bounded (record.rs:64-72) has no doc comment, as the review's probe correction 5 also says. README:75-77 describes write_checkpoint."
+    }
+   ],
+   "checked": "record.rs:20-165, 300-360, 425-640, 1100-1135 (recomputed: put_inode 326 fixed bytes, CheckpointInode 15, entry 35+name, parent 18+name); stable.rs:220-237, 465-484, 676-760, 812-837, 885-900; framing.rs:10-11 (OVERHEAD 108); config.rs:255-300; persistence.rs:840-890, 1664-1679; runtime.rs:603-611, 950-1015, 1290-1320; daemon.rs:36-37, 321-335, 1600-1645, 1698-1716; journal.rs:27-40, 125-140; upgrade.rs:170-182, 300-325; upgrade_tests.rs:1376-1411; test_g2_checkpoint.rs:194-214; store README:60-90; mds README:85-96; persistence-contract.md:160-172; scale review B01/B08; feature-triage 3.4 #7 and A.8; probe UR-006 (both logs; git apply --check passes; all 5 test names exist); osd.yaml.in:831-840.",
+   "notes": "The core numbers hold: 4,096 bytes charged per inode, 4,320 bytes of preflight per file with a range, 426 real bytes, the 67,108,756-byte bound, 15,533/15,534 files, 7,029,586 and 6,618,070 bytes, 17 generations, an unanswered tid 16,001 and the wrong generation hint. The fix's inode_len and checkpoint_inode_len constants match the encoders: 326, 39 for snaprealm, 30+ns per old layout, 8+k+v per xattr, 15/35/18. The record-path mapping at journal.rs:135-136 and the regression tests hold."
+  },
+  {
+   "cid": "UR-030",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "needs-changes",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "bootstrap_map_change_restarts_the_complete_successful_scan_before_writing (stable.rs:3164), bootstrap_late_foreign_namespace_after_map_restart_never_writes_format (stable.rs:3109), bootstrap_repeated_listing_cursor_is_not_scan_completion (stable.rs:3147) and the map_changes = 5 bootstrap case (stable.rs:2406-2410) still fail closed with no writes.",
+     "correct_text": "bootstrap_map_change_restarts_the_complete_successful_scan_before_writing (stable.rs:3164) still restarts once after MapChanged, completes the scan and writes only rmds.format. bootstrap_late_foreign_namespace_after_map_restart_never_writes_format (stable.rs:3109), bootstrap_repeated_listing_cursor_is_not_scan_completion (stable.rs:3147) and the map_changes = 5 bootstrap case (stable.rs:2406-2410) still fail closed with no writes.",
+     "evidence": "stable.rs:3164-3198: the test calls begin_bootstrap(...).unwrap(), then asserts writes == 1 and objects == ['rmds.format']. It is a success case, not a fail-closed case."
+    }
+   ],
+   "checked": "stable.rs:466-484, 676-812, 1300-1320, 1527-1584, 1604-1630, 2398-2411, 2672-2701, 3050-3080, 3105-3198; bootstrap.rs:850-920; listing.rs:1-250; objecter.rs:1040-1060, 1128-1140, 1408-1418; backend.rs:37-41, 118-142; persistence.rs:100-183, 700-760, 840-890, 1210-1267; runtime.rs:643-712, 950-1015, 1290-1320, 1450-1471, 1519; mds test_backend.rs:205-237; daemon.rs:288-296, 628-648, 1712-1722; HANDOVER.md:176; wal-sharding-reconciliation.md 4.1 row c and 6.2 W1(b)/(c); scale review B03; C++ Objecter.cc:4220-4255, Journaler.cc:1380.",
+   "notes": "Every review citation holds at HEAD: 4,096 iterations shared across restarts, the 60 s deadline at the top of the loop, four restarts without backoff, Io at :775, Capacity at :811, bootstrap at 4,096 pages, POOL_LIST_TIMEOUT 30 s and startup failures mapped to Failed. Fix omission: the store TestBackend default page at stable.rs:1578 also builds store::PoolPage and needs pg_count; the fix lists only 1312-1315 and 3060-3074. Wording: five MapChanged returns are needed for Io. Epochs that land during one page read count once. Under sustained load the Capacity latch also ends in the hold-queue fail-stop (B05), not only in a hang."
+  },
+  {
+   "cid": "UR-031",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "(probe UR-031: 4,095 cycles in 17.9 s over the offline MemoryBackend)",
+     "correct_text": "(probe UR-031: 4,095 cycles in 17.4 s over the offline MemoryBackend)",
+     "evidence": "current/claude-ultra-review/probes/UR-031/probe-run.log lines 10 and 19: '1 resident session + 4095 open/close cycles in 17.401903291s'. The section 5.10 summary of the same review (ultra_review.md:889) says 17.4 s."
+    }
+   ],
+   "checked": "sessions.rs:214-280, 330-395, 470-495, 610-623; bootstrap.rs:246-255; persistence.rs:20-30, 100-135, 225-250, 362-372, 700-760, 795-820, 880-884, 948-952, 1210-1267; runtime.rs:276-410, 1290-1320, 1322-1410, 1432-1448, 1590-1700; recovery.rs:23-26, 900-910, 1095-1153; daemon.rs:326-335, 798-812, 1789-1802; persistence-contract.md:288-295; minimum-feature-set.md:172; scale review B10; probe UR-031 (log; git apply --check passes; test names ur031_4097th_lifetime_incarnation_must_not_fail_stop_rank_or_successor and ur031_control_default_limits_first_stop exist); C++ SessionMap.cc:771-787, Server.cc:720-726, Client.cc:2791-2802; kernel mds_client.c:3741-3749, 4655-4670.",
+   "notes": "The boundary holds: allocations 1..=4,096 succeed and the 4,097th fails before stage(). The live-slot-only check, the Capacity reason at persistence.rs:882, the fatal arm at runtime.rs:1314 and the 4,096-row successor load hold. So do the 1,057-cycle control, 257 generations and 17,424 writes. The fix's premises hold: r.keys holds Open and Closing rows only (inserted at runtime.rs:1357, removed on Closed at 1443). A recovery OPEN reuses the existing key (recovery.rs:1105-1153). The 128-entry attempt bound returns Capacity after stage() (persistence.rs:115-117). The probe test lives in crates/mds/src/persistence/ultra_probe_ur_031.rs, declared #[cfg(test)] from persistence.rs."
+  },
+  {
+   "cid": "UR-032",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "drops a cap message from a client that holds no cap on the inode (Locker.cc:3482-3486)",
+     "correct_text": "drops a cap message from a client that holds no cap on the inode (Locker.cc:3508-3512)",
+     "evidence": "In /home/ubuntu/ceph 8db74a411f9, Locker.cc:3475-3493 is the unknown-inode branch: lines 3483-3490 are its comment and 3491-3492 drop the message. The no-cap drop is 'cap = head_in->get_client_cap(client); if (!cap) { dout(...no cap for client...); return; }' at Locker.cc:3508-3512."
+    }
+   ],
+   "checked": "daemon.rs:36-37, 189, 321-335, 802-815, 1548-1644 (on_client_raw), 1789-1876 (dispatch_client_raw_at, raw_bytes), 1911-1928 (offline_daemon, evict channel of 8), 3309-3351; server.rs:161-200, 798-810, 834-840, 921-957, 1211-1357 (cfg(test) copies), 1805-1817, 1910-2010, 2196-2235; runtime.rs:24-27, 616-642, 1280-1400 (runtime taken at 1385), 1560-1745, 1884-2110; runtime/recovery.rs:1190-1225; session.rs:311-315, 385-391, 440-455, 829-836, 918-950; proto util.rs:49-69, session.rs:391; msgr conn.rs:141, 380-420, lib.rs:145-158; a grep of every protocol_error call site; design/minimum-feature-set.md:12, 487, 566 and catalog line 49; feature-triage 3.4 and line 329. C++: Locker.cc:3386-3620, 3855-3874; MClientCaps.h:260; Server.cc:888-894; Message.cc:1014-1030; ProtocolV1.cc:957-962; global.yaml.in ms_die_on_bad_msg. Kernel mds_client.c:4655-4665. Probe patch (git apply --check passes), probe-run.log, existing-pin-test.log.",
+   "notes": "All mechanism claims, the 16 MiB, 256 MiB, 1,024 and INPUT_BYTES numbers, the 0xFF to U+FFFD expansion (5,662,310 x 3 > 16 MiB) and the complete protocol_error site list hold at HEAD. The probe log shows 9 of 9 triggers and both controls as stated. The fix mapping is sound: is_attached, request_eviction with the runtime taken (runtime.rs:1385 precedent), recovery_terminal and the kernel WARN_ON on REJECT all exist as cited. The note that the probe drops the eviction receiver through the (d, _, _) binding is correct (try_send then fails and server.rs:949-956 latches 'cannot queue client N fencing'). Only the C++ line citation for the no-cap drop is wrong."
+  },
+  {
+   "cid": "UR-033",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "needs-changes",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "Case C (commit 2): lag on, 1,025 REQUEST_OPEN. Assert held.len() == 1,024, spill is Some, check_failure() is Ok and sessions.len() == 0. Clear the lag and settle: every OPEN completes in arrival order and spill is None.",
+     "correct_text": "Case C (commit 2): lag on, 1,025 small CLIENT_REQUEST messages on the same connection. Assert held.len() == 1,024, spill is Some, check_failure() is Ok and sessions.len() == 0. Clear the lag and call release_held until held is empty: check_failure() stays Ok and spill is None. Do not use REQUEST_OPEN here: the test connection has no cephx identity, so a dispatched OPEN reaches the protocol_error at runtime.rs:1630-1634, and one client cannot complete 1,025 OPENs (runtime.rs:1597-1608 drops an OPEN while one is in flight).",
+     "evidence": "Case A defines conn = d.msgr.connect(EntityAddr::none(), CLIENT). That connection has no peer_auth, so peer_global_id() is 0 and ClientLink::authenticated_identity() is None (msgr lib.rs:262-293, session.rs:210-217). A released REQUEST_OPEN then hits 'let Some(..) = link.authenticated_identity() else { self.protocol_error(client) }' at runtime.rs:1630-1634, which fail-stops the rank also after the UR-033 fix. All 1,025 OPENs share one client id, and runtime.rs:1599 returns while r.opening holds that client."
+    }
+   ],
+   "checked": "daemon.rs:36-37, 321-326, 453-466 (runnable), 468-470, 859-925 (membership), 927-1075 (control_allowed, recovery_input_allowed, is_serving, has_membership, release_held), 1525-1644, 1679-1742 (raw_recovery_cut_pending, on_tick, tick_serving call at 1719), 2171-2203 (settle), 2330-2460, 3054-3077; d6.rs:167-230 (note_held_activity); runtime.rs:24-27, 1597-1642, 2057-2061, 2115-2167; proto lib.rs:157-190, features.rs:25-56; msgr lib.rs:145-160, 262-293, conn.rs:398-420; monclient.rs:525-528; msgr_transport.rs:46-67; beacon.rs:57, 268-275; crates/mds/README.md Bounds section; design/scale-bottleneck-review.md B05 and line 120; minimum-feature-set.md:566. C++: MDSDaemon.cc:1088-1114; MDSRank.cc:1064-1081; DispatchQueue.cc:55-64; ProtocolV1.cc:741-768; Server.cc:1211-1228. Kernel metric.c:340-405 and metric.h:227-234.",
+   "notes": "The review entry holds: hold bounds, fatal sites, unconditional messenger arm, no Server and no drain without a rank, unknown types held, no purge on Reset or Closed, METRIC_COLLECT advertised, and all C++ comparisons. The scenario numbers (1,024/100 s after the 15 s grace; two 9 MiB messages; 1,024+1,024 and 128+1,024) follow from the code. The fix design is consistent with the code: monitor and OSD connections use their own channels, tick_serving's active flag gates active_timers, and Server.cc:1220-1227 adds the dispatch-queue age. Only the Case C reproduction step is wrong. Implementation note: release_held returns early at daemon.rs:1049 in the recovery branch, so the spill move must also run on that path."
+  },
+  {
+   "cid": "UR-034",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "removes the group directory (group.py:279-290)",
+     "correct_text": "removes the group directory (group.py:286-293)",
+     "evidence": "In /home/ubuntu/ceph src/pybind/mgr/volumes/fs/operations/group.py, set_group_attrs is called at line 286, the except clause is at 287 and fs.rmdir(path) is at 291 (cleanup block 287-293). Lines 278-285 only build the attrs dict."
+    }
+   ],
+   "checked": "daemon.rs:468-528 (startup EngineConfig, pool_names at 519), 605-617, 1077-1100 (MapApplied), 1985-1998 and 2102-2120 (offline fixture uses EngineConfig::default and set_objecter), 3250-3275; server.rs:686, 700-718, 834-840, 959-969; engine mod.rs:53-124, 410-420; ops_xattr.rs:19-33, 156-224, 483-520; vxattr.rs:559-628; retry_charge.rs:856; osdmap.rs:325-332, 449-460, 1200-1212; objecter.rs:641, 675, 697-699; engine tests test_g0_misc.rs:60-66 and test_g0_xattrs.rs:212-220. C++: Server.cc:4862-4874, 6045-6067, 6148-6175, 6281-6340; Client.cc:15690-15701; group.py:195-295; subvolume_base.py:270-295; cephfs.pyx:253 (EINVAL maps to InvalidValue).",
+   "notes": "The empty name map, the ENOENT-to-EINVAL mapping, the JSON pool_id failure through pool_exists, the empty GETVXATTR names and the C++ comparisons all hold. The fix is sound: Objecter::osdmap() returns Arc<OsdMap> with a pub pool_name map, Server has objecter and set_objecter, and pool names do not reach records. The reproduction test calls set_mdsmap explicitly, so it fails at HEAD although the offline fixture starts with the EngineConfig::default names."
+  },
+  {
+   "cid": "UR-035",
+   "review_verdict": "minor-errors",
+   "severity_ok": false,
+   "severity_proposed": "critical",
+   "fix_verdict": "needs-changes",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "'setfattr -n user.big -v <100 KiB> F' returns 0; the kernel buffers it, raises its xattr version to V and later sends it in a cap FLUSH. The engine sees 100 KiB above 65,536, keeps the old xattrs, records V and sends FLUSH_ACK.",
+     "correct_text": "'setfattr -n user.big -v <65,536-byte value> F' returns 0. The VFS refuses a value above 65,536 bytes with E2BIG (fs/xattr.c:642-643), so a 100 KiB value never reaches Ceph. The kernel blob is 65,556 bytes, below the map limit, so the kernel buffers it, raises its xattr version to V and later sends it in a cap FLUSH. The engine counts 65,544 bytes, above 65,536, keeps the old xattrs, records V and sends FLUSH_ACK.",
+     "evidence": "Kernel tree: setxattr_copy returns -E2BIG when ctx->size > XATTR_SIZE_MAX (fs/xattr.c:642-643), and XATTR_SIZE_MAX is 65536 (include/uapi/linux/limits.h:16). __get_required_blob_size gives 4 + 4 + 4 + 8 + 65,536 = 65,556 for one new xattr (fs/ceph/xattr.c:879-897). The engine sums name plus value, 8 + 65,536 = 65,544 > 65,536 (client_caps.rs:312-315). New engine inodes start at xattr_version 1 (inode.rs:110), so the kernel buffered path is open."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "the comment at 312-313 says the version 'still advances'",
+     "correct_text": "the comment at 313-314 says the version 'still advances'",
+     "evidence": "client_caps.rs:312 is 'let bytes: u64 = ...'; the comment lines 'An oversized blob is ignored but the version still' and 'advances (Locker::decode_new_xattrs)' are 313-314."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "withholds Xx: kernel and libcephfs setxattr become synchronous",
+     "correct_text": "withholds Xx: kernel setxattr becomes synchronous (libcephfs always sends a synchronous SETXATTR, Client.cc:15300-15325)",
+     "evidence": "Client::_do_setxattr builds a CEPH_MDS_OP_SETXATTR MetaRequest and calls make_request unconditionally (Client.cc:15300-15325); libcephfs has no buffered setxattr under Xx. Only the kernel buffers (fs/ceph/xattr.c:1236-1241)."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "monc API change: MdsMap::max_xattr_size becomes Option<u64>; only mdsmap.rs and server.rs read it.",
+     "correct_text": "monc API change: MdsMap::max_xattr_size becomes Option<u64>; mdsmap.rs, server.rs and crates/monc/tests/test_g0_boot.rs:70 read it, so that test must expect Some(65,536) too.",
+     "evidence": "git grep finds 'assert_eq!(map.max_xattr_size, 65536);' at crates/monc/tests/test_g0_boot.rs:70. With an Option<u64> field this assertion no longer compiles. The Files list does not name this test."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "6. The monc decode test (mdsmap.rs:599) expects Some(65,536).",
+     "correct_text": "6. The monc decode tests (mdsmap.rs:599 and crates/monc/tests/test_g0_boot.rs:70) expect Some(65,536).",
+     "evidence": "Both crates/monc/src/mdsmap.rs:599 and crates/monc/tests/test_g0_boot.rs:70 assert max_xattr_size == 65536 at HEAD."
+    }
+   ],
+   "checked": "server.rs:959-969; daemon.rs:516-524, 616, 915, 1961-1964; engine mod.rs:53-106, 1495-1507; consts.rs:233-234; inode.rs:110; client_caps.rs:205-320 (FLUSH_ACK is pushed for any dirty update); ops_xattr.rs:64-74; retry_charge.rs:945-964; ops_read.rs:248-256; caps_eval.rs:129-229; journal.rs:160-180; monc mdsmap.rs:346-388, 500-515, 590-602; monc tests/test_g0_boot.rs:60-72; git grep of max_xattr_size; d5.rs:480-492; d6.rs:665-680; recovery tests 690-700; test_g0_xattrs.rs:94; test_g1_retry_wakes.rs:146. Kernel: xattr.c:879-897, 940-948, 1175-1280; caps.c:3660-3690; mdsmap.c:419; fs/xattr.c:630-653; limits.h:16. C++: Locker.cc:3855-3874; Server.cc:7195-7212; MDSMap.h:64, 605-611; MDSMap.cc:995-1005; FSCommands.cc:538-552; Client.cc:15300-15345.",
+   "notes": "Severity: the scale lists loss of acknowledged metadata as critical without a normal-operation condition. 'ceph fs set <fs> max_xattr_size' is a supported setting, a sole kernel writer that opens for write wants and gets Xx (loner path in caps_eval.rs:160-169), and the MDS sends FLUSH_ACK for a blob it dropped. The editor's 'non-default setting' argument is not part of the scale, so critical fits better. The defect mechanism holds; only the 100 KiB example cannot happen through the VFS. The fix design (min of published and 65,536, withhold Xx, Option field) matches the code and the C++ defaults, but its API-change scope misses the monc integration test and its libcephfs claim is wrong."
+  },
+  {
+   "cid": "UR-008",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "critical",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "(3 tests, 324 added lines, no production change)",
+     "correct_text": "(3 tests, 323 added lines, no production change)",
+     "evidence": "The probe.patch hunk header is '@@ -2827,3 +2827,326 @@', which adds 326 - 3 = 323 lines. 'grep -c ^+' gives 324 only because it also counts the '+++ b/crates/mds/src/server.rs' header line."
+    }
+   ],
+   "checked": "server.rs:485-500 (LINK target from path2), 998-1194 (request_allowed, path_allowed, request_path, intended_path, path_text, mask_of), 1280-1308, 1854, 1888; runtime.rs:1935, 1958-1986; ops_ns.rs:560-624; paths.rs:13-22 (ESTALE), 100-123, 195-220; engine mod.rs:478-495, 1180-1188; engine lib.rs:244-249; probe.patch (git apply --check passes), probe-run.log and probe-rerun.log; the UR-007 fix entry (commit 2 rewrites intended_path on the primary path). C++: Server.cc:7865-7966, 8610-8623; SessionMap.cc:1108-1135; subvolume_v2.py:92-104. Kernel: file.c:850-892, mds_client.c:3061-3073.",
+   "notes": "All code claims, C++ lines (7958 and 7961), the 0xd55 = pAsLsXsFscr decode, the 2^40 inode numbering, and the probe results hold. The fix is sound: path_allowed exists and takes a FilePath and mask. I traced the probe with only the Link branch: test 1 then refuses both targets ('t2/secret' text), and test 2 gets -13 for LINK and -2 for the follow-up SETATTR, so tests 1 and 2 pass; test 3 needs UR-007 commit 2, as stated. Only the added-line count is wrong."
+  },
+  {
+   "cid": "UR-036",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "A fix in GrantSet::parse alone leaves \"\" open, so grant_set and the validator must change too.",
+     "correct_text": "A fix in GrantSet::parse alone leaves \"\" open, so grant_set or the validator must change too. A grant_set change closes it at OPEN. A validator change refuses it at connect, as C++ does.",
+     "evidence": "Either change closes the empty string: a validator that refuses Some(\"\") stops it at accept (daemon.rs:189), and a grant_set that maps Some(\"\") to Grants([]) gives REJECT at runtime.rs:1577-1583. The fix document's own Alternative (b) says that a change of only GrantSet and grant_set closes the bypass."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "mon_auth_validate_all_caps=false skips validation. The monitor then raises AUTH_BAD_CAPS at HEALTH_ERR.",
+     "correct_text": "mon_auth_validate_all_caps=false skips validation. After an import with validation on, the monitor raises AUTH_BAD_CAPS at HEALTH_ERR. With validation off, no health check fires (AuthMonitor.cc:1482-1484).",
+     "evidence": "The AUTH_BAD_CAPS loop calls valid_caps (AuthMonitor.cc:535, 589), and valid_caps returns true for mds caps when mon_auth_validate_all_caps is false (AuthMonitor.cc:1482-1484). The entry's own Probe correction 3 says the same."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "the Rust spec grammar is a subset of C++ (UR-173)",
+     "correct_text": "the Rust parser refuses some cap strings that C++ 20.2 accepts, for example one grant with an invalid network value (UR-173)",
+     "evidence": "parse_spec (auth_caps.rs:341-363) has the same 11 specs as the v20.2.0 capspec rule (git show v20.2.0:src/mds/MDSAuthCaps.cc), so the spec grammar equals 20.2. The 20.2 divergence is elsewhere: Rust parse_net fails the whole string on an unparsable address (auth_caps.rs:393-402), while C++ 20.2 only sets network_valid false for that grant."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "otherwise C++-valid keys such as 'allow rp' fail at connect instead of at OPEN",
+     "correct_text": "otherwise C++ 20.2-valid keys such as 'allow r path=/b, allow rw path=/a network 10.0.0.999/8' fail at connect instead of at OPEN ('allow rp' is valid only in unreleased Ceph main, UR-173)",
+     "evidence": "The flexible r[w][f][p][Q][q][s] capspec comes from 3b3a95e1d44, which is not an ancestor of v20.2.0 (git merge-base --is-ancestor fails). v20.2.0 accepts only the 11 fixed specs, so a 20.2 MDS and monitor refuse 'allow rp'. UR-173 records this correction."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "Such keys exist only after 'auth import' or with mon_auth_validate_all_caps=false, and the monitor flags them AUTH_BAD_CAPS at HEALTH_ERR.",
+     "correct_text": "Such keys exist only after 'auth import' or with mon_auth_validate_all_caps=false. The monitor flags them AUTH_BAD_CAPS at HEALTH_ERR only while that option is true (AuthMonitor.cc:1482-1484, 589).",
+     "evidence": "With mon_auth_validate_all_caps=false, valid_caps returns true for mds caps (AuthMonitor.cc:1482-1484), so the health loop at AuthMonitor.cc:532-540 records no bad caps and AUTH_BAD_CAPS (589) does not fire."
+    }
+   ],
+   "checked": "auth_caps.rs:1-75, 338-402, 409-436; server.rs:684-691, 971-995, 1196-1208, 1280-1285; daemon.rs:188-189, 1525-1546, 1646-1677; auth types.rs:26-50; runtime.rs:1568-1585, 1958-1986; msgr messenger.rs:101-106, 288-293, wire.rs:33, lib.rs:157, 262-293; probe.patch (git apply --check passes) and probe-run.log. C++ main and v20.2.0: MDSAuthCaps.cc:60-142, 405-450 and the v20.2.0 capspec; MDSDaemon.cc:1232-1264; AuthMonitor.cc:525-595, 1461-1510, 1600-1634; mon.yaml.in:872-880; KeyRing.cc:110-127; CephxKeyServer.cc:191-207; the UR-173 review entry.",
+   "notes": "The defect chain holds: validator accepts Some(''), grant_set sends '' to Unrestricted, parse trims blank text to Unrestricted, and the C++ grammar needs one grant (MDSAuthCaps.cc:141), so C++ refuses both strings at connect. Probe output matches. The fix steps are correct and implementable. The errors are in rationale and compatibility text: the 20.2 grammar comparison, the 'allow rp' example and the AUTH_BAD_CAPS condition. Severity high is defensible: the bypass needs a cap string that Ceph treats as invalid."
+  },
+  {
+   "cid": "UR-037",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "libcephfs Client::start_reclaim opens its sessions with populate_metadata('') (Client.cc:18885), which omits 'root' (Client.cc:2605-2607); Client::mds_command does the same (Client.cc:6897).",
+     "correct_text": "libcephfs Client::start_reclaim opens its sessions without 'root'. It calls populate_metadata('') only when the metadata is empty (Client.cc:18884-18885), and populate_metadata('') omits 'root' (Client.cc:2605-2607). FSAL_CEPH calls ceph_set_session_timeout first (Client.cc:18857), so its reclaim sessions carry only 'timeout'. Client::mds_command also calls populate_metadata('') (Client.cc:6897), but it sends MCommand on a plain connection and opens no MDS session (Client.cc:6911-6937).",
+     "evidence": "Client.cc:18884-18885 is 'if (metadata.empty()) populate_metadata(\"\")'; Client::set_session_timeout sets metadata[\"timeout\"] at 18857, and FSAL_CEPH calls it before ceph_start_reclaim (libcephfs-fuse-ganesha-expectations.md:435). Client::mds_command (6847-6944) calls messenger->connect_to_mds and conn->send_message2(MCommand) at 6911-6937 and never calls _open_mds_session, so it sends no REQUEST_OPEN. The Rust MDS has no MCommand handling at all."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "Triggers: mgr/nfs exports with a non-default --cmount_path, standalone Ganesha with a 'ceph fs authorize' or subvolume key, and libcephfs mds_command with a path-restricted key.",
+     "correct_text": "Triggers: mgr/nfs exports with a non-default --cmount_path, standalone Ganesha with a 'ceph fs authorize' or subvolume key, and any libcephfs ceph_start_reclaim under a path-restricted key.",
+     "evidence": "Client::mds_command (Client.cc:6906-6938) sends MCommand over connect_to_mds and opens no session, so no REQUEST_OPEN reaches queue_session_at (runtime.rs:1569-1584). Only start_reclaim opens pre-mount sessions without root (Client.cc:18898-18902)."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "so only pre-mount sessions (start_reclaim, mds_command) are affected",
+     "correct_text": "so only pre-mount sessions that start_reclaim opens are affected (mds_command sends MCommand and opens no session)",
+     "evidence": "Client.cc:6911-6937: mds_command only connects and sends MCommand; it calls no _open_mds_session."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "This is wrong: libcephfs omits 'root' for start_reclaim and mds_command sessions (Client.cc:18885, 6897), not only for a mount of '/'.",
+     "correct_text": "This is wrong: libcephfs omits 'root' for start_reclaim sessions (Client.cc:18884-18885, 18898-18902), not only for a mount of '/'. Client::mds_command opens no session (Client.cc:6911-6937).",
+     "evidence": "Client::mds_command sends MCommand on a plain connection (Client.cc:6911-6937); only start_reclaim opens sessions with metadata that lacks root."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "send REJECT with the C++ text of Server.cc:620-621",
+     "correct_text": "send REJECT with the C++ text of Server.cc:619-620",
+     "evidence": "Server.cc:619-620 hold 'error_string = \"client doesn't have caps for FS \\\"\" + std::string(fs_name) + \"\\\"\"'; line 621 is mds->send_message."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "clients only log them, and the kernel looks only for 'blocklisted'.",
+     "correct_text": "clients only log them, and the kernel treats a REJECT as a blocklist only for the CEPH_SESSION_BLOCKLISTED flag or an error_string that contains 'blacklisted' (fs/ceph/mds_client.c:4376-4380, 4445-4448).",
+     "evidence": "Kernel __decode_session_metadata matches strnstr(error_string, \"blacklisted\") at mds_client.c:4379-4380; the flag check is at 4445-4448. The substring 'blocklisted' alone does not set blocklisted."
+    }
+   ],
+   "checked": "runtime.rs:1556-1689 (REQUEST_OPEN arm, 1576 '/' default, 1577-1583 REJECT), auth_caps.rs:148-191 and 303-339 (grant paths stored without the leading '/'), server.rs:993-995 and 1196-1208 (Grants(vec![]) on parse failure), session.rs:780, proto features.rs:22-23 and 274-283, runtime.rs:1880-1908 (reclaim routing), runtime.rs:1958-1986 (request_allowed). C++ Server.cc:600-827 and MDSDaemon.cc:1232-1264; Client.cc:2579-2625, 6847-6944, 7089-7100, 18850-18959; kernel mds_client.c:1643-1664, 4360-4385, 4436-4450, 4655-4670; mgr/nfs export.py:617-650, 760-790; libcephfs-fuse-ganesha-expectations.md:422-435; UR-036 probe ultra_probe_ur_036.rs:85-177.",
+   "notes": "Mechanism, line numbers, default mgr/nfs key analysis and the Server.cc:777-799 comparison hold. The only wrong fact is the mds_command trigger: mds_command sends MCommand and opens no MDS session. In the FSAL_CEPH flow start_reclaim does not call populate_metadata at all, because ceph_set_session_timeout already filled metadata; the reclaim OPEN carries only 'timeout', which the fix's reproduction test already models. The fix change and reproduction test are correct; the UR-036 control probe pins both a path grant and the invalid 'allow x' string, and only the path-grant case changes to non-allowable root '/'."
+  },
+  {
+   "cid": "UR-038",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [],
+   "checked": "msgr lib.rs:47-160 (stateful_server for clients via for_entity) and 230-306 (is_closed at 304-306), conn.rs:188-325 (send false only when Closed, mark_down, reset, fault) and 425-455 (TAG_CLOSE -> mark_down(true)), v1.rs:1-212 (decide keyed on peer_addr; peer reset -> New), 231-470 (reset_old, new conn, Replace stores peer_auth), 978; msgr tests.rs:355-386; session.rs:181-218, 247-437, 588-606, 742-785; daemon.rs:320-340, 802-815, 960-968, 1525-1571; recovery.rs:37-54, 189-193, 335-420, 965-997, 1029-1044, 1225-1242; runtime.rs:613-642, 729-736, 1330-1417; d6.rs:120-165, 396-455; README:96-108, 339-353; C++ ProtocolV1.cc:228-245, 522-536, 2195-2225, 2357-2600, MDSDaemon.cc:1171-1320, MDSRank.cc:1551-1571; kernel messenger_v1.c:1404; probe.patch (git apply --check passes, six ur038_* tests, mod line in daemon.rs tests) and the three logs.",
+   "notes": "All cited lines and the mechanism hold. The durable re-attach path does replace the link at session.rs:756-757 through publish_open (runtime.rs:1409, session.rs:588-606). The probe command 'cargo test --offline -p rmds ur038' matches the six test names in probe.patch. Not reported: the logs record five runs (probe-run.log serial, probe-run-parallel.log, three in probe-repeat.log), not 'four'; the parallel log may duplicate a repeat run, so the count cannot be verified. Minor range: retry_pending is recovery.rs:189-193 (fix alternative (a) cites 192-195). Exactly two production callers test Session::send() == false (d6.rs:154, recovery.rs:1236)."
+  },
+  {
+   "cid": "UR-039",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "reverses the D6-R1 ownership rule (README:274-276); D5 scope.",
+     "correct_text": "reverses the owned-output rule of README:274-276 (obsolete recovery output cannot reach a replacement connection), which is a D5 recovery rule, not D6-R1; D5 scope.",
+     "evidence": "README:274-276 sits under '### Protected cut, final OPEN and retry drain' (README:259) in the D5 recovery section. The D6-R1 text is README:339-353 ('This is the D6-R1 author correction', line 352) and covers reclaim output only (current/sol-daemon.md:170-190)."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "(server.rs:937-956: set Fencing, queue the Eviction, fail-stop only if the channel is full)",
+     "correct_text": "(server.rs:937-956: set Fencing, queue the Eviction, fail-stop when no eviction channel exists or try_send fails)",
+     "evidence": "server.rs:949-956: 'if self.evict_tx.as_ref().is_none_or(|tx| tx.try_send(request).is_err())' sets fatal_error for a missing channel and for any try_send error (full or closed)."
+    }
+   ],
+   "checked": "runtime.rs:505-517 (durable_output), 834-880 and 1240-1252 (pump reaps twice), 1290-1417, 1488-1518, 1597-1608, 1747-1854 (finish_eviction, late_reconnect), 1958-2003 (request_owners at enqueue); server.rs:921-957 (request_eviction; Fencing at 943), 1440-1628 (send_owned for replies, caps, realm splits); session.rs:61-99, 165-178, 343-400; recovery.rs:262-281 (freeze_recovery_client), 335-420 (status-2 arm, fatal at 370, status 3 at 375-378), 1053-1088; ownership.rs:82-122; d6.rs:300-338, 396-455; daemon.rs:1107-1132, 1840-1871; README:259-353; tests/d6.rs:888; editor-check.diff and rmds-check.log (editor_ur039 fails with the quoted fatal_error); MDSRank.cc:1551-1571.",
+   "notes": "The review entry is accurate: OutputOwner::matches excludes Fencing and Opening, request_eviction keeps request owners and engine rights, freeze_recovery_client returns false for non-members, and the reap sets the quoted fatal_error. The fix design is sound; self.runtime is indeed taken while reap runs (runtime.rs:877-880), so calling request_eviction from the reap would skip its member path, as the fix warns."
+  },
+  {
+   "cid": "UR-040",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "Its only early returns are a pending terminal close, a reclaim, an opening entry, a closing key and the Fencing or Closing state (runtime.rs:1597-1608).",
+     "correct_text": "Its only state-based early returns are a pending terminal close, a reclaim, an opening entry, a closing key and the Fencing or Closing state (runtime.rs:1597-1608). Its other early returns (cap-root and feature REJECT at 1570-1593, uuid conflict at 1609-1621, slot limit at 1622-1629, identity and opening budget at 1630-1642) do not detect a duplicate.",
+     "evidence": "runtime.rs:1577-1584 and 1586-1593 send REJECT and return; 1609-1621 uuid conflict; 1622-1629 slot limit; 1630-1642 protocol_error returns. The entry itself later relies on the cap-root and feature REJECT returns."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "The C++-parity duplicate handling exists only on the test-only MemJournal path (session.rs:750-766).",
+     "correct_text": "The C++-parity duplicate handling (session.rs:750-766) is the first handler of REQUEST_OPEN only on the test-only MemJournal path (server.rs:161-191). Production reaches the same branch only after a durable Open completes, through publish_open (runtime.rs:1409, session.rs:588-606), where it replaces the link.",
+     "evidence": "runtime.rs:1405-1409 calls sessions.publish_open; session.rs:605 calls self.handle, whose REQUEST_OPEN branch replaces s.addr and s.link at 756-757. server.rs:161-162 is '#[cfg(test)] impl WireDispatch for Server<MemJournal>'. A fixer who treats session.rs:750-766 as test-only code would break production re-attachment."
+    }
+   ],
+   "checked": "runtime.rs:1556-1689 (no duplicate branch; new open_id at 1652-1655; Opening at 1685-1687; CommandKind::Open at 1688), 613-642 (is_attached; r.opening at 626), 1330-1417 (durable_open rotation at 1355 and 1411); store sessions.rs:313-387 (identity-equality shortcut 348-350); daemon.rs:1840-1871; server.rs:132-150 and 161-191; session.rs:61-99, 307-309, 343-400, 500-532, 588-606, 742-785, tests at 1021 and 1176; runtime/tests.rs:541-643 and 843-876; tests/d6.rs:516-538 and 864-885; C++ Server.cc:643-688; kernel mds_client.c:3740-3760 and 4655-4670; current/sol-daemon.md:170-190; editor-check.diff and rmds-check.log (both editor_ur040 checks fail at HEAD as described).",
+   "notes": "Mechanism, trigger and severity hold. The fix's same-connection duplicate check before the cap-root and feature checks matches C++ ordering for those checks; g2_r3 (runtime/tests.rs:860) does send client 1's duplicate on its attached connection, and g3_d6_uuid (tests/d6.rs:523) sends the uuid update from the attached peer, so both regression changes are needed as stated."
+  },
+  {
+   "cid": "UR-041",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "needs-changes",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "(5) Keep runtime.rs:1314 for the remaining Open Capacity causes: incarnation exhaustion (P0 constant, UR-031) and the uncertain-write cap (UR-083) leave the repository pending, so a per-client REJECT there is wrong.",
+     "correct_text": "(5) Keep runtime.rs:1314 for the uncertain-write cap (UR-083): it returns Capacity after stage() and leaves the repository pending (persistence.rs:113-117), so a per-client REJECT there is wrong. Incarnation exhaustion (P0 constant) returns Capacity before stage() and leaves no pending action (store/src/sessions.rs:381-385); UR-031 turns it into a REJECT.",
+     "evidence": "store/src/sessions.rs:381-384 returns Capacity before stage() at 385; self.pending is set only inside stage (490-496). UR-031's review and fix state 'before stage(), so no pending action remains' and map it to OpenRefused/REJECT. The ledger check (persistence.rs:113-117) runs in operate during finish_pending (sessions.rs:519), after stage."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "(a) Map an Open Capacity event to a per-client REJECT after the store fails (U17-04 step 5): wrong for the uncertain-write and incarnation causes, which leave the repository pending, and the runtime must undo opening and Opening.",
+     "correct_text": "(a) Map an Open Capacity event to a per-client REJECT after the store fails (U17-04 step 5): wrong for the uncertain-write cause (UR-083), which leaves the repository pending after stage(), and the runtime must undo opening and Opening. Incarnation exhaustion refuses before stage() with no pending action; UR-031 gives it its own OpenRefused event and a REJECT.",
+     "evidence": "store/src/sessions.rs:381-385 (refusal before stage) and 490-496 (pending set only in stage); UR-031 fix commit 1 and 2."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "and let recovery_fences (1612-1640) fence the durable union plus that address, because an honest client lives at the new address (recovery-contract.md:351 keeps the full persisted union). Continue the loop.",
+     "correct_text": "and let recovery_fences (1612-1640) fence the durable union plus that address, because an honest client lives at the new address (recovery-contract.md:351 keeps the full persisted union). Change matches_recovery_fence (1641-1661) to accept the same union: it requires the fence addresses to equal the durable row union (1650), so a fence with the extra address never matches, drive_recovery_fences drops it before activation (daemon.rs:1336-1343) and the denied member is never closed. Continue the loop.",
+     "evidence": "recovery.rs:1648-1651 requires row.identity.peer_addresses == target.addresses. daemon.rs:1336-1343 pushes every non-matching pending recovery fence to done before it is activated, and on_control_event ignores results for non-matching targets (daemon.rs:1172-1179). Regression test (4) ('RecoveryFence holds 17 addresses, recovery finishes') cannot pass without this change."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "(6) The 16 MiB opening-budget check still runs after validation.",
+     "correct_text": "(6) The 16 MiB opening-budget check (runtime.rs:1636-1641) still runs before the new validation and still refuses an OPEN over the aggregate opening budget.",
+     "evidence": "Change step (2) places check_session_identity after the record is built (runtime.rs:1643-1671); the opening-budget check is at runtime.rs:1636-1642, before that point."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "`mds: reject session OPENs that exceed session-row bounds before the store` |  | open |",
+     "correct_text": "`mds: reject session OPENs that exceed session-row bounds before the store` | UR-040 | open |",
+     "evidence": "Section 4 states 'The After column names the fixes that must land first'. Change step (2) of fix UR-041 says 'Land after UR-040, so a same-connection duplicate never reaches this check and no REJECT goes into a live funnel'."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "- **Files:** `crates/store/src/sessions.rs`, `crates/store/src/lib.rs`, `crates/mds/src/server/runtime.rs`, `crates/mds/src/server/runtime/recovery.rs`, `crates/mds/README.md`, `crates/mds/src/server/runtime/tests.rs`, `crates/mds/src/server/runtime/tests/recovery.rs`",
+     "correct_text": "- **Files:** `crates/store/src/sessions.rs`, `crates/store/src/lib.rs`, `crates/mds/src/server/runtime.rs`, `crates/mds/src/server/runtime/recovery.rs`, `crates/mds/README.md`, `crates/mds/src/server/runtime/tests.rs`, `crates/mds/src/server/runtime/tests/recovery.rs`\n- **Depends on:** [UR-040](#fix-ur-040)",
+     "evidence": "The Change text requires landing after UR-040, but the entry has no Depends on line (compare fix UR-038, which lists Depends on UR-039)."
+    }
+   ],
+   "checked": "store sessions.rs:313-387 (incarnation refusal 381-385), 468-498 (stage, encode_row at 485), 500-523, 539-623 (encode_row bounds 584-591, 602-606, 619-621), 632-690 (decode_row, count > 16 Corrupt at 663); persistence.rs:105-135 (uncertain ledger), 169-183, 798-816, 880-884; runtime.rs:24-27, 1290-1317, 1556-1689, 1791-1797; recovery.rs:9-16, 1029-1044, 1053-1153 (MAX_ADDRESSES 64 at 1120), 1612-1661 (recovery_fences, matches_recovery_fence); daemon.rs:1164-1194, 1293-1400; proto util.rs:49-69, session.rs:303-313; README:205-220; C++ SessionMap.cc:437-497, mds.yaml.in:1753-1762, Client.cc:2613-2625; UR-031 and UR-083 entries; editor-check.diff, rmds-check.log and store-check.log.",
+   "notes": "The review entry is accurate (bounds, lossy U+FFFD expansion, 64-versus-16 mismatch, fatal arm, editor evidence). The fix needs changes: step (3) misses matches_recovery_fence, so the denied member's fence never completes; step (5) and alternative (a) misstate the incarnation-exhaustion path and contradict UR-031; the UR-040 ordering is not recorded as a dependency. Note also daemon.rs:1311 keeps a separate 64-address bound for recovery fence unions; it does not block a 17-address fence. decode_row returns Capacity, not Corrupt, for more than 128 metadata entries (sessions.rs:673-674)."
+  },
+  {
+   "cid": "UR-042",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "(6) Owner decision: apply the same entity-only rule to the recovery denied check (recovery.rs:1061-1075), so a member whose caps refresh during recovery is not evicted.",
+     "correct_text": "(6) Owner decision: apply the same entity-only rule to the recovery denied check (recovery.rs:1061-1075) and to the identity check at recovery Open completion (recovery_opened, recovery.rs:930-943), so a member whose caps refresh during recovery is not evicted.",
+     "evidence": "recovery.rs:930-943 in recovery_opened evicts the member (evicting = true, terminal CLOSE) when the link's name or authorization context differs from the row written with the attachment's context at recovery.rs:1125. A Replace with new caps between the Open command and its completion therefore still evicts the member if only 1061-1075 changes."
+    }
+   ],
+   "checked": "msgr v1.rs:369-463 (Replace keeps the conn; peer_auth rewritten at 417-421); session.rs:61-132 (credentials checks at 94 and 130), 197-218 (authenticated_identity encodes live caps); runtime.rs:613-642 (context check 636-641), 1630-1671; daemon.rs:1646-1677 (note_peer_grants at 1664), 1853-1871; d6.rs:120-165 (waiter check 139-144), 167-215 (note_held_activity requires is_attached), 396-455; recovery.rs:896-956, 1053-1126; server.rs:993-1008; README:96-108; persistence-contract.md:248-252; recovery-contract.md:346-352; runtime/tests.rs:586-643; session.rs:1476-1565 (credentials case changes the name); C++ MDSDaemon.cc:1266-1320 and ProtocolV1.cc:2357-2600; editor-check.diff and rmds-check.log (both editor_ur042 checks fail at HEAD as described).",
+   "notes": "The review entry is accurate, including the input drop, the Stale/autoclose path and the in-flight fail-stop. Steps 1-5 of the fix address the root cause for ordinary sessions. Only the optional step (6) is incomplete for recovery members. The only production uses of the stored authorization context are the identity comparisons (runtime.rs:640, d6.rs:143, recovery.rs:935 and 1072), so 'nothing authorizes from the stored context' holds."
+  },
+  {
+   "cid": "UR-043",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "the only mark_down callers are the messenger's own shutdown and a test Objecter double (messenger.rs:314, test_backend/data.rs:107)",
+     "correct_text": "the only mark_down calls on a server-side client connection are the messenger's own shutdown (messenger.rs:314) and its peer-CLOSE handler (conn.rs:450); test_backend/data.rs:107 is a no-op test double, and monc and osdc mark down only their own outgoing connections",
+     "evidence": "git grep mark_down at HEAD: crates/msgr/src/conn.rs:450 (read_loop InFrame::Close -> conn.mark_down(true)) also marks down server-side client connections. crates/mds/src/test_backend/data.rs:107 is the definition `fn mark_down(&self) {}`, not a caller. monclient.rs:474/502/1059 and objecter.rs:888/1186/1243 (through osdc/msgr_transport.rs:41-42) mark down MON and OSD links only."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "(Messenger::connections, messenger.rs:290-299)",
+     "correct_text": "(Messenger::connections, messenger.rs:296-306)",
+     "evidence": "crates/msgr/src/messenger.rs:296 is '/// All live connections.' and 297-306 is `pub fn connections`. Lines 289-294 are set_caps_validator."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "msgr kernel_like_client_session_lifecycle (tests.rs:262-397) unchanged",
+     "correct_text": "msgr kernel_like_client_session_lifecycle (tests.rs:280-397) unchanged",
+     "evidence": "crates/msgr/src/tests.rs:280 is #[tokio::test] and 281 is `async fn kernel_like_client_session_lifecycle`, which ends at 397. Lines 261-277 are RawClient::read and read_msg."
+    }
+   ],
+   "checked": "Read session.rs:170-245, 530-580, 631-644, 719-727, 835-850; runtime.rs:1435-1475 (complete_close at 1448), 1700-1789 (finish_eviction, reply = WaitFence at 1770-1775); msgr conn.rs:230-330 and 440-455; v1.rs:90-230 and 360-460 (RETRY_SESSION then Replace/SEQ; RESETSESSION at 110-117); messenger.rs:20-80 and 285-317; lib.rs:60-150 and 223-330; recovery.rs:25-67 (RetainedLink); daemon.rs:1825-1872, 1467, 2283-2327, 1134, 1407, 1690; d6.rs:395-455; server.rs:1672-1680. C++ Server.cc:990-1045, AsyncConnection.h:125-140, MDSDaemon.cc:1170-1225, AsyncConnection::tick, ms_connection_idle_timeout 900. Kernel mds_client.c:7100-7145, 4600-4675; the kernel never sends TAG_CLOSE (only messenger_v1.c:1404 reads it). Catalog line 216. git grep mark_down.",
+   "notes": "The mechanism, the trigger, the RETRY_SESSION/Replace/SEQ sequence, the Standby leak on unmount and the C++ comparison all hold. The kernel never writes TAG_CLOSE, so a normal unmount leaves a Standby ConnShared, as claimed. The fix design and its UR-038 dependency are plausible: before UR-038, a reset that races a queued terminal CLOSE latches rank_output_failed. The helpers named in the test (loopback_client, queue_eviction, drive_control, on_tick, settle, inject_socket_failure, is_closed, peer_global_id, peer_type) exist."
+  },
+  {
+   "cid": "UR-009",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "critical",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "Keep replay_quiescent() and is_quiescent() unchanged for recovery readiness (runtime.rs:545, 565)",
+     "correct_text": "Keep replay_quiescent() and is_quiescent() unchanged for recovery readiness (runtime.rs:544, 565)",
+     "evidence": "crates/mds/src/server/runtime.rs:544 is `&& self.engine.is_quiescent()` in recovery_marker_ready, and 545 is `&& !r`. Line 565 is `&& self.engine.replay_quiescent()` in refresh_recovery_readiness."
+    }
+   ],
+   "checked": "Read runtime.rs:880-1020 (reserve at 988, latch at 1005-1011, threshold 954-959, gates 960/975-980), 680-700 (has_work), 1295-1320 (Capacity latch 1306-1313), 350-470 (Closing row restart 396-421, required_jobs), 530-590, 1457-1470, 2115-2150, 24-27, 250-265, 2068-2090. grep shows pressure written only at 496 (init false), 1006 and 1308. Read journal.rs:1-130; store stable.rs:215-237; config.rs:120-135, 257-302; engine step.rs:1-60, 125-150, 215-250, 405-567; durable.rs:85-115; mod.rs:1-18, 1665-1692; client_caps.rs:340-445; caps_eval.rs:705-740; reconnect.rs:1-24; README.md:78-94; persistence-contract.md:112; the kernel CEPH_CAPS_PER_RELEASE. Probe: patch test names, probe-run.log (4 failed, 1 passed; 51/64 and 7/8 records; 19/70 and 5/12 strays; control_queue=9). git apply --check passes. Regression citations checked: test_g2_durability.rs:510, shard.rs:616, test_g0_locks.rs:442, persistence.rs:1666.",
+   "notes": "Every number in the review entry matches the code and the probe log. The fix names existing functions and lines, except the 545 citation above. The probe command filter ultra_probe_ur_009 matches the module path. 'Retained WAL stays at most min(16, max_keys - 4) + 1 records' follows from checkpoint_busy at runtime.rs:895 and the journal busy break at 990-993."
+  },
+  {
+   "cid": "UR-010",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "critical",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "The probe adds 2 unit tests in rados.rs and 4 daemon-level tests",
+     "correct_text": "The probe adds 2 unit tests in rados.rs and 3 daemon-level tests",
+     "evidence": "current/claude-ultra-review/probes/UR-010/ultra_probe_ur_010.rs has 5 #[tokio::test] functions: 3 asserting ur010_* tests (live, restart from WAL tail, restart from checkpoint) and the 2 ur010_control_* tests. probe-run.log: 'running 7 tests', '2 passed; 5 failed'."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "Update crates/mds/README.md:127-133 and HANDOVER.md 5.2.",
+     "correct_text": "Update crates/mds/README.md:129-135 and HANDOVER.md 5.2.",
+     "evidence": "crates/mds/README.md:129-135 is the data-job paragraph ('Durable lifecycle intents precede data work' to 'cannot retire another process's jobs.'). Line 127 ends the Busy-control paragraph, and line 134 holds 'retain the intent and use capped exponential retry delay'."
+    }
+   ],
+   "checked": "Read rados.rs:30-360 (num_objects, objects_overlapping 76-90, record_probe 137-155, purge 170-191, truncate 196-221, recover_file_size 228-249, execute_lifecycle 253-302, lifecycle_budget 306-344). Read daemon.rs:90-105, 741-800, 1195-1261, 36, 1606-1628; runtime.rs:455-465, 539-573, 755-772, 1855-1864, 24-27; engine mod.rs:90-104, 823-830, 1405-1448, 1459-1480, 1625-1641, 1850-1863; durable.rs:805-825; client_caps.rs:408-444; ops_attr.rs:14-35, 265-285; step.rs:544-556; objecter.rs:199-224; monc mdsmap.rs:355; beacon.rs:264 (unused in crates/mds); README.md:127-135; HANDOVER.md 304-312; recovery-contract.md:51. C++ RecoveryQueue.cc:100-120 and 187-210, Filer.cc:330-399, Objecter.cc:1650-1675, PurgeQueue.cc:598-618, filer_max_truncate_ops 128, MDS_HEALTH_SLOW_METADATA_IO = 12. Probe: patch test names, probe-run.log, control-existing-tests.log. git apply --check passes. Computed 17 GiB = 4,352 objects and the 1 TiB clamp of 263,168 STATs in 65 attempts.",
+   "notes": "The threshold, the backoff (2 to 64 s), the 1,024-attempt cap, required_jobs and the C++ comparisons hold. I kept critical: the durable intent can never complete with this binary, and every restart stays in CLIENTREPLAY. Two fix details need care, but they are not wrong facts. First, engine calc_new_max_size is pub(crate) (engine mod.rs:1852), so commit 3 needs an exported helper or a copy in rmds. Second, ready_jobs (runtime.rs:1855-1864) cannot see daemon backoff, because retry_at lives in Daemon.jobs; commit 5 must filter in drive_jobs or pass that state to the Server."
+  },
+  {
+   "cid": "UR-044",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "needs-changes",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "while C++ re-issues every cap with GRANT before that reply (Server.cc:829-839, Locker.cc:2845-2868)",
+     "correct_text": "while C++ re-issues caps with GRANT before that reply (Server.cc:829-839, Locker.cc:2845-2868); for a client with CEPHFS_FEATURE_LAZY_CAP_WANTED, such as the kernel, it re-issues only notable caps (revoking, client-writeable, or wanting file read or any write), which include the caps of open files",
+     "evidence": "Locker.cc:2849-2854: `bool lazy = session->info.has_feature(CEPHFS_FEATURE_LAZY_CAP_WANTED); ... if (lazy && !cap->is_notable()) break;`. Capability.h:227-229 defines is_wanted_notable as ANY_WR|FILE_WR|FILE_RD, and Capability.cc:248-262 keeps notable caps at the front of session->caps. The kernel advertises LAZY_CAP_WANTED (fs/ceph/mds_client.h:29, 49)."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "input_key (step.rs:131-139) returns the key, so InvalidSession applies (step.rs:238-242).",
+     "correct_text": "Add both inputs to input_key (step.rs:131-139). Its `_ => None` arm returns no key for them today, so without the new arms the InvalidSession check (step.rs:238-242) does not apply.",
+     "evidence": "crates/engine/src/engine/step.rs:131-139 matches only Request, CapUpdate, CapRelease and CloseSession and returns None for `_`. The non-exhaustive match does not force a new arm."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "The #[cfg(test)] wrappers call the helpers and then run_parked.",
+     "correct_text": "The public compatibility wrappers Engine::session_stale and session_resume call the helpers and then run_parked. They stay public and not #[cfg(test)], because the engine integration tests call them (for example test_g0_caps.rs:939, test_g0_stress.rs:401, test_g1_recovery.rs:644 and test_g2_regressions.rs:288).",
+     "evidence": "crates/engine/src/engine/client_caps.rs:510 and 550 are `pub fn` with no cfg attribute. crates/engine/tests/*.rs call fs.e.session_stale and session_resume, and integration tests build the library without cfg(test)."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "ownership.rs: add an input identity for the two liveness inputs whose key() returns the session key, so closed_origins and queued_for (runtime.rs:159-169) cover them.",
+     "correct_text": "ownership.rs: add an Identity variant for the two liveness inputs whose key() returns the session key, so closed_origins (ownership.rs:140-151) covers them. queued_for (runtime.rs:159-169) matches EngineInput variants directly and returns false for `_`, so add both inputs to that match too.",
+     "evidence": "ownership.rs:15-37 has Identity::of and key(), and closed_origins at 140-151 uses identity.key(). runtime.rs:159-169 queued_for matches only EngineInput::Request, CapUpdate and CapRelease with `_ => false`, and does not use Identity."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "then 43 replies and a RecoverFileSize intent exists.",
+     "correct_text": "then a RecoverSize intent exists for /f, and 43 replies only after that job's completion commits, because every request waits while a RecoverSize job exists (engine mod.rs:823-830, UR-018).",
+     "evidence": "The kill close calls remove_cap -> cleanup_client_range(kill=true), which submits ClientRanges with Deferred::RecoverFileSize (client_caps.rs:415-436). submit turns it into a RecoverSize job (mod.rs:1422-1447), and the commit inserts it (mod.rs:1639-1641). The retried SETATTR then gets Exec::Wait while stepping and any RecoverSize job exists (mod.rs:823-830). The runtime Fixture::drain does not complete jobs (tests.rs:214-224)."
+    }
+   ],
+   "checked": "Read d6.rs:395-455; runtime.rs:1700-1745, 738-830 (consume_step effect routing), 150-180 (queued_for); session.rs:719-727; engine client_caps.rs:10-25, 488-568; session.rs:1-40; mod.rs:1295-1360, 1405-1448, 1625-1645, 815-830; step.rs:125-146, 228-242, 405-517; caps_eval.rs:240-334; durability.rs:100-170; ops_ns.rs:368-390; inode.rs:225-245; retry_charge.rs:1236-1247; ownership.rs:1-70, 135-152. server.rs impl layout (cfg(test) MemJournal blocks at 161-201, 1210-1392, 1672-; generic send_effects 1393-1670 with EvictClient at 1636-1639), callers at 186, 1242-1247, 1758; recovery.rs:515-531. Engine tests: test_g0_caps.rs:934-1011, test_g0_stress.rs:401-535, test_g1_recovery.rs:633-646, test_g2_regressions.rs:288-297; runtime tests/d6.rs:117-163 and the test index. C++ Server.cc:820-845, 1285-1308; Locker.cc:2610-2650, 2742-2870; CInode.cc:3845-3867; Capability.h/.cc notable logic. Kernel mds_client.c:2070-2099, 2168-2198, 4609-4631; caps.c:788-806; commit 50958bb928ba (CEPH_GET_CAPS_WAIT_TIMEOUT 5*HZ). README.md:355-366; recovery-contract.md:320-328; persistence-contract.md section 2 EngineInput list.",
+   "notes": "The review mechanism, the stall bound, the PIN collapse and the line citations hold. Change (10) enqueues 'SessionResume with the renewal seq', but (1) defines SessionResume { key } with no seq; the daemon runtime must keep the seq, for example in the input origin. The fix needs the four corrections above before an implementer uses it. Reproduction test (2) as written cannot pass while UR-018 is open."
+  },
+  {
+   "cid": "UR-045",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "(crates/monc/src/monclient.rs:60-61)",
+     "correct_text": "(crates/monc/src/monclient.rs:61-62)",
+     "evidence": "crates/monc/src/monclient.rs:60 is hunt_interval 3 s, 61 is ping_interval 10 s and 62 is ping_timeout 30 s."
+    }
+   ],
+   "checked": "Read persistence.rs:25, 40-200 (NativeWatch, check_authority 58-83, SharedBackend checks at 110/121/144/147, Authority 153-158, Gate::wait 163-167, retry_unknown 169-183), 260-300 (prove_writers), 345-370, 720-780 (gate.wait at 765, Loaded at 751-756), 870-908 (publication conversion 889-893, exit 904-906), Gate constructions at daemon.rs:550, test_runtime.rs:174, persistence.rs:1022. Read daemon.rs:325-340, 410-432, 920-1027, 1744-1760, 3055, 3080; runtime.rs:880-900, 1295-1305, 716-727; recovery.rs:452-469; beacon.rs:50-60, 264-279; monclient.rs:17-18, 55-66, 943-954; store stable.rs:26-45 (Display gives 'Fenced'); persistence/e1_tests.rs:128-166; test_backend.rs stall_append/append_started/release_append; daemon/tests/faults.rs:9; persistence-contract.md:297-307; recovery-contract.md:271 (section 3.6); minimum-feature-set.md:142-144. C++ MDSRank.cc:708-720, 1065-1080; MDSMonitor.cc:2258-2279.",
+   "notes": "The fail-stop path, the pump order and the C++ comparisons hold. No tokio::spawn exists in crates/store, so the fix's Relaxed-ordering argument (SharedBackend futures run inside the worker task) holds. Every test helper the fix names exists."
+  },
+  {
+   "cid": "UR-046",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "SetEpochBarrier already requests the map (objecter.rs:802).",
+     "correct_text": "SetEpochBarrier already requests the map (objecter.rs:801).",
+     "evidence": "crates/osdc/src/objecter.rs:801 is `self.maybe_request_map();` inside Cmd::SetEpochBarrier (792-803). Line 802 is a closing brace."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "(7) Update incoming_barriers_reach_flush_acks_and_later_grants (server.rs:2100-2166) and the recovery test at tests/recovery.rs:828-843 to attach an Objecter whose map covers the claimed epochs;",
+     "correct_text": "(7) Update the recovery test at tests/recovery.rs:828-843 to attach an Objecter whose map covers the claimed epochs. incoming_barriers_reach_flush_acks_and_later_grants (server.rs:2100-2166) drives the #[cfg(test)] Server<MemJournal>::handle path (server.rs:1354, 1359), which commit 1 does not change, so it passes unchanged;",
+     "evidence": "server.rs:2102 uses test_server(), which returns Server<MemJournal> (server.rs:1805), and calls server.handle. That reaches raise_epoch_barrier at server.rs:1354/1359 inside the cfg(test) impl (1210-1392). Commit 1 (2) replaces only runtime.rs:2039/2046 and recovery.rs:1215/1219."
+    }
+   ],
+   "checked": "Read runtime.rs:1909-2050 (queue_message_at, raises at 2039 and 2046); recovery.rs:1205-1225; server.rs:798-860 (protocol_error, raise_epoch_barrier), 1350-1362, 1530-1552, 905-918, 2100-2166, 1805-1813; d6.rs:350-356; recovery.rs:1678-1684; osdc objecter.rs:277-288, 646-653, 712, 730-745, 785-810, 938-947, 1410-1425, 1732-1749, 1806-1818; store backend.rs:105 (TimedOut -> UnknownOutcome); persistence.rs:25, 169-183; daemon.rs:41 (CONTROL_RETRY 1 s), 203-210, 612-617, 991-1004, 1085-1096, 1233-1261, 1375-1390, 1485-1498, 2594, 2818, 3242; config.rs:257 (op_timeout 30 s); fencing.rs:92-159; proto caps.rs:611-613, cap_release.rs:75-79; runtime tests/recovery.rs:824-846; design/wal-sharding-reconciliation.md row n; persistence-contract.md:307. C++ Locker.cc:3495-3503, 4270-4278; Objecter.cc:5563-5574; doc/cephfs/full.rst. Kernel caps.c:1340-1346, 4489-4495; osd_client.c:1528-1534.",
+   "notes": "The pause, the propagation, the 9 x 30 s + 8 x 250 ms = 272 s fail-stop and the blocked fencing all hold. server.rs:915 (a trusted raise site) lies in a cfg(test) impl, but the fix only keeps it unchanged, so the list is harmless."
+  },
+  {
+   "cid": "UR-047",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "needs-changes",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "SYMLINK, SETXATTR (ceph.dir.layout.pool included), RMXATTR, LINK, RENAME and MKSNAP each get one -28 with 'allow rw';",
+     "correct_text": "SYMLINK, SETXATTR, RMXATTR, LINK and RENAME each get one -28 with 'allow rw'. MKSNAP and a ceph.dir.layout.pool SETXATTR get one -28 with 'allow rwps'. With 'allow rw' they get -13 from the grant check first, because mask_of adds MAY_SNAPSHOT and MAY_SET_VXATTR (crates/mds/src/server.rs:1165, 1180-1189);",
+     "evidence": "mask_of returns write | MAY_SNAPSHOT for Op::Mksnap (server.rs:1165) and adds MAY_SET_VXATTR for ceph.dir.layout names (server.rs:1180-1189). auth_caps::allows skips a grant without SET_VXATTR or SNAPSHOT (auth_caps.rs:111-116), and parse_spec maps 'rw' to READ|WRITE only (auth_caps.rs:352). request_allowed then fails, and queue_message_at sends -13 (runtime.rs:1967-1985). Fix step (3) puts the full gate after this grant check, so these two cases never reach -28 with 'allow rw'."
+    }
+   ],
+   "checked": "runtime.rs:1925-2010 (decode, completed retry, grant check, pending insert); server.rs:959-969, 998-1194 (set_mdsmap, request_allowed, path_allowed, mask_of); auth_caps.rs:9-23, 50-58, 100-130, 341-352; git log -S MAY_FULL (a3d8655 only); objecter.rs:118-138, 641-699, 748-830, 900-919, 925-1119 (no honour of pool FULL, MapApplied emission, no next-map request), 1437-1441, 1806-1818; pool.rs:43-67; daemon.rs:200-212, 1077-1105, 1925-1954, 3246-3291; monclient.rs:173-200; engine mod.rs:780-795, 1819-1825 and ops_xattr.rs:72-73 (only ENOSPC sites); catalog rows F-NS-018, F-ADM-014, F-STORE-092, F-STORE-099. C++: Server.cc:2752-2839, 3500-3520 (check_access replies before ENOSPC), 5621-5640; MDSRank.cc:3887-3913; PrimaryLogPG.cc:2171-2178, 9191-9206; OSDMonitor.cc:7605-7629; MDSAuthCaps.cc:414-422; OSD.cc:985-989, 7021-7037; doc/cephfs/full.rst.",
+   "notes": "Every review claim holds. No reader of the pool FULL or FULL_QUOTA flags exists, Objecter::request_map has no caller, and MAY_FULL is defined and checked but no caller passes it. The C++ citations and the legacy 'allow' divergence are correct. The fix's Change and Reproduction tests are sound; the offline objecter emits MapApplied through install_map and finish_map_update. The only error is in the Regression list: MKSNAP needs the s flag and layout vxattrs need the p flag."
+  },
+  {
+   "cid": "UR-048",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "needs-changes",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "The engine recalls caps only above 1,048,576 per client (crates/engine/src/engine/mod.rs:100), so ordinary use accumulates caps.",
+     "correct_text": "Production never sends a cap recall. Engine::recall_hints, which uses the 1,048,576-cap limit (crates/engine/src/engine/mod.rs:100), has its only caller in the cfg(test) Server<MemJournal>::tick (crates/mds/src/server.rs:1713-1716). Ordinary use therefore accumulates caps.",
+     "evidence": "grep finds recall_hints() called only at crates/mds/src/server.rs:1715, inside #[cfg(test)] impl Server<MemJournal> (server.rs:1672-1673). Effect::Recall comes only from recall_hints (engine mod.rs:1804-1816). crates/mds never overrides max_caps_per_client. design/feature-triage.md 3.4 #7 also says 'Caps have no budget and no recall'."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "An unknown reported realm (1593-1597) and an engine reconnect_chunk rejection deny the member only when the engine reports 'rejected before install', a typed RestoreError that UR-022 adds; an engine error after a partial install keeps fail_runtime.",
+     "correct_text": "Leave the unknown reported realm (1593-1597) and the engine reconnect_chunk rejections to UR-022. Its fix skips unknown inodes and realms in the daemon before realm_corrections, fences a malformed or invalid lock, and adds no new RestoreError. The realm check is a daemon check that runs before reconnect_chunk. reconnect_chunk validates the whole chunk before it installs a cap (crates/engine/src/engine/reconnect.rs:49-73). A reconnect_cap error after a partial install (reconnect.rs:74-84) keeps fail_runtime.",
+     "evidence": "realm_corrections, which holds the 'missing authoritative reported realm' check (recovery.rs:1593-1597), runs at recovery.rs:1495, before engine.reconnect_chunk at 1501-1504. The UR-022 fix entry, steps 1, 4 and 6, skips unknown realms and inodes, fences bad locks, keeps the engine checks as API checks that the daemon no longer reaches, and tells UR-048 to reuse its fence helper. RestoreError (crates/engine/src/durability.rs:94-105) has no 'rejected before install' variant, and UR-022 adds none."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "one v3 cap with a 12-byte path encodes 4 + 70 + 12 bytes.",
+     "correct_text": "one v3 cap with a 12-byte path and the kernel's 8-byte empty lock blob (FlockState::default().encode()) encodes 4 + 70 + 12 data bytes. With an empty flockbl, as CapReconnect::default() has, it encodes 8 bytes less.",
+     "evidence": "encode_payload writes a u32 cap count and a u64 ino per cap. CapReconnect::encode writes a 6-byte ENCODE_START header, a u32 path length and the path, 36 fixed bytes, flock_len bytes of flockbl and a u64 snap_follows (crates/proto/src/reconnect.rs:96-109, 209-215). The 70 bytes include the 8-byte lock-count header that the kernel always sends (struct_len = 2 * sizeof(u32) + locks in reconnect_caps_cb). FlockState::encode writes both u32 counts (reconnect.rs:40-50), and an empty flockbl writes none."
+    }
+   ],
+   "checked": "recovery.rs:1-16, 100-260, 507-531, 545-883, 896-997, 1029-1200, 1268-1345, 1378-1610, 1612-1700; engine reconnect.rs:25-132; durability.rs:94-105; daemon.rs:36-41, 300-345, 802-815, 1575-1644, 1795-1876; proto reconnect.rs:1-130, 203-291; tests/recovery.rs:1-30, 320-354, 540-606, 880-944, 1285-1320; tests.rs Fixture and Peer; README.md:204-220; recovery-contract.md:315-353; engine mod.rs:75-105, 1802-1817; server.rs:1672-1720; the UR-022 entry (show.py). Kernel (behaviour only): mds_client.c:31, 4875-5075, 5260-5280; ceph_fs.h:624-631, 840-864. Ceph: Client.cc:3455-3528, 13889-13914; Server.cc:319-346, 1591-1700.",
+   "notes": "The defect mechanics hold. All Err values from stage_recovery become fail_runtime(Capacity); recovery_turn and apply_reconnect errors become fail_runtime(Corrupt). The size check runs before identity and blocklist, and the daemon sends recovery input before its blocklist check. The constants, the 896-input early budget, the 4 x bytes + 256 charge, the split thresholds (INT_MAX - PAGE_SIZE and INT_MAX >> 1) and the 70-byte-plus-name cap record are correct. About 12,800 caps exceed 1 MiB. The fix arithmetic is correct: 8,134,729 bytes and a 32,539,172-byte charge. High matches the scale's 'recovery that cannot finish'. Critical is arguable, because a routine restart with ordinary client state hangs every unmodified mount. One item in the fix conflicts with UR-022, which owns the unknown-realm and engine-rejection paths."
+  },
+  {
+   "cid": "UR-049",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [],
+   "checked": "d6.rs:1-140 (Waiter, Target, finish_reclaims), 170-340 (note_held_activity, reclaim dedup at 299-305, the sum >= 128 fail-stop at 306-318, push at 319-327); runtime.rs:716-727, 1630-1660 (new open_id on each REQUEST_OPEN); daemon.rs:36-41 (CONTROL_RETRY), 302-345, 802-815, 1180-1194 (1 s fence retry), 1296-1332 (MAX_FENCES fatal at 1309); recovery.rs:1612-1700 (reclaim fences share recovery_fences); tests/d6.rs names, 540-600, 864-885; README.md:320-345; proto reclaim.rs:59-83; minimum-feature-set.md:412-418. C++: Server.cc:476-597; libcephfs Client.cc:18890-18960, 18980-19004.",
+   "notes": "Every citation, mechanism and number checks out: 128 waiters and failure on the 129th, a new open_id on re-OPEN, the uncapped 1 s fence retry, and reclaim fences flowing through the recovery fence path. C++ has no waiter registry, and libcephfs returns the negative result from start_reclaim. All test names in the fix exist. The replacement rule holds because the completion rule checks the current key, generation, connection and open_id. No errors found."
+  },
+  {
+   "cid": "UR-050",
+   "review_verdict": "minor-errors",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "so the 256-entry channel is the smallest bound on the eviction path and the only one whose overflow is fatal.",
+     "correct_text": "so the 256-entry channel is the smallest bound on the eviction path and the first that a burst overflows. Its overflow is fatal. The MAX_FENCES bail in queue_eviction (crates/mds/src/daemon.rs:1146-1147) is fatal too, but a burst of at most 1,024 distinct sessions does not reach it.",
+     "evidence": "queue_eviction calls bail!(\"fencing queue capacity exhausted\") when fences.len() >= MAX_FENCES (daemon.rs:1146-1147). The select! arm propagates it with `?` (daemon.rs:311), so daemon::run returns Err and the daemon exits. The fix entry itself keeps this bail."
+    },
+    {
+     "doc": "ultra_review.md",
+     "wrong_text": "The client named in the error therefore changes per run: 115, 159, 163, 2, 255, 123 and 194 in seven runs.",
+     "correct_text": "The client named in the error therefore changes per run: 194, 163, 2 and 255 in the four retained runs (probe-run.log and probe-repeat.log).",
+     "evidence": "probe-run.log names client 194 for the blocklist trigger. The three runs in probe-repeat.log name 163, 2 and 255; the autoclose trigger names 257 in every run. The Evidence paragraph of the same entry also says '4 runs'. Clients 115, 159 and 123 appear in no retained log."
+    }
+   ],
+   "checked": "probes/UR-050 probe.patch (git apply --check passes; it adds daemon/tests/ultra_probe_ur_050.rs and `mod ultra_probe_ur_050;`; the three test names match the fix), probe-run.log, probe-repeat.log; server.rs:686-752, 834-841, 920-969 (request_eviction; fatal string only at 955), 1630-1639, 1672-1745 (cfg(test) tick); daemon.rs:36-41, 205-215, 300-345, 605-616, 1107-1162, 1436-1450, 1700-1730, 1895-1954, 3246-3291; d6.rs:396-454; runtime.rs:834-842, 2110-2166; session.rs:25-35, 455-465, 705-718; osdmap.rs:1035-1062. C++: Server.cc:1211-1215, 1330-1359, 1497-1522; MDSRank.cc:1996-2004. Kernel super.c:656-690 (behaviour only); scale-bottleneck-review B05, B07, B09 and B20.",
+   "notes": "The mechanism, both triggers, the boundary at the 257th send and the resulting counts (256 queued, 257 Fencing, 43 Open) match the code and the logs. The fix design is sound: a full channel defers, a closed channel stays fatal, the deferred queue is flushed in pump, and its line references are correct. The two errors are an overstatement (another fatal bound exists) and a run list that the retained evidence does not support."
+  },
+  {
+   "cid": "UR-051",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [],
+   "checked": "recovery.rs:100-260 (controls_pending 184-188, closed 224-241, reset_partial 243-259, structural_ready), 507-531 (expire_reconnect covers gather members only), 617-882 (token change 750-787, only token assignment at 780), 896-997 (recovery_opened ignores an obsolete token; recovery_connection_gone), 998-1028, 1029-1345 (eligibility 1166-1172, activity branch 1185-1266, drain branch 1268-1345), 1351-1365 (take_fresh_recovery_input needs recovered), 1393-1407; runtime.rs:165-180, 530-575; daemon.rs:1700-1730; server.rs:871-877; tests/recovery.rs:1-11, 323-344; tests.rs Peer (connection = nonce) and Fixture; tests/d5.rs:1-35; persistence-contract.md:248-250; recovery-contract.md:346-352. C++: Server.cc:618-638, 840-877. Kernel (behaviour only): mds_client.c:2110-2145, 6195-6305, 7100-7135, 5210-5232.",
+   "notes": "Old-token RENEWCAPS, FLUSH_MDLOG and CLOSE controls are neither eligible in the activity branch nor matched by the drain branch. controls_pending counts them without a token check, so recovery_cut_drained and recovery_marker_ready never hold. I traced the reproduction scenario through stage_recovery, recovery_opened and the Fixture helpers, and it reaches the stuck Controls state at HEAD. The kernel's renewal while RECONNECTING and its reopen after a peer reset are confirmed. No errors found."
+  },
+  {
+   "cid": "UR-052",
+   "review_verdict": "accurate",
+   "severity_ok": true,
+   "severity_proposed": "high",
+   "fix_verdict": "actionable",
+   "errors": [
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "HEAD: it returns true (127 < 128 at crates/mds/src/server/runtime.rs:609)",
+     "correct_text": "HEAD: it returns true (127 < 128 at crates/mds/src/server/runtime.rs:606)",
+     "evidence": "runtime.rs:606 holds the control-lane check `r.control.len() < CONTROL_INPUTS`. Line 609 is the normal-lane check `r.normal.len() < INPUTS`."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "**Owner decision:** Take the ungated lifecycle_completed path (crates/mds/src/server/runtime.rs:1868-1877, B05) now or later: lifecycle_completed can return false, and the daemon then keeps attempt.completion and resubmits it after CONTROL_RETRY (crates/mds/src/daemon.rs:1218-1230).",
+     "correct_text": "**Owner decision:** Take the ungated lifecycle_completed path (crates/mds/src/server/runtime.rs:1868-1877, B05) now or later. At HEAD lifecycle_completed returns nothing, and the daemon marks an Ok completion submitted and never resubmits it (crates/mds/src/daemon.rs:1218-1223). The fix can make lifecycle_completed return false; the daemon then keeps attempt.completion, leaves submitted false and resubmits it after CONTROL_RETRY.",
+     "evidence": "lifecycle_completed has no return value (runtime.rs:1868). The Ok branch sets attempt.submitted = true before the call (daemon.rs:1220-1222), and drive_jobs skips submitted attempts (daemon.rs:769-775). The Err branch retries after 1 << failures seconds, not CONTROL_RETRY (daemon.rs:1224-1229). No resubmission path exists at HEAD."
+    },
+    {
+     "doc": "ultra_fix_proposal.md",
+     "wrong_text": "(high, W0, lane D): Take the ungated lifecycle_completed path (crates/mds/src/server/runtime.rs:1868-1877, B05) now or later: lifecycle_completed can return false, and the daemon then keeps attempt.completion and resubmits it after CONTROL_RETRY (crates/mds/src/daemon.rs:1218-1230).",
+     "correct_text": "(high, W0, lane D): Take the ungated lifecycle_completed path (crates/mds/src/server/runtime.rs:1868-1877, B05) now or later. At HEAD lifecycle_completed returns nothing, and the daemon marks an Ok completion submitted and never resubmits it (crates/mds/src/daemon.rs:1218-1223). The fix can make lifecycle_completed return false; the daemon then keeps attempt.completion, leaves submitted false and resubmits it after CONTROL_RETRY.",
+     "evidence": "This is the same sentence in the owner-decision summary (ultra_fix_proposal.md line 203). Same code evidence: runtime.rs:1868; daemon.rs:769-775 and 1218-1229."
+    }
+   ],
+   "checked": "runtime.rs:15-40 (128/4 MiB and 1,024/16 MiB), 225-275 (enqueue, owned_count, terminal_hold push), 598-612 (input_capacity), 775-800 (output_owned), 828-920 (pump, WaitingCommit break, CloseSession loop), 1040-1170 (origin ownership across step results), 1855-1912 (lifecycle_completed), 1925-2095 (per-type charges at 1987, 2042, 2047; fail_runtime at 2084), 2110-2166 (Tick enqueue); ownership.rs:1-140; daemon.rs:448-466, 740-800, 1040-1076, 1195-1232, 1575-1644, 1795-1897; server.rs:60-208 (WireDispatch and impls); engine step.rs:195-245; engine mod.rs:1345-1367; recovery.rs:335-360 (reply_origin on delivery); tests.rs:340-361 (flush helper); tests/d5.rs:206-249; test names at tests.rs:843, d6.rs:541, daemon.rs:3055; grep of terminal_hold (never drained) and input_capacity (no test). C++ ProtocolV1.cc:678-768.",
+   "notes": "The gate/enqueue mismatch is real. Control lane: one owned FLUSH plus 127 queued passes the gate (127 < 128) and fails enqueue (127 + 1 >= 128). Normal lane: 1,024 owned lock waiters, then 0 + 1,024 >= 1,024. Lock waiters are exempt from Busy, and park_wait has no bound. lifecycle_completed is ungated, and terminal_hold is only ever pushed. The fix's steps, its function and line references, and its alternatives are correct. Errors: one wrong line number in the reproduction test, and an owner-decision sentence (repeated in the summary list) that describes a resubmission path the daemon does not have."
+  }
+ ],
+ "missing": [],
+ "process": {
+  "assessment": "I checked the numbers against plan.json, synthesis-result.json, clusters-final.json, findings-slim.jsonl, critic.json, stats.json and the baseline logs, and most of them hold. The 1.2 counts table and the 1.3 critical/high table (all 52 rows) match. So do the 7.1-7.3 verdict and severity tables, the 239 corrected findings and the 10 raised and 15 lowered severities. The 247 tracker rows (series, wave, lane, severity, effort, subject, After) match too, as do all 247 fix-entry headers, the 162 owner decisions (48 in W0, 36 of them critical or high), the effort tables, the lane and cross-lane tables, the W0 file counts and the 395-row finding map. Section 3 also checks out: 771/0/2 in 50 harnesses, 266/6/241/1 in both Python modes, 485 forbidden-action messages, the panic census and the blame to a3d8655 and ea8e25c.\n\nCommands: `show.py UR-001` and `show.py UR-047` work. `git apply --check` passes for all 27 probe.patch files and all fix sketches. `check_citations.py` resolves 12,710 citations but exits 1 on one deliberate flag: line 2661 of runtime.rs in fix UR-124, which cites draft commit 6c84f2b. No document says this result is expected.\n\nMain defect (must-fix): plan.json carries only the 98 hard depends_on edges. Fix entries and area Order paragraphs give about 20 more order notes, and the tracker order contradicts them. Examples: UR-084 must come before UR-009; UR-021 before UR-003; UR-005 before UR-002; UR-050 before UR-044 and UR-045. UR-085 must land no later than UR-045, or a long lag \"evicts every client at the first healthy tick\". Following section 4 as written therefore brings in regressions. Many entries also define 2 to 4 commits, which contradicts \"One row is one commit\" and step 8 of 2.3.\n\nOther verified errors:\n- The file count reads 168; the actual count is 174.\n- The list of 10 rmds lints names only 7.\n- The text says probes exist for 29 issues; only 27 do.\n- Section 6.2 says all 27 probes are permanent after W0; only 24 are, because UR-024, UR-029 and UR-050 are W1 fixes.\n- The text says every path:line is a HEAD line, but there are 54 citations of the untracked draft.\n- The lanes claim to rarely share files, but 39 of the 119 W0 files are shared.\n\nProcedure gaps:\n- 14 probe patches share hunk context, and the text gives no fallback when a patch no longer applies.\n- No step says how to commit the Status edits.\n- The Python baseline ran on a clean export, but discovery in the working tree also runs other owners' untracked test modules.\n- `G4_MOUNT` is credited to the wrong test.\n- The day-one hooks rule from AGENTS.md is missing from 2.5.\n\nI also list a few nits and 9 clear ASD-STE100 violations (passive voice and one long sentence).",
+  "problems": [
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 4 intro (line 333)",
+    "wrong_text": "One row is one commit. The After column names the fixes that must land first.",
+    "correct_text": "One row is one fix. A fix is one commit or the short commit series that its Change paragraph names. The After column names the fixes that must land first. The fix entries and the Order paragraphs of section 5 give more order notes, and the After column and the row order do not show them yet. Treat each note as an After entry: UR-050 before UR-044, UR-045 and UR-085; UR-085 before or with UR-045; UR-107 before UR-045 and UR-085; UR-053 before or with UR-032; UR-084 before UR-009; UR-044 before UR-033; UR-021 before UR-003, in one series (UR-003 can land alone while UR-021 waits for its QA rerun); UR-005 before UR-002; UR-002 before UR-010; UR-018 before UR-017; UR-074 before UR-075; UR-108 before UR-082; UR-142 and UR-183 before UR-099; UR-184 before UR-024; UR-238 before UR-132; UR-154 before or with UR-064; UR-197 before UR-188; UR-128 and UR-129 before UR-127. Take the W1 fixes UR-050, UR-085, UR-107 and UR-053 together with the W0 fixes that need them.",
+    "reason": "plan.json depends_on has only 98 edges. The tracker order contradicts these order notes in synthesis-result.json. Fix entries: UR-085 'land this no later than the UR-045 fix' (UR-085 is W1 #95, UR-045 is W0 #38). UR-021 'Order: land before UR-003, or in the same series' and UR-003 'land with UR-021, after it in the same series' (#13 against #5). UR-005 'Land this before the UR-002 size-bound change' (#7 against #4). UR-053 'land this before or with the UR-032 fix' (W1 #72 against W0 #29). UR-107 'Land this before the UR-045, UR-085 and UR-058 fixes' (#110). UR-197 'Land before the UR-188 Objecter tests' (#221 against #217). Order paragraphs: 5.14 'UR-050 ... must precede UR-044, UR-045 and UR-085' (W1 #71), 'UR-084 must precede UR-009' (#48 against #11), 'Land UR-044 before UR-033' (#60 against #30), 'UR-045 (M) with UR-085 (S), after UR-050 ... evicts every client at the first healthy tick unless UR-085 lands in the same series', 'UR-010 ... after UR-001 and UR-002'. 5.5 'Merge it after UR-018' (UR-017 #19 against UR-018 #20). 5.12 'UR-075 after UR-074' (#85 against #87). 5.15 'UR-099 follows UR-183', 'UR-108 (next) lands before UR-082' and 'UR-184 ... land it before the UR-024 push-scope fix'. 5.4 'Land it before the UR-099 harness mirror' (UR-142). 5.1 'Land it before UR-132' (UR-238 #240 against #182). 5.8 'UR-154 ... before or with UR-064'. 5.18 'UR-127 (M) after UR-128 and UR-129'. If agents follow section 4 as written, they bring in the regressions that these notes warn about. Also, many entries define more than one commit: UR-094 has four, UR-200 three, UR-002 and UR-007 two. A cleaner fix is to add these edges to depends_on and re-run render.py before agents start, and then update the wave counts.",
+    "severity": "must-fix"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 1.4 step 2, lane A",
+    "wrong_text": "- Lane A: [UR-001](#fix-ur-001), [UR-002](#fix-ur-002), [UR-003](#fix-ur-003), [UR-004](#fix-ur-004), [UR-005](#fix-ur-005), [UR-021](#fix-ur-021).",
+    "correct_text": "- Lane A: [UR-001](#fix-ur-001), [UR-005](#fix-ur-005), [UR-002](#fix-ur-002), [UR-004](#fix-ur-004), then [UR-021](#fix-ur-021) and [UR-003](#fix-ur-003) in one series.",
+    "reason": "The UR-005 fix entry says 'Land this before the UR-002 size-bound change, which edits the adjacent SIZE branch'. The UR-021 entry says 'Order: land before UR-003, or in the same series'. The UR-003 entry says 'Order: land with UR-021, after it in the same series'. The hand-written lane A order puts UR-002 before UR-005 and UR-003 before UR-021. UR-003 also records a residual until UR-021 lands.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 1.4 step 2, lane D",
+    "wrong_text": "- Lane D: [UR-007](#fix-ur-007), then [UR-008](#fix-ur-008); [UR-009](#fix-ur-009); [UR-010](#fix-ur-010) after [UR-001](#fix-ur-001) of lane A.",
+    "correct_text": "- Lane D: [UR-007](#fix-ur-007), then [UR-008](#fix-ur-008); [UR-084](#fix-ur-084), then [UR-009](#fix-ur-009); [UR-010](#fix-ur-010) after [UR-001](#fix-ur-001) and [UR-002](#fix-ur-002) of lane A.",
+    "reason": "The 5.14 Order paragraph (synthesis-result.json, mds-runtime-recovery fix_order) says 'UR-084 must precede UR-009, because a record-boundary checkpoint otherwise re-enters the hot loop in more engine states'. It also says 'UR-010 (L, critical) after UR-001 and UR-002 ... calc_new_max_size, which returns 0 for 2^63-1 until UR-002 lands'. Lanes A and D run in parallel, so naming UR-001 alone lets lane D start UR-010 before UR-002 lands.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 1.3, paragraph after the lane table",
+    "wrong_text": "The lanes separate the crates, so agents in different lanes rarely change the same file.",
+    "correct_text": "The lanes group the areas by crate, but many fixes also change files of other crates. In W0, fixes of two or more lanes change 39 of the 119 changed files. For example, 8 of the 21 W0 fixes that change `crates/mds/src/server/runtime.rs` belong to lanes A, B and C. Rebase after each commit that changes a shared file.",
+    "reason": "Computed from the Files lists of the W0 fixes in synthesis-result.json and the lanes in plan.json. 39 of the 119 files have fixes from more than one lane. runtime.rs is changed by UR-017, UR-018, UR-026, UR-027 and UR-028 (lane A), UR-006 and UR-031 (lane B) and UR-014 (lane C). runtime/tests.rs has fixes from lanes A to E. server.rs has fixes from lanes A, C, D and E.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Terms, Lane",
+    "wrong_text": "- **Lane:** A to F, a group of areas with few shared files.",
+    "correct_text": "- **Lane:** A to F, a group of areas in one or more crates. Fixes of different lanes can still change the same file (section 1.3).",
+    "reason": "39 of the 119 files changed in W0 have fixes from more than one lane (see the section 1.3 problem). 'Few shared files' is not correct.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 2.3 step 1",
+    "wrong_text": "1. Read the fix entry, the review entry and the entries of the fixes in Depends on.",
+    "correct_text": "1. Read the fix entry, the Order paragraph at the start of its area in section 5, the review entry and the entries of the fixes in Depends on. Follow the order notes of section 4.",
+    "reason": "Several hard order rules exist only in the area Order paragraphs, for example 'UR-084 must precede UR-009' and 'UR-050 ... must precede UR-044, UR-045 and UR-085' in 5.14. Neither fix entry mentions them. An agent that reads only the listed entries misses them.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 2.3 step 3",
+    "wrong_text": "run `git apply current/claude-ultra-review/probes/UR-NNN/probe.patch` and then the probe command.",
+    "correct_text": "run `git apply current/claude-ultra-review/probes/UR-NNN/probe.patch` and then the probe command. The patches apply to HEAD 57c30b3. 14 of the 27 patches add a `mod` line or a test module at the same place as another patch, in `crates/mds/src/main.rs`, `crates/mds/src/daemon.rs`, `crates/mds/src/server.rs` or `crates/mds/src/server/runtime/tests.rs`. After an earlier probe or fix changes that place, `git apply` refuses the patch. Then add the new test files with `git apply --include='*ultra_probe_*' <patch>` and add the other hunks by hand.",
+    "reason": "The hunks overlap. UR-009, UR-019, UR-022, UR-026 and UR-036 all insert after 'mod recovery;' at runtime/tests.rs lines 4-9. UR-010, UR-025, UR-032, UR-038 and UR-050 insert after 'mod faults;' at daemon.rs 1907-1912. UR-005, UR-014 and UR-017 insert at main.rs 23-28. UR-008 and UR-025 append at server.rs 2827. git apply requires exact context, so the second patch fails once the first one lands. The patches have no index lines, so --3way cannot help. I checked that `git apply --check --include='*ultra_probe_*'` selects only the new files.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 2.3 step 8",
+    "wrong_text": "8. Commit one fix per commit (`AGENTS.md` section 11). Use the commit subject of the fix entry.",
+    "correct_text": "8. Commit the fix as its Change paragraph says: one commit, or the commit series that the entry names (`AGENTS.md` section 11). Each commit performs one logical change, builds and passes the tests. Use the commit subject of the fix entry for the only or the first commit.",
+    "reason": "Many fix entries define several commits. UR-094 has 'Commit 1 (engine) ... Commit 2 (mds) ... Commit 3 (ci) ... Commit 4 (docs)'. UR-002 has 'Commit 1 (now, S) ... Commit 2 (next, S)'. UR-007 has two and UR-200 three. Putting these into one commit would mix code, CI and docs changes, which AGENTS.md section 11 forbids.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 2.3 step 9",
+    "wrong_text": "9. Set the Status cell to `fixed: <short commit id>` and update your ledger.",
+    "correct_text": "9. Set the Status cell to `fixed: <short commit id>` with the id of the last commit of the fix, and update your ledger. Commit the Status change and the ledger in a separate documentation commit, for example `docs: mark UR-001 fixed`. Stage only your own changes, because other agents can have uncommitted Status edits in the same file.",
+    "reason": "A commit cannot contain its own id, so the Status edit comes after the fix commit and stays uncommitted. No step commits it, so other agents and later sessions never see a claimed or fixed state. Step 1 of 2.2 depends on those states. Several agents share one working tree (section 2.4), so a careless commit can also sweep in other agents' Status edits.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 2.2, Status values table",
+    "wrong_text": "| `fixed: <commit>` | The fix landed in that commit, with its reproduction test. |",
+    "correct_text": "| `fixed: <commit>` | The fix landed, with its reproduction test. `<commit>` is the last commit of the fix. |",
+    "reason": "Many fixes are commit series (UR-094 has four commits), so 'in that commit' is ambiguous.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 2.2 step 1",
+    "wrong_text": "whose After fixes have the status `fixed`",
+    "correct_text": "whose After fixes have the status `fixed` or `invalid`",
+    "reason": "The Status table allows `invalid` (the defect does not exist). If an After fix is invalid, the dependent row can never be taken under the rule as written.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 2.4 intro",
+    "wrong_text": "This host runs the dev cluster, so keep `crates/mds/tests/test_g4_cluster.rs` offline: set `RMDS_LOCAL_ENV=/nonexistent` and leave `G4_MOUNT` unset.",
+    "correct_text": "This host runs the dev cluster, so keep the live tests offline. Set `RMDS_LOCAL_ENV=/nonexistent`, which `crates/mds/tests/test_g4_cluster.rs` reads. Leave `G4_MOUNT` unset, which `scripts/tests/test_g4_scenario.py` reads.",
+    "reason": "crates/mds/tests/test_g4_cluster.rs reads only RMDS_LOCAL_ENV (line 34). G4_MOUNT is read by scripts/tests/test_g4_scenario.py:77 (found with git grep), so the sentence credits it to the wrong test.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 2.4, paragraph after the command block",
+    "wrong_text": "Until [UR-094](#fix-ur-094) and [UR-095](#fix-ur-095) land, compare the failures with the baseline in `current/claude-ultra-review/baseline/` and make sure that your change adds no new failure.",
+    "correct_text": "Until [UR-094](#fix-ur-094) and [UR-095](#fix-ur-095) land, compare the failures with the baseline in `current/claude-ultra-review/baseline/` and make sure that your change adds no new failure. The baseline ran on a clean `git archive` export of HEAD. The working tree also holds untracked Python test modules of other owners under `scripts/tests/`, and `unittest discover` runs them too. Run the gates on a clean export of your commit, as `current/claude-ultra-review/baseline/baseline.sh` does.",
+    "reason": "baseline.sh runs in target-claude-ultra-review/head, a clean export, and found 266 tests. The working tree has 14 untracked test modules in scripts/tests, such as test_g3_fault_client.py and test_g3_native_cases.py, next to the 10 tracked ones. Discovery in the working tree runs them, so its counts cannot match the baseline. AGENTS.md also limits who runs the G3 fault suites.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 2.5, last bullet",
+    "wrong_text": "- Write in the ASD-STE100 style (`AGENTS.md` section 0).",
+    "correct_text": "- Keep the day-one hooks of `design/minimum-feature-set.md` section 5.1 intact (`AGENTS.md`, Conventions specific to this repository).\n- Write in the ASD-STE100 style (`AGENTS.md` section 0).",
+    "reason": "AGENTS.md says 'Day-one hooks must stay intact (design 5.1)': the per-session funnel, versioned WAL records, the clientreplay phase, inode-range delegation and shard epoch checks. Many fixes change these paths (for example UR-032, UR-009 and UR-031). Section 2.5 copies the other AGENTS.md conventions but leaves this one out.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 6.2, After W0",
+    "wrong_text": "- **After W0:** all 27 probe tests are permanent tests and pass.",
+    "correct_text": "- **After W0:** the probe test of each landed fix is a permanent test and passes. That is 24 of the 27 probes: the probes of [UR-024](#fix-ur-024), [UR-029](#fix-ur-029) and [UR-050](#fix-ur-050) belong to W1 fixes.",
+    "reason": "plan.json puts UR-024, UR-029 and UR-050 in W1, as the ultra_review.md 1.3 table also shows. So only 24 of the 27 probe.patch folders belong to W0 fixes.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 2.7 step 2",
+    "wrong_text": "2. Assign one agent per lane.",
+    "correct_text": "2. Assign one agent to each of the lanes A to E. Lane F needs the agreement of its owners (section 1.3).",
+    "reason": "Section 1.3 says lane F is advisory: 'the untracked fault-hook work belongs to other owners ... change it only with their agreement'. Assigning an agent to every lane contradicts this.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Fix entry UR-004, Probe line",
+    "wrong_text": "probes/UR-004/probe.patch`; run: `cargo test --offline -p engine --test ultra_probe_ur_004 -- --nocapture --test-threads=1`.",
+    "correct_text": "probes/UR-004/probe.patch`; run: `cargo test --offline -p engine --test ultra_probe_ur_004 -- --nocapture --test-threads=1` and `cargo test --offline -p store --test ultra_probe_ur_004 -- --nocapture --test-threads=1`.",
+    "reason": "probe.patch adds two test files, crates/engine/tests/ultra_probe_ur_004.rs and crates/store/tests/ultra_probe_ur_004.rs. probe-run-store.log shows that the store test fails at HEAD. The synthesis probe command also runs 'same with -p store --test ultra_probe_ur_004'.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 2.1, scope table, Rust workspace row",
+    "wrong_text": "168 files, 99,502 lines",
+    "correct_text": "174 files, 99,502 lines",
+    "reason": "git ls-tree of 57c30b3 has 174 .rs files under crates/: 134 in src, 36 in tests and 4 in examples. Together they have exactly 99,502 lines. The row includes src, tests and examples, so 168 does not match the line count.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "How to use this document",
+    "wrong_text": "Every `path:line` citation is a line of HEAD 57c30b3.",
+    "correct_text": "Every `path:line` citation of a tracked file is a line of HEAD 57c30b3, except where the text says that a line moved or names another commit. Citations of untracked files, such as the fault-hook draft and the probe copies, are lines of the working tree on 2026-11-29.",
+    "reason": "The document has 54 citations such as faults.rs:700 and crates/mds/src/faults/state.rs:880. It also cites the untracked scripts/g3_fault_client.py, design/feature-triage.md:440 and the probe copies. None of these files is in HEAD. Some Known fields also cite old lines on purpose, for example 'durable.rs:914-915' and 'runtime.rs:1285 is stale'.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 2.1, paragraph after the scope table",
+    "wrong_text": "The tracked working tree equals HEAD, so every `path:line` in this document is a HEAD line.",
+    "correct_text": "The tracked working tree equals HEAD, so every `path:line` of a tracked file in this document is a HEAD line, except where the text names another commit.",
+    "reason": "The same paragraph then describes the untracked draft. The document cites untracked files 54 times or more (see the How-to problem).",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 1.2, paragraph after the table",
+    "wrong_text": "Probes reproduced 27 of the 29 critical and high issues that got a probe.",
+    "correct_text": "Probes reproduced 27 of the 29 critical and high issues that got a probe agent.",
+    "reason": "Section 7.4 says 'UR-007 and UR-015 have no probe', and both probe folders are empty. So 29 issues got a probe agent, but only 27 have a probe.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 2.2 item 7",
+    "wrong_text": "For each of the 11 critical issues and 18 high issues, a probe agent wrote an offline test in a disposable copy of HEAD under `target-claude-ultra-review/`.",
+    "correct_text": "The orchestrator gave each of the 11 critical issues and 18 high issues to a probe agent. Each probe agent had the task to write an offline test in a disposable copy of HEAD under `target-claude-ultra-review/`.",
+    "reason": "The same item ends with 'The model safety filter stopped the probe agents for UR-007 and UR-015'. synthesis-result.json records UR-007 as not-attempted ('I added no test file') and UR-015 as null. So no test was written for those two.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 2.3, fifth bullet",
+    "wrong_text": "Probes exist for 29 of the 52 critical and high issues, and 27 of them reproduced the issue.",
+    "correct_text": "Probe agents worked on 29 of the 52 critical and high issues. 27 probes exist, and each one reproduced its issue. The model safety filter stopped the probe agents for UR-007 and UR-015.",
+    "reason": "Only 27 probe folders have a probe; probes/UR-007 and probes/UR-015 are empty. Section 7.4 says 'UR-007 and UR-015 have no probe'. The README says 'All 27 probe.patch files'.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 3, paragraph after the strict lint table",
+    "wrong_text": "`too_many_arguments` at `auth_caps.rs:77` (13/7), `auth_caps.rs:216` (8/7) and `server.rs:1049` (8/7); `while_let_loop` at `crates/mds/src/send_fault.rs:89`",
+    "correct_text": "`too_many_arguments` at `auth_caps.rs:77` (13/7), `auth_caps.rs:216` (8/7) and `server.rs:1049` (8/7); `useless_conversion` at `auth_caps.rs:170`; `manual_contains` at `auth_caps.rs:208` and `:226`; `while_let_loop` at `crates/mds/src/send_fault.rs:89`",
+    "reason": "The sentence promises '10 more warnings in rmds' but lists only 7. baseline/clippy_default.log also has clippy::useless_conversion at auth_caps.rs:170:53 and clippy::manual_contains at auth_caps.rs:208:12 and 226:17. git blame puts all three in a3d8655, so the text that follows stays correct.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 7.4 table, UR-004 row",
+    "wrong_text": "| [UR-004](#ur-004) | critical | reproduced | `cargo test --offline -p engine --test ultra_probe_ur_004 -- --nocapture --test-threads=1` |",
+    "correct_text": "| [UR-004](#ur-004) | critical | reproduced | `cargo test --offline -p engine --test ultra_probe_ur_004 -- --nocapture --test-threads=1`; `cargo test --offline -p store --test ultra_probe_ur_004 -- --nocapture --test-threads=1` |",
+    "reason": "The UR-004 probe.patch also adds crates/store/tests/ultra_probe_ur_004.rs. probe-run-store.log shows that it fails at HEAD ('rerun pass -p store --test ultra_probe_ur_004'). The listed command does not run it.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Appendix B, paragraph after the command block",
+    "wrong_text": "It expects a clean export of HEAD in `target-claude-ultra-review/head/`.",
+    "correct_text": "It uses absolute paths under `/mnt/workspace/rust-mds/target-claude-ultra-review/`. It expects a clean export of HEAD in `head/` and an existing `logs/` directory there.",
+    "reason": "baseline.sh sets T=/mnt/workspace/rust-mds/target-claude-ultra-review, runs cd $T/head and writes $L/summary.txt and $L/<name>.log with L=$T/logs. The script does not create logs/, so these writes fail when the directory is missing.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Appendix B, command block",
+    "wrong_text": "# Check every path:line citation of both documents.",
+    "correct_text": "# Check every path:line citation of both documents. Expected: exit 1 with one flag, line 2661 of runtime.rs in fix UR-124, a line of draft commit 6c84f2b.",
+    "reason": "Running check_citations.py on both documents exits 1 with 'runtime.rs:2661: line 2661 beyond 2167 lines'. The ledger calls this a deliberate citation of 6c84f2b, whose runtime.rs has 2,982 lines. A fresh agent sees a failure that no document explains. The correct_text avoids the path:line form, so the checker does not flag the comment.",
+    "severity": "nit"
+   },
+   {
+    "doc": "current/claude-ultra-review/README.md",
+    "location": "Tools table, check_citations.py row",
+    "wrong_text": "the kernel client tree and the locked Cargo registry sources. |",
+    "correct_text": "the kernel client tree and the locked Cargo registry sources. At the current documents it exits 1 with one known flag: line 2661 of `runtime.rs` in fix UR-124 is a line of the draft commit 6c84f2b, not of HEAD. |",
+    "reason": "The last Rebuild step and the README tool row give no expected result, but the checker exits 1 today. Its output is 'resolved: repo 11164, c++ 1244, kernel 282, registry 20; bad: repo 1'. The stored synthesis/render/citations.txt is stale: it reports 'bad: repo 13 (+2 missing paths)'.",
+    "severity": "should-fix"
+   },
+   {
+    "doc": "tool",
+    "location": "current/claude-ultra-review/tools/show.py",
+    "wrong_text": "Usage: show.py UR-NNN [--review|--fix|--row]   (run from the repository root)",
+    "correct_text": "Change the docstring usage to `Usage: show.py UR-NNN [--review|--fix|--row|--probe]   (run from the repository root)`. In main(), exit with the usage text when an option is not one of review, fix, row or probe.",
+    "reason": "The README documents --probe and the code accepts it, but the usage text leaves it out. An unknown option fails silently: `show.py UR-001 --rows` prints nothing and exits 0.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 2.2 item 1 (style: passive voice)",
+    "wrong_text": "A clean `git archive` export of HEAD was built and tested offline in the git-ignored directory `target-claude-ultra-review/` (section 3).",
+    "correct_text": "The orchestrator built and tested a clean `git archive` export of HEAD offline in the git-ignored directory `target-claude-ultra-review/` (section 3).",
+    "reason": "ASD-STE100 requires active voice.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 2.3 first bullet (style: passive voice)",
+    "wrong_text": "The dev cluster on this host was not touched.",
+    "correct_text": "No agent touched the dev cluster on this host.",
+    "reason": "ASD-STE100 requires active voice.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 2.3 third bullet (style: passive voice)",
+    "wrong_text": "The Python modules were not run one by one in isolation.",
+    "correct_text": "The review did not run the Python modules one by one in isolation.",
+    "reason": "ASD-STE100 requires active voice.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 2.3 fourth bullet (style: passive voice)",
+    "wrong_text": "Kernel client code was read only to learn client behaviour.",
+    "correct_text": "The reviewers read the kernel client code only to learn client behaviour.",
+    "reason": "ASD-STE100 requires active voice.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 7.1, paragraph after the table (style: passive voice)",
+    "wrong_text": "No finding was removed.",
+    "correct_text": "Verification removed no finding.",
+    "reason": "ASD-STE100 requires active voice.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 7.5 intro (style: passive voice)",
+    "wrong_text": "Each one is handled by the design, so none is a gap:",
+    "correct_text": "The design handles each one, so none is a gap:",
+    "reason": "ASD-STE100 requires active voice.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 1.5, cephx bullet (style: passive voice)",
+    "wrong_text": "Message signatures are checked when MSG_AUTH is negotiated (section 4.6).",
+    "correct_text": "The messenger checks message signatures when the peers negotiate MSG_AUTH (section 4.6).",
+    "reason": "ASD-STE100 requires active voice.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_review.md",
+    "location": "Section 7.4, paragraph after the table (style: long sentence, several ideas)",
+    "wrong_text": "For UR-015, the trace verifier and the judge confirm it, and the orchestrator read the mechanism: `decide()` finds the existing session only by the claimed address (`crates/msgr/src/v1.rs:107-109`) and never compares the stored `peer_auth` with the new authorizer, and the replace path installs the newcomer's signer and `peer_auth` (`crates/msgr/src/v1.rs:414-422`).",
+    "correct_text": "For UR-015, the trace verifier and the judge confirm it. The orchestrator also read the mechanism. `decide()` finds the existing session only by the claimed address (`crates/msgr/src/v1.rs:107-109`). It never compares the stored `peer_auth` with the new authorizer. The replace path installs the signer and the `peer_auth` of the newcomer (`crates/msgr/src/v1.rs:414-422`).",
+    "reason": "ASD-STE100 requires short sentences with one idea each. This sentence has 48 words and four ideas.",
+    "severity": "nit"
+   },
+   {
+    "doc": "ultra_fix_proposal.md",
+    "location": "Section 2.5, client invariants bullet (style: passive voice)",
+    "wrong_text": "Check `MClientReply::check_invariants_for(&req)` before a reply is sent.",
+    "correct_text": "Call `MClientReply::check_invariants_for(&req)` before you send a reply.",
+    "reason": "ASD-STE100 requires active voice.",
+    "severity": "nit"
+   }
+  ]
+ }
+}

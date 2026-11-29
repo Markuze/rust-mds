@@ -1,0 +1,13 @@
+thread 'ur002_step_cap_update_u64_max_size_does_not_panic' (2500445) panicked at crates/engine/src/engine/mod.rs:1855:23:
+   3: engine::engine::calc_new_max_size
+   4: <engine::engine::retry_charge::Projection<engine::journal::MemJournal>>::control
+             at ./src/engine/retry_charge.rs:974:21
+   5: <engine::engine::Engine<engine::journal::MemJournal>>::projected_retry_charge
+             at ./src/engine/retry_charge.rs:1244:29
+   6: <engine::engine::Engine<engine::journal::MemJournal>>::step::{closure#12}
+             at ./src/engine/step.rs:350:27
+   7: <core::option::Option<&engine::durability::EngineInput>>::map::<engine::engine::retry_charge::Charge, <engine::engine::Engine<engine::journal::MemJournal>>::step::{closure#12}>
+   8: <engine::engine::Engine<engine::journal::MemJournal>>::step
+             at ./src/engine/step.rs:350:14
+thread 'ur002_step_cap_update_u64_max_size_does_not_panic' (2500445) panicked at crates/engine/tests/ultra_probe_ur_002.rs:151:19:
+Engine::step panicked on one MClientCaps: attempt to add with overflow

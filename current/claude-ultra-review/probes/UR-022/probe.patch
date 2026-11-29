@@ -1,0 +1,622 @@
+diff -ruN '--exclude=target' a/crates/engine/tests/ultra_probe_ur_022.rs b/crates/engine/tests/ultra_probe_ur_022.rs
+--- a/crates/engine/tests/ultra_probe_ur_022.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/crates/engine/tests/ultra_probe_ur_022.rs	2026-11-29 04:54:45.489747992 +0000
+@@ -0,0 +1,243 @@
++//! Probe UR-022 (engine half). `Engine::reconnect_chunk` rejects the whole
++//! chunk for one element that C++ `Server::handle_client_reconnect`
++//! tolerates, and for a lock that this engine's own SETFILELOCK granted.
++//! Each test asserts the C++ behaviour: the valid cap of the chunk is
++//! installed.
++mod common;
++use common::*;
++use engine::consts::*;
++use engine::*;
++
++const KEY: SessionKey = SessionKey {
++    client: C1,
++    incarnation: 1,
++};
++
++fn permit() -> Option<RecordPermit> {
++    Some(RecordPermit {
++        max_record_bytes: 1 << 20,
++    })
++}
++
++fn commit(e: &mut Engine<MemJournal>) -> EngineStep {
++    e.journal_mut().commit_all();
++    e.journal_event(JournalEvent::Committed(e.journal().last_seq()))
++}
++
++fn drain(e: &mut Engine<MemJournal>) {
++    for _ in 0..100 {
++        if e.is_quiescent() {
++            return;
++        }
++        if e.uncommitted_records() != 0 {
++            commit(e);
++        } else {
++            e.step(None, permit()).unwrap();
++        }
++    }
++    panic!("drain did not finish");
++}
++
++/// A live engine with one session that holds a cap on the new file `f`.
++fn live_file() -> (Engine<MemJournal>, Ino) {
++    let mut e = Engine::new(config(), MemJournal::manual());
++    e.journal_mut().commit_all();
++    e.journal_event(JournalEvent::Committed(1));
++    e.install_session_key(KEY).unwrap();
++    let create = EngineInput::Request {
++        key: KEY,
++        request: Request::new(
++            1,
++            Op::Create {
++                path: FilePath::child(ROOT, "f"),
++                flags: CEPH_O_CREAT | CEPH_O_RDWR,
++                mode: 0o644,
++                layout: LayoutOverride::default(),
++                xattrs: XattrMap::new(),
++                ino: 0,
++            },
++        ),
++    };
++    e.step(Some(create), permit()).unwrap();
++    let s = commit(&mut e);
++    let f = reply_for(&s.effects, C1, 1)
++        .unwrap()
++        .target
++        .as_ref()
++        .unwrap()
++        .ino;
++    drain(&mut e);
++    (e, f)
++}
++
++/// The successor engine: the checkpoint restored into the reconnect phase.
++fn successor(e: &Engine<MemJournal>) -> Engine<MemJournal> {
++    let checkpoint = e.checkpoint().unwrap();
++    Engine::restore(
++        config(),
++        MemJournal::at_seq(checkpoint.covered_seq, false),
++        checkpoint,
++    )
++    .unwrap()
++}
++
++fn valid_cap(e: &Engine<MemJournal>, f: Ino) -> ReconnectCap {
++    let cap = e.cap(f, C1).unwrap();
++    ReconnectCap {
++        ino: f,
++        cap_id: cap.cap_id,
++        wanted: cap.wanted(),
++        issued: cap.issued(),
++        realm: ROOT,
++        snap_follows: 0,
++        fcntl_locks: vec![],
++        flock_locks: vec![],
++    }
++}
++
++#[test]
++fn ur022_engine_cap_on_unknown_inode_rejects_the_whole_chunk() {
++    let (live, f) = live_file();
++    let cap = valid_cap(&live, f);
++    let mut e = successor(&live);
++    let mut unknown = cap.clone();
++    unknown.ino = f + 100;
++    unknown.cap_id = cap.cap_id + 1;
++    let result = e.reconnect_chunk(KEY, &[cap.clone(), unknown], &[], false);
++    eprintln!(
++        "UR-022 engine unknown-inode cap: {result:?}; valid cap installed: {}",
++        e.cap(f, C1).is_some()
++    );
++    assert!(
++        result.is_ok(),
++        "C++ skips a cap on an unknown inode (Server.cc:1753); got {result:?}"
++    );
++    assert_eq!(e.cap(f, C1).map(|c| c.cap_id), Some(cap.cap_id));
++}
++
++#[test]
++fn ur022_engine_unknown_realm_rejects_the_whole_chunk() {
++    let (live, f) = live_file();
++    let cap = valid_cap(&live, f);
++    let mut e = successor(&live);
++    let realm = ReconnectRealm {
++        ino: f + 200,
++        seq: 1,
++        parent: ROOT,
++    };
++    let result = e.reconnect_chunk(KEY, std::slice::from_ref(&cap), &[realm], false);
++    eprintln!(
++        "UR-022 engine unknown realm: {result:?}; valid cap installed: {}",
++        e.cap(f, C1).is_some()
++    );
++    assert!(
++        result.is_ok(),
++        "C++ records an unknown realm (Server.cc:1705-1722); got {result:?}"
++    );
++    assert_eq!(e.cap(f, C1).map(|c| c.cap_id), Some(cap.cap_id));
++}
++
++#[test]
++fn ur022_engine_reconnect_rejects_a_lock_that_setfilelock_granted() {
++    let (mut live, f) = live_file();
++    // libcephfs ceph_ll_setlk with l_start 200 and l_len -100 (POSIX: bytes
++    // 100..199). Client::_do_filelock (src/client/Client.cc:13783-13784)
++    // copies l_len unchanged, so the wire length is 2^64 - 100.
++    let set = EngineInput::Request {
++        key: KEY,
++        request: Request::new(
++            2,
++            Op::SetFileLock {
++                path: FilePath::ino(f),
++                lock: FileLockArgs {
++                    rule: CEPH_LOCK_FCNTL,
++                    ltype: CEPH_LOCK_EXCL,
++                    owner: (1 << 63) | 77,
++                    pid: 0,
++                    start: 200,
++                    length: (-100i64) as u64,
++                    wait: false,
++                },
++            },
++        ),
++    };
++    let mut effects = live.step(Some(set), permit()).unwrap().effects;
++    for _ in 0..8 {
++        if reply_for(&effects, C1, 2).is_some() {
++            break;
++        }
++        if live.uncommitted_records() != 0 {
++            effects.extend(commit(&mut live).effects);
++        } else {
++            effects.extend(live.step(None, permit()).unwrap().effects);
++        }
++    }
++    let granted = reply_for(&effects, C1, 2).expect("SETFILELOCK reply").result;
++    drain(&mut live);
++    let held = live.file_locks(f, false);
++    eprintln!("UR-022 engine SETFILELOCK result {granted}; held {held:?}");
++    assert_eq!(granted, 0, "precondition: SETFILELOCK grants the range");
++    assert_eq!(held.len(), 1, "precondition: the engine holds the lock");
++    let mut cap = valid_cap(&live, f);
++    cap.fcntl_locks = held.clone();
++    // Lock state is not journaled. The client resends it at reconnect.
++    let mut e = successor(&live);
++    let result = e.reconnect_chunk(KEY, std::slice::from_ref(&cap), &[], false);
++    eprintln!(
++        "UR-022 engine reconnect of the granted lock: {result:?}; locks after: {}",
++        e.file_locks(f, false).len()
++    );
++    assert!(
++        result.is_ok(),
++        "reconnect must accept a lock that SETFILELOCK granted; got {result:?}"
++    );
++    assert_eq!(e.file_locks(f, false), held);
++}
++
++/// Control: the same harness with only the valid cap and a bounded lock.
++/// It passes at HEAD, so the failures above come from the one invalid element.
++#[test]
++fn ur022_engine_control_valid_chunk_installs_cap_and_lock() {
++    let (live, f) = live_file();
++    let mut cap = valid_cap(&live, f);
++    cap.fcntl_locks = vec![engine::filelock::FileLock {
++        start: 200,
++        length: 100,
++        client: C1,
++        owner: (1 << 63) | 77,
++        pid: 0,
++        ltype: CEPH_LOCK_EXCL,
++    }];
++    let mut e = successor(&live);
++    let result = e.reconnect_chunk(KEY, std::slice::from_ref(&cap), &[], false);
++    eprintln!("UR-022 engine control: {result:?}");
++    assert!(result.is_ok(), "control: {result:?}");
++    assert_eq!(e.cap(f, C1).map(|c| c.cap_id), Some(cap.cap_id));
++    assert_eq!(e.file_locks(f, false).len(), 1);
++}
++
++/// Boundary note: start 1 with length u64::MAX does not overflow
++/// (1 + (u64::MAX - 1) == u64::MAX), so HEAD accepts it. The reject needs
++/// start >= 2 with that length; for a POSIX l_len of -n it needs l_start > n.
++#[test]
++fn ur022_engine_boundary_start1_length_max_is_accepted() {
++    let (live, f) = live_file();
++    let mut cap = valid_cap(&live, f);
++    let lock = |start| engine::filelock::FileLock {
++        start,
++        length: u64::MAX,
++        client: C1,
++        owner: (1 << 63) | 77,
++        pid: 0,
++        ltype: CEPH_LOCK_EXCL,
++    };
++    cap.fcntl_locks = vec![lock(1)];
++    let mut e = successor(&live);
++    let one = e.reconnect_chunk(KEY, std::slice::from_ref(&cap), &[], true);
++    e.reset_reconnect(KEY).unwrap();
++    cap.fcntl_locks = vec![lock(2)];
++    let two = e.reconnect_chunk(KEY, std::slice::from_ref(&cap), &[], true);
++    eprintln!("UR-022 engine boundary: start 1 -> {one:?}; start 2 -> {two:?}");
++    assert!(one.is_ok(), "start 1: {one:?}");
++    assert!(two.is_err(), "start 2: {two:?}");
++}
+diff -ruN '--exclude=target' a/crates/mds/src/server/runtime/tests/ultra_probe_ur_022.rs b/crates/mds/src/server/runtime/tests/ultra_probe_ur_022.rs
+--- a/crates/mds/src/server/runtime/tests/ultra_probe_ur_022.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/crates/mds/src/server/runtime/tests/ultra_probe_ur_022.rs	2026-11-29 04:53:46.997804106 +0000
+@@ -0,0 +1,360 @@
++//! Probe UR-022 (daemon half). One invalid element of a final reconnect
++//! chunk stops the whole rank. Every successor loads the same durable state,
++//! the client sends the same reconnect, and the successor stops again.
++//!
++//! Each test asserts the C++ behaviour. `Server::handle_client_reconnect`
++//! (src/mds/Server.cc:1705-1722) records an unknown realm, sends a cap on an
++//! unknown inode to `rejoin_recovered_caps` (Server.cc:1753), and
++//! `Server::recover_filelocks` (Server.cc:1945-1965) inserts locks without a
++//! type or range check. The rank stays up and installs the valid cap.
++
++use super::*;
++
++/// The durable input of a successor: the predecessor's checkpoint and its
++/// session rows. A rank that fail-stops in reconnect appends no record.
++struct Durable {
++    state: engine::EngineCheckpoint,
++    rows: Vec<SessionRecord>,
++    owner: OwnerToken,
++    next_incarnation: u64,
++}
++
++fn durable(f: &Fixture) -> Durable {
++    Durable {
++        state: f.server.engine.checkpoint().unwrap(),
++        rows: f.server.runtime.as_ref().unwrap().rows.values().cloned().collect(),
++        owner: f.server.owner(),
++        next_incarnation: f.next_incarnation,
++    }
++}
++
++/// `Fixture::cold_restore` from saved durable state. A failed engine refuses
++/// `checkpoint()`, so the successor cannot read it from the failed server.
++fn successor(f: &mut Fixture, d: &Durable) {
++    let config = EngineConfig::default();
++    let rank = store::RankOwner {
++        rank: 0,
++        incarnation: d.owner.incarnation,
++        gid: d.owner.gid,
++    };
++    let loaded = Loaded {
++        identity: store::StoreIdentity {
++            cluster_fsid: [7; 16],
++            filesystem_id: 3,
++            metadata_pool: 6,
++        },
++        owner: d.owner,
++        tail: d.state.covered_seq,
++        checkpoint: store::CheckpointDescriptor {
++            generation: 1,
++            covered_seq: d.state.covered_seq,
++            manifest_name: "ur-022".into(),
++            manifest_checksum: 0,
++        },
++        state: d.state.clone(),
++        records: vec![],
++        sessions: store::RankSessionState {
++            control: store::SessionsInspection {
++                required_semantics: engine::RecoverySemantics::RetainedTargets3,
++                owner: rank,
++                writer: store::WriterIdentity {
++                    rank_owner: rank,
++                    addresses: EntityAddrVec(vec![Peer::new(1).addr]),
++                },
++                predecessor: None,
++                revision: 1,
++                next_incarnation: d.next_incarnation,
++            },
++            records: d.rows.clone(),
++        },
++        initial_range: config.ino_lease,
++        barrier: 9,
++    };
++    f.initial_trim = loaded.tail;
++    let (tx, commands) = mpsc::channel(4096);
++    f.server = Server::from_loaded(
++        "a".into(),
++        2,
++        1,
++        loaded,
++        config,
++        &store::Limits::default(),
++        tx,
++        1,
++        16,
++        Duration::from_secs(30),
++    )
++    .unwrap();
++    f.sessions = SessionMap::default();
++    f.commands = commands;
++    f.drain();
++    assert!(!f.server.try_finish_recovery(&mut f.sessions));
++    f.server
++        .confirm_reconnect(Instant::now(), Duration::from_secs(45));
++}
++
++#[derive(Debug)]
++#[allow(dead_code)]
++struct Outcome {
++    fatal: Option<String>,
++    engine_failure: Option<engine::JournalError>,
++    valid_cap_installed: bool,
++    fcntl_locks: usize,
++    gather_len: usize,
++    writes_after_attach: Vec<&'static str>,
++}
++
++/// One successor generation. The client reconnects on a new connection, the
++/// silent durable attachment completes, and the runtime applies the chunk.
++fn generation(
++    f: &mut Fixture,
++    d: &mut Durable,
++    nonce: u32,
++    ino: u64,
++    msg: &proto::MClientReconnect,
++) -> Outcome {
++    successor(f, d);
++    let peer = Peer::new(nonce);
++    f.send(42, &peer, msg.clone());
++    let attach = f.commands.try_recv().expect("silent durable attachment");
++    let CommandKind::Open(identity) = attach.kind else {
++        panic!("expected attachment");
++    };
++    let key = f.durable_keys[&42];
++    f.server.on_storage_event(
++        &mut f.sessions,
++        attach.owner,
++        attach.operation,
++        EventKind::Opened(SessionRecord {
++            key,
++            identity,
++            lifecycle: SessionLifecycle::Open,
++            cleanup_seq: None,
++        }),
++    );
++    for _ in 0..8 {
++        f.server.pump(&mut f.sessions, 32);
++    }
++    let mut writes_after_attach = Vec::new();
++    while let Ok(command) = f.commands.try_recv() {
++        writes_after_attach.push(match command.kind {
++            CommandKind::Append { .. } => "Append",
++            CommandKind::TrimInitial => "TrimInitial",
++            CommandKind::Open(_) => "Open",
++            CommandKind::Closing(_) => "Closing",
++            CommandKind::Closed { .. } => "Closed",
++            CommandKind::Checkpoint(_) => "Checkpoint",
++        });
++    }
++    // The store keeps the attachment row. The next successor loads it.
++    d.rows = f
++        .server
++        .runtime
++        .as_ref()
++        .unwrap()
++        .rows
++        .values()
++        .cloned()
++        .collect();
++    Outcome {
++        fatal: f.server.fatal_error().map(str::to_owned),
++        engine_failure: f.server.engine.failure(),
++        valid_cap_installed: f.server.engine.cap(ino, 42).is_some(),
++        fcntl_locks: f.server.engine.file_locks(ino, false).len(),
++        gather_len: f.server.gather_len(),
++        writes_after_attach,
++    }
++}
++
++/// Client 42 holds a cap on a new regular file.
++fn file_with_cap() -> (Fixture, Peer, u64, u64) {
++    let mut f = Fixture::new();
++    let old = Peer::new(10);
++    f.open(42, &old);
++    let ino = f.create(42, &old);
++    let cap_id = f.server.engine.cap(ino, 42).unwrap().cap_id;
++    (f, old, ino, cap_id)
++}
++
++/// A final v5 chunk with the valid cap and the root realm.
++fn final_chunk(ino: u64, cap_id: u64) -> proto::MClientReconnect {
++    proto::MClientReconnect {
++        caps: [(
++            ino,
++            proto::CapReconnect {
++                cap_id,
++                wanted: 0x181,
++                issued: 0x181,
++                snaprealm: 1,
++                ..Default::default()
++            },
++        )]
++        .into(),
++        realms: vec![proto::SnaprealmReconnect {
++            ino: 1,
++            seq: 1,
++            parent: 0,
++        }],
++        more: false,
++        version: 5,
++    }
++}
++
++/// Three successors load the same durable state and receive the same
++/// reconnect. Each one must stay up and install the valid cap.
++fn three_successors(
++    label: &str,
++    f: &mut Fixture,
++    d: &mut Durable,
++    ino: u64,
++    msg: &proto::MClientReconnect,
++    fcntl_locks: usize,
++) {
++    let outcomes: Vec<Outcome> = (0..3u32)
++        .map(|n| generation(f, d, 20 + n, ino, msg))
++        .collect();
++    for (n, o) in outcomes.iter().enumerate() {
++        eprintln!("UR-022 {label}: successor {}: {o:?}", n + 1);
++    }
++    for (n, o) in outcomes.iter().enumerate() {
++        assert!(
++            o.fatal.is_none()
++                && o.valid_cap_installed
++                && o.fcntl_locks == fcntl_locks
++                && o.gather_len == 0,
++            "UR-022 {label}: successor {} of 3: one invalid reconnect element must not \
++             stop the rank; outcome {o:?}",
++            n + 1
++        );
++    }
++}
++
++#[test]
++fn ur022_cap_on_unknown_inode_stops_every_successor() {
++    let (mut f, _old, ino, cap_id) = file_with_cap();
++    let mut d = durable(&f);
++    let mut msg = final_chunk(ino, cap_id);
++    // One extra cap on an inode the rank does not have (a stale or crafted
++    // client). C++ hands it to rejoin_recovered_caps and keeps the rank up.
++    msg.caps.insert(
++        ino + 100,
++        proto::CapReconnect {
++            cap_id: cap_id + 1,
++            wanted: 0x181,
++            issued: 0x181,
++            snaprealm: 1,
++            ..Default::default()
++        },
++    );
++    three_successors("unknown-inode cap", &mut f, &mut d, ino, &msg, 0);
++}
++
++#[test]
++fn ur022_unknown_realm_stops_every_successor() {
++    let (mut f, _old, ino, cap_id) = file_with_cap();
++    let mut d = durable(&f);
++    let mut msg = final_chunk(ino, cap_id);
++    // A realm whose root inode the rank does not have, for example a quota or
++    // subvolume root purged while this client still lists it. C++ records it
++    // with add_reconnected_snaprealm (Server.cc:1705-1722).
++    msg.realms.push(proto::SnaprealmReconnect {
++        ino: ino + 200,
++        seq: 1,
++        parent: 1,
++    });
++    three_successors("unknown realm", &mut f, &mut d, ino, &msg, 0);
++}
++
++#[test]
++fn ur022_lock_granted_by_setfilelock_stops_every_successor() {
++    let (mut f, old, ino, cap_id) = file_with_cap();
++    // libcephfs ceph_ll_setlk with l_start 200 and l_len -100 (POSIX: bytes
++    // 100..199). Client::_do_filelock (src/client/Client.cc:13783-13784)
++    // copies l_len unchanged, so the wire length is 2^64 - 100.
++    let length = (-100i64) as u64;
++    let owner = (1u64 << 63) | 77;
++    let mut lock = proto::MClientRequest::new(2, MdsOp::SETFILELOCK);
++    lock.path = WireFilePath::new(ino, "");
++    lock.head.args = proto::request::FilelockArgs {
++        rule: proto::types::filelock::RULE_FCNTL,
++        lock_type: proto::types::filelock::EXCL,
++        owner,
++        pid: 0,
++        start: 200,
++        length,
++        wait: 0,
++    }
++    .to_args();
++    f.send(42, &old, lock);
++    f.drain();
++    let reply = old
++        .output
++        .lock()
++        .unwrap()
++        .iter()
++        .filter(|raw| raw.msg_type == proto::msg_type::CLIENT_REPLY)
++        .map(|raw| MClientReply::from_raw(raw.clone()).unwrap())
++        .find(|reply| reply.tid == 2)
++        .expect("SETFILELOCK reply");
++    let held = f.server.engine.file_locks(ino, false);
++    eprintln!(
++        "UR-022 granted lock: SETFILELOCK result {} held {held:?}",
++        reply.result
++    );
++    assert_eq!(reply.result, 0, "precondition: SETFILELOCK grants the range");
++    assert_eq!(held.len(), 1, "precondition: the rank holds the lock");
++    let mut d = durable(&f);
++    let mut msg = final_chunk(ino, cap_id);
++    // At reconnect the client resends the lock that the rank granted.
++    msg.caps.get_mut(&ino).unwrap().flockbl = proto::FlockState {
++        fcntl: vec![proto::FileLock {
++            start: 200,
++            length,
++            client: 42,
++            owner,
++            pid: 0,
++            lock_type: proto::types::filelock::EXCL,
++        }],
++        flock: vec![],
++    }
++    .encode();
++    three_successors("granted lock", &mut f, &mut d, ino, &msg, 1);
++}
++
++/// Control: the same harness with only valid elements and a bounded lock.
++/// It passes at HEAD, so the failures above come from the one invalid element.
++#[test]
++fn ur022_control_valid_chunk_completes_in_every_successor() {
++    let (mut f, old, ino, cap_id) = file_with_cap();
++    let owner = (1u64 << 63) | 77;
++    let mut lock = proto::MClientRequest::new(2, MdsOp::SETFILELOCK);
++    lock.path = WireFilePath::new(ino, "");
++    lock.head.args = proto::request::FilelockArgs {
++        rule: proto::types::filelock::RULE_FCNTL,
++        lock_type: proto::types::filelock::EXCL,
++        owner,
++        pid: 0,
++        start: 200,
++        length: 100,
++        wait: 0,
++    }
++    .to_args();
++    f.send(42, &old, lock);
++    f.drain();
++    assert_eq!(f.server.engine.file_locks(ino, false).len(), 1);
++    let mut d = durable(&f);
++    let mut msg = final_chunk(ino, cap_id);
++    msg.caps.get_mut(&ino).unwrap().flockbl = proto::FlockState {
++        fcntl: vec![proto::FileLock {
++            start: 200,
++            length: 100,
++            client: 42,
++            owner,
++            pid: 0,
++            lock_type: proto::types::filelock::EXCL,
++        }],
++        flock: vec![],
++    }
++    .encode();
++    three_successors("control", &mut f, &mut d, ino, &msg, 1);
++}
+diff -ruN '--exclude=target' a/crates/mds/src/server/runtime/tests.rs b/crates/mds/src/server/runtime/tests.rs
+--- a/crates/mds/src/server/runtime/tests.rs	2026-11-16 17:00:09.000000000 +0000
++++ b/crates/mds/src/server/runtime/tests.rs	2026-11-29 04:52:09.802227080 +0000
+@@ -4,6 +4,7 @@
+ mod d5;
+ mod d6;
+ mod recovery;
++mod ultra_probe_ur_022;
+ 
+ use super::*;
+ use crate::persistence::EventKind;

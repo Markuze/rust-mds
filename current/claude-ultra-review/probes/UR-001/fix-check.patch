@@ -1,0 +1,15 @@
+--- a/crates/engine/src/engine/durable.rs	2026-11-16 17:00:09.000000000 +0000
++++ b/crates/engine/src/engine/durable.rs	2026-11-29 04:46:43.843148358 +0000
+@@ -914,8 +914,10 @@
+                 let Some(i) = self.inodes.get_mut(&ino) else {
+                     return;
+                 };
+-                i.core.size = size;
+-                i.core.mtime = mtime;
++                if size > 0 {
++                    i.core.size = i.core.size.max(size);
++                    i.core.mtime = i.core.mtime.max(mtime);
++                }
+                 i.core.max_size_ever = i.core.max_size_ever.max(bound);
+                 i.core
+                     .client_ranges

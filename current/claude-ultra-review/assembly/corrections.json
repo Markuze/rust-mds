@@ -1,0 +1,856 @@
+[
+ {
+  "doc": "ultra_review.md",
+  "old": "retry.rs:425-485",
+  "new": "retry.rs:425-481",
+  "count": 1,
+  "reason": "range end past EOF (481 lines)"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "retry_charge.rs:1260-1290",
+  "new": "retry_charge.rs:1260-1287",
+  "count": 1,
+  "reason": "range end past EOF (1287 lines)"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "client.rs:494-600",
+  "new": "client.rs:494-594",
+  "count": 1,
+  "reason": "range end past EOF (594 lines)"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "durable.rs:860-935",
+  "new": "durable.rs:860-934",
+  "count": 1,
+  "reason": "range end past EOF (934 lines)"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "fails at crates/msgr/tests/ultra_probe_ur_014.rs:225",
+  "new": "fails at current/claude-ultra-review/probes/UR-014/crates/msgr/tests/ultra_probe_ur_014.rs:225",
+  "count": 1,
+  "reason": "probe file exists only in the probe copy"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "fails at crates/mds/src/ultra_probe_ur_014.rs:182",
+  "new": "fails at current/claude-ultra-review/probes/UR-014/crates/mds/src/ultra_probe_ur_014.rs:182",
+  "count": 1,
+  "reason": "probe file exists only in the probe copy"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "retry.rs:425-485",
+  "new": "retry.rs:425-481",
+  "count": 2,
+  "reason": "range end past EOF (481 lines)"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "test_g0_xattrs.rs:591-631",
+  "new": "test_g0_xattrs.rs:591-630",
+  "count": 1,
+  "reason": "range end past EOF (630 lines)"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "retry_wake_tests.rs:199-360",
+  "new": "retry_wake_tests.rs:199-352",
+  "count": 1,
+  "reason": "range end past EOF (352 lines)"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "record.rs:1198-1220",
+  "new": "record.rs:1198-1219",
+  "count": 2,
+  "reason": "range end past EOF (1219 lines)"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "probe UR-011: ultra_probe_ur_011_ack_frame_u64_max, ultra_probe_ur_011_seq_handshake_u64_max and ultra_probe_ur_011_connect_seq_u32_max in crates/msgr/src/tests.rs (current/claude-ultra-review/probes/UR-011/probe.diff).",
+  "new": "probe UR-011: ack_u64_max_on_idle_session_then_one_message, seq_handshake_acked_u64_max_then_one_message and reconnect_with_connect_seq_u32_max in crates/msgr/tests/ultra_probe_ur_011.rs (current/claude-ultra-review/probes/UR-011/probe.diff).",
+  "count": 1,
+  "reason": "document review UR-011: probe.patch and probe.diff add only crates/msgr/tests/ultra_probe_ur_011.rs, with these three #[tokio::test] functions; probe-run.log reports them. The ultra_probe_ur_011_* names exist only in the stale tests.rs copy of the earlier 04:58 attempt (review probe correction 8)."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "In the release profile the ACK case still fails (the client reads seq 0, not 1).",
+  "new": "With overflow checks off, all three probe tests pass (probe-run-overflow-checks-off.log). The probe checks only task panics and accessor results, and the client reads MSG seq 0 in the ACK and SEQ cases. To check the C++ ACK rule, add an assertion that the ACK case reads seq 1.",
+  "count": 1,
+  "reason": "document review UR-011: probe-run-overflow-checks-off.log: 'test result: ok. 3 passed' and '[ack] client socket after the server queued one message: Ok(Msg { seq: 0 })'. The release failure 'expected seq 1 or a clean fault, client got seq Some(0)' in probe-run-release.log comes from the earlier tests.rs attempt, whose ACK "
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "handle_seq (2619)",
+  "new": "handle_seq (2620)",
+  "count": 1,
+  "reason": "document review UR-011: /home/ubuntu/ceph/src/msg/async/ProtocolV1.cc:2620 is `out_seq = discard_requeued_up_to(out_seq, newly_acked_seq);` in handle_seq; line 2619 is the `<< dendl;` of the log statement."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "used at 1783 and 2619)",
+  "new": "used at 1783 and 2620)",
+  "count": 1,
+  "reason": "document review UR-011: ProtocolV1.cc:1783 (handle_ack_seq) and ProtocolV1.cc:2620 (handle_seq) assign discard_requeued_up_to; 2619 is a log line."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "probe UR-012 (runs in parallel; evidence will be in current/claude-ultra-review/probes/UR-012/).",
+  "new": "probe UR-012 (crates/msgr/tests/ultra_probe_ur_012.rs; current/claude-ultra-review/probes/UR-012/probe-run.log): at HEAD ur012_replace_cancelled_in_seq_read_latches_session and ur012_new_cancelled_first_accept_latches_peer fail with only RETRY_GLOBAL replies, and the control ur012_control_completed_reconnect_reattaches passes.",
+  "count": 1,
+  "reason": "document review UR-012: The probe exists and ran: probe.patch adds these three tests, probe-run.log shows 1 passed and 2 failed, repeat-runs.log shows 5 identical runs. The entry's own Probe line says reproduced at HEAD."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "Their error arms call conn.fault(sgen), but the listener runs the whole accept() under tokio::time::timeout",
+  "new": "The reply-write and acked-seq-read error arms call conn.fault(sgen), and the Accepted send discards its result. But the listener runs the whole accept() under tokio::time::timeout",
+  "count": 1,
+  "reason": "document review UR-012: v1.rs:446-448 and v1.rs:465-469 call conn.fault(sgen); v1.rs:457-462 is `let _ = conn.events.send(Event::Accepted { .. }).await;` with no fault arm."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "The MDS never applies the flush and never sends FLUSH_ACK, so fsync() on A blocks until the session is evicted.",
+  "new": "The MDS never applies the flush and never sends FLUSH_ACK. sync() and syncfs() on A then wait for that flush until a later flush of the inode is acknowledged or the session is evicted (ceph_mdsc_sync, fs/ceph/mds_client.c:6742-6771). fsync() waits only when the flush carries dirty bits outside CEPH_CAP_ANY_FILE_WR (Fw, Fb, Fx), for example Ax or Xx (fs/ceph/caps.c:2547-2551).",
+  "count": 1,
+  "reason": "document review UR-013: Kernel (read only): ceph_fsync waits on caps_are_flushed only if `dirty & ~CEPH_CAP_ANY_FILE_WR` (caps.c:2547-2556); try_flush_caps returns the flushing set (caps.c:2366-2372); CEPH_CAP_ANY_FILE_WR is Fw|Fb|Fx (ceph_fs.h:727-728). ceph_mdsc_sync calls wait_caps_flush for last_cap_flush_tid (mds_clie"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "If B claims the MDS host IP with nonce 0, or the MDS's exact address, check_blocklists bails at daemon.rs:1118 and the rank stops; a respawn on the same host fails until the entry expires.",
+  "new": "If B claims the MDS host IP with nonce 0, or the MDS's exact address, check_blocklists bails at daemon.rs:1118 and the rank stops. After the nonce-0 claim, a respawn on the same host also fails until the entry expires, because the entry fences the whole IP. After an exact-address claim, a respawn binds a new random nonce (messenger.rs:183-190) and is not fenced.",
+  "count": 1,
+  "reason": "document review UR-014: daemon.rs:150-153 binds through Messenger::bind, and messenger.rs:183-190 draws a random non-zero nonce per process. osdmap.rs:1048-1057 matches the exact address or, after setting port 0 and nonce 0, a whole-IP entry, so an exact entry with the old nonce does not match the new address."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "the self-fence ends in a bail and an external respawn on the same host fails until the entry expires (1 h by default)",
+  "new": "the self-fence ends in a bail; after a nonce-0 claim of the MDS IP an external respawn on the same host fails until the entry expires (1 h by default), while after an exact-address claim the respawn's new nonce is not fenced",
+  "count": 1,
+  "reason": "document review UR-014: Same as above: messenger.rs:183-190 random nonce per process; osdmap.rs:1048-1057 exact or whole-IP (port 0, nonce 0) match only."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "the beacon puts the address only into sys_info (crates/monc/src/beacon.rs:181-184, crates/mds/src/daemon.rs:232), which the monitor ignores.",
+  "new": "the beacon puts the address only into sys_info (crates/monc/src/beacon.rs:181-184, crates/mds/src/daemon.rs:232). The monitor stores sys_info only as daemon metadata (MDSMonitor.cc:736) and never takes the map address from it.",
+  "count": 1,
+  "reason": "document review UR-016: MDSMonitor::prepare_beacon calls update_metadata(m->get_global_id(), m->get_sys_info()) at BOOT (MDSMonitor.cc:736), which stores pending_metadata (MDSMonitor.cc:1994-2006); the address comes from m->get_orig_source_addrs() (MDSMonitor.cc:640)."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "No engine test feeds a result below the recorded size or mtime. Every Recovered case starts at recorded size 0 or at an equal size, so the suite cannot detect the defect.",
+  "new": "No engine test applies a result below the recorded size, and no engine test checks mtime after a completion. Every applied Recovered case starts at recorded size 0 or at an equal size. recovery_recalls_remaining_writer_and_accepts_its_dirty_ack applies mtime 0 below the recorded creation mtime (test_g2_durability.rs:1164-1166) and checks only job retirement. The daemon test g2_fault_lifecycle_partial_io_retry asserts the probed mtime 42 over the later creation mtime (crates/mds/src/daemon/tests/faults.rs:542), so it encodes the defect. The suite therefore cannot detect the defect.",
+  "count": 1,
+  "reason": "document review UR-001: test_g2_durability.rs:1077-1171 creates f through the Fs harness (stamps 2000+n, tests/common/mod.rs:59-62); its FLUSH with mtime 0 does not lower mtime (client_caps.rs:276-279); Recovered{4096, ZERO} retires the job. faults.rs:348-542 creates the file through dispatch_client_raw with a zero stamp t"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "crates/mds/src/server/runtime/tests.rs:448-454 and 972-978, crates/mds/src/daemon/tests/faults.rs:636-650.",
+  "new": "crates/mds/src/server/runtime/tests.rs:448-454 and 972-978, crates/mds/src/daemon/tests/faults.rs:636-650. One daemon test must change: g2_fault_lifecycle_partial_io_retry (probe kind, crates/mds/src/daemon/tests/faults.rs:534-542) asserts mtime 42, the newest object mtime, but the file's creation mtime comes from now_ts() and is later. After the fix the inode keeps its creation mtime, as C++ does, so assert that value instead.",
+  "count": 1,
+  "reason": "document review UR-001: faults.rs:542 `assert_eq!(inode.mtime, engine::Timestamp::new(42, 0));` after a RecoverSize completion on a file created with stamp now_ts() (SystemTime::now, server.rs:211-216; InodeCore::new sets mtime = stamp, inode.rs:94-95). With the max rule, mtime = max(creation, 42) = creation, so cargo test"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "`crates/mds/src/rados.rs`, `crates/engine/tests/test_g2_durability.rs`, `design/persistence-contract.md`",
+  "new": "`crates/mds/src/rados.rs`, `crates/engine/tests/test_g2_durability.rs`, `crates/mds/src/daemon/tests/faults.rs`, `design/persistence-contract.md`",
+  "count": 1,
+  "reason": "document review UR-001: The fix must update the mtime assertion at crates/mds/src/daemon/tests/faults.rs:542 (see the regression-test correction)."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "Sizes at or above 2^63, or ancestor sums above i64::MAX, therefore panic in debug.",
+  "new": "`size as i64` turns a size at or above 2^63 into a negative rbytes without a panic. In debug the delta at ops_ns.rs:87 panics when it leaves the i64 range, for example size 2^63 over an old size above 0. Rstat::add panics when an ancestor sum leaves the i64 range, for example size 2^63-1 beside 1 byte, or when an unlink computes `-1 * i64::MIN`.",
+  "count": 1,
+  "reason": "document review UR-002: ops_ns.rs:75 `i.core.size as i64`, ops_ns.rs:87 `new.rbytes - old.rbytes`, types.rs:161. probe-run.log: SETATTR 2^63 on an empty file commits with root rbytes -9223372036854775808 and no panic; the populated-tree variant reaches root rbytes -9223372036854771712 without a panic; the panics are at typ"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "Adoption needs the 'p' flag, and mgr/volumes normally flags empty directories.",
+  "new": "Adoption needs the 'p' flag. mgr/volumes v2 flags a new subvolume directory when it holds only the new <uuid> directory (src/pybind/mgr/volumes/fs/operations/versions/subvolume_v2.py:171-172), far below the cliff.",
+  "count": 1,
+  "reason": "document review UR-017: subvolume_v2.py:171-172 runs fs.mkdirs(base_path/<uuid>) and then mark_subvolume() on base_path, so the flagged directory already has one child. design/minimum-feature-set.md:532 says 'mgr/volumes v2 may flag a non-empty directory'. Only v1 (subvolume_v1.py:65-69) flags the empty <uuid> directory."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "the fatal text at runtime.rs:746 names rmds_max_record_bytes",
+  "new": "the fatal text at runtime.rs:747 names rmds_max_record_bytes",
+  "count": 1,
+  "reason": "document review UR-017: crates/mds/src/server/runtime.rs:746 is `r.terminal_write = self.engine.journal_mut().take_write();`. The fatal text `self.fail_runtime(error, format!(\"engine failure: {error:?}\"))` is at line 747."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "stalls every tenant on the rank for the whole probe, or until a remaining writer acknowledges its revoke.",
+  "new": "stalls every tenant on the rank until any remaining writer acknowledges its revoke and the probe completes.",
+  "count": 1,
+  "reason": "document review UR-018: probes/UR-018/probe-run.log: 'after C2 ack: pending_jobs()=1, C3 GETATTR /b reply=None', then 'after LifecycleCompleted: C3 GETATTR /b reply=Some(0)'. The gate at mod.rs:823-830 holds while any RecoverSize job exists, and the job leaves only when its completion commits. The entry's own probe correct"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "HEAD parks GETATTR /b until C2 acknowledges.",
+  "new": "HEAD parks GETATTR /b until C2 acknowledges and the probe completes; after C2's ack it still has no reply.",
+  "count": 1,
+  "reason": "document review UR-018: probe-run.log for ur018_ineligible_recover_size_job_still_parks_unrelated_requests: 'after C2 ack: pending_jobs()=1, C3 GETATTR /b reply=None'. The reply comes only after LifecycleCompleted."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "every lost writer stalls all tenants for the probe or until a remaining writer acknowledges its revoke",
+  "new": "every lost writer stalls all tenants until any remaining writer acknowledges its revoke and the probe completes",
+  "count": 1,
+  "reason": "document review UR-018: Same probe log: the stall continues after the remaining writer's ack until the RecoverSize completion commits (mod.rs:823-830)."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "it also feeds recovery readiness (runtime.rs:565), so the recovery marker could move; rejected.",
+  "new": "it also feeds recovery readiness (runtime.rs:565), so the point where ordinary service resumes after recovery could move; the recovery marker uses is_quiescent (runtime.rs:544) and does not change; rejected.",
+  "count": 1,
+  "reason": "document review UR-018: runtime.rs:565 is inside refresh_recovery_readiness, which sets r.recovered. recovery_marker_ready (runtime.rs:539-549) calls self.engine.is_quiescent(), not replay_quiescent. The same fix uses 'recovery marker' for runtime.rs:539-548 in regression test (6)."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "(4) A request parked on cap revocation (holds not empty) still blocks as before: a_waiting_file_lock_does_not_block_another_client (test_g1_retry_targets.rs:1406) and the hold tests of test_g1_recovery.rs.",
+  "new": "(4) A request parked on cap revocation (holds not empty) still blocks as before: the hold tests of test_g1_recovery.rs, and a_file_stat_completes_while_the_writer_waits_for_a_lock (test_g1_retry_targets.rs:1531), whose GETATTR still waits for the writer's revoke ack. A lock wait stays inert: a_waiting_file_lock_does_not_block_another_client (test_g1_retry_targets.rs:1406).",
+  "count": 1,
+  "reason": "document review UR-018: test_g1_retry_targets.rs:1405-1475 parks only a SETFILELOCK wait. It then checks that another client's mask-0 GETATTR replies at once, so no request waits on a cap revocation. test_g1_retry_targets.rs:1581-1585 is the test where a GETATTR waits for a revoke ack."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "A FileXlock hold excludes Fs, Fx, Fr, Fw and Fl for every client, the requester included (inode.rs:226-228).",
+  "new": "A FileXlock hold excludes Fs, Fx, Fr, Fw, Fa and Fl (every file cap except Fc and Fb) for every client, the requester included (inode.rs:226-228).",
+  "count": 1,
+  "reason": "document review UR-003: inode.rs:226-228: FileXlock => (0xff << CEPH_CAP_SFILE) & !(CEPH_CAP_FILE_CACHE | CEPH_CAP_FILE_BUFFER). consts.rs:15-22 define the eight file bits, including CEPH_CAP_GWREXTEND = 64 (Fa). The HoldKind doc at inode.rs:184 says 'everybody keeps at most Fc Fb'."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "A Legacy2 upgrade candidate with such a value then fails the store equality check, which fails closed.",
+  "new": "A Legacy2 upgrade source with such a value restores with the clamped floor. The source image and the candidate both come from that engine (crates/store/src/upgrade.rs:587-631), so the equality check passes and the candidate stores the clamped value.",
+  "count": 1,
+  "reason": "document review UR-004: In clean_source, Engine::restore (upgrade.rs:587, which would clamp) runs before both images are taken. source = engine.checkpoint() at :621 and candidate = engine.checkpoint_for_retry_upgrade() at :623-625 come from the same engine, and checkpoint_for_retry_upgrade uses state_image() (durable.rs:19"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "run: `cargo test --offline -p engine --test ultra_probe_ur_004 -- --nocapture --test-threads=1`.",
+  "new": "run: `cargo test --offline -p engine --test ultra_probe_ur_004 -- --nocapture --test-threads=1`; `cargo test --offline -p store --test ultra_probe_ur_004 -- --nocapture`.",
+  "count": 1,
+  "reason": "document review UR-004: probe.patch:189-190 also adds crates/store/tests/ultra_probe_ur_004.rs, with test ur004_store_round_trip_of_near_max_reconnect_checkpoint_loads at probe.patch:252-253. The Reproduction test requires that test to load. probe-run-store.log ran it with '-p store --test ultra_probe_ur_004'."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "The exemption covers every HoldKind (FileRead, FileXlock, AuthXlock, XattrXlock, LinkXlock, DirWrlock), fcntl and flock waiters, and any byte range.",
+  "new": "The exemption covers every HoldKind (FileRead, FileXlock, AuthRead, AuthXlock, XattrRead, XattrXlock, LinkXlock, DirWrlock, RenameSrcWrlock; inode.rs:180-211), fcntl and flock waiters, and any byte range.",
+  "count": 1,
+  "reason": "document review UR-021: crates/engine/src/inode.rs:180-211 defines nine HoldKind variants. hold_satisfied (mod.rs:1305-1313) applies caps_do_not_block_hold to every kind."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "names the blocking client and its caps; fix that cause, not the exemption.\n- **Probe:** reproduced at HEAD. Apply: `git apply current/claude-ultra-review/probes/UR-021/probe.patch`",
+  "new": "names the blocking client and its caps only for a parked GETATTR or LOOKUP; for other parked ops it shows only 'op' (explain_parked_op, crates/engine/src/engine/mod.rs:574-604). Fix that cause, not the exemption.\n- **Probe:** reproduced at HEAD. Apply: `git apply current/claude-ultra-review/probes/UR-021/probe.patch`",
+  "count": 1,
+  "reason": "document review UR-021: The warning prints parked_blocker_summary (runtime.rs:2131). That summary calls explain_parked_op (mod.rs:574-604), which returns 'op' for any op other than Getattr or Lookup (mod.rs:575-578). So a stalled SETATTR or OPEN does not name the blocking client."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "names the blocking client and its caps; fix that cause, not the exemption.\n- **[UR-014](#fix-ur-014)**",
+  "new": "names the blocking client and its caps only for a parked GETATTR or LOOKUP; for other parked ops it shows only 'op' (explain_parked_op, crates/engine/src/engine/mod.rs:574-604). Fix that cause, not the exemption.\n- **[UR-014](#fix-ur-014)**",
+  "count": 1,
+  "reason": "document review UR-021: Same claim in the owner-decision summary list (ultra_fix_proposal.md:177). mod.rs:575-578 returns 'op' for every parked op except Getattr and Lookup."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "these cover other inodes and stay green.",
+  "new": "the first stats the locked inode with mask 0 while the waiter holds no cap there, and the other two cover other inodes; all three stay green.",
+  "count": 1,
+  "reason": "document review UR-021: test_g1_retry_targets.rs:1405-1475: C2 waits on `file` without any cap, and C3 sends GETATTR FilePath::ino(file) with mask 0. That is the same inode, and read_holds (ops_read.rs:24-50) takes no hold for mask 0. Tests :1478 (stat of ROOT) and :1531 (lock on `lock`, stat on `file`) cover other inodes."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "crates/engine/tests/test_g2_durability.rs:753-818 rejects the whole chunk, and crates/mds/src/server/runtime/tests/recovery.rs:542-600 asserts fatal_error().is_some() at :595. A fix must change both tests.",
+  "new": "crates/engine/tests/test_g2_durability.rs:753-818 rejects the whole chunk for a cap on an unknown inode (12345), and crates/mds/src/server/runtime/tests/recovery.rs:543-604 asserts fatal_error().is_some() at :597. A daemon-side fix must change the daemon test. The engine test stays valid while the engine keeps its unknown-inode check.",
+  "count": 1,
+  "reason": "document review UR-022: tests/recovery.rs:543 is fn g3_malformed_last_lock_or_semantic_chunk_installs_nothing, :597 is assert!(f.server.fatal_error().is_some(), \"case {case}\"), and the function ends at :604. test_g2_durability.rs:781-786 sets bad.ino = 12345 and asserts is_err(). Its lock is start 1, length 0. The fix entr"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "makes all three daemon tests pass, and 193 other rmds binary tests pass; only the pinning test fails",
+  "new": "makes all three daemon tests pass; 193 of the 194 rmds binary tests pass, and only the pinning test fails",
+  "count": 1,
+  "reason": "document review UR-022: probe-run.log for the rmds binary shows 4 probe tests run and '190 filtered out'. The tracked crates/mds/src has 190 tests, and the probe tree target-claude-ultra-review/probes/UR-022/crates/mds/src has 194. 3 + 193 + 1 = 197 does not fit in 194."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "All four pass with the prototype of steps 1-3, and 193 other rmds binary tests pass",
+  "new": "All four pass with the prototype of steps 1-3. In the rmds binary, 193 of 194 tests pass, and only the pinning test fails",
+  "count": 1,
+  "reason": "document review UR-022: Same count as the review entry: the rmds binary in the probe tree has 194 tests (190 at HEAD plus 4 probe tests, probe-run.log '190 filtered out'). If only the pinning test fails, 193 pass in total, not 193 others."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "`cargo test --offline -p engine --test ultra_probe_ur_022 -- --nocapture --test-threads=1`. It must fail before the fix and pass after it.",
+  "new": "`cargo test --offline -p engine --test ultra_probe_ur_022 -- --nocapture --test-threads=1`. The three daemon defect tests and ur022_engine_reconnect_rejects_a_lock_that_setfilelock_granted must fail before the fix and pass after it. After the fix, ur022_engine_cap_on_unknown_inode_rejects_the_whole_chunk and ur022_engine_unknown_realm_rejects_the_whole_chunk still fail, and ur022_engine_boundary_start1_length_max_is_accepted fails. Change these three engine tests as the Reproduction test says.",
+  "count": 1,
+  "reason": "document review UR-022: probe.patch: the two unknown-element engine tests assert result.is_ok(), and the boundary test asserts that start 2 is_err(). The fix keeps the engine unknown-inode and unknown-realm rejections (step 4) and accepts the overflowing range (step 2). editor-fix-prototype-engine.diff removes only the ran"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "server.rs:632 copies `change_attr: m.change_attr`",
+  "new": "server.rs:635 copies `change_attr: m.change_attr`",
+  "count": 1,
+  "reason": "document review UR-023: crates/mds/src/server.rs:632 is 'ctime: utime(m.ctime),'. grep -n shows 635: 'change_attr: m.change_attr,' inside cap_update_from_proto (606-641)."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "It matches Locker::_update_cap_fields (Locker.cc:3995-4000). Add a one-line comment",
+  "new": "It matches Locker::_update_cap_fields for change_attr (Locker.cc:3995-4000) and Locker::_do_cap_update for xattr_version (Locker.cc:4188-4190). Add a one-line comment",
+  "count": 1,
+  "reason": "document review UR-023: Locker.cc:3995-4000 handles only change_attr. The larger-wins xattr_version rule is Locker.cc:4188-4190 ('m->head.xattr_version > in->get_projected_inode()->xattr_version'), and decode_new_xattrs stores it at Locker.cc:3864."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "(3) Regular-file grow and shrink still reply 0 and journal the Truncate intent:",
+  "new": "(3) Regular-file grow and shrink still reply 0. The shrink journals the Truncate intent, and the grow journals none:",
+  "count": 1,
+  "reason": "document review UR-005: ops_attr.rs:141-152 sets truncated only when a.size < max(core.size, old_size). The probe control in probe-run.log shows size=1/old_size=0 with 'intents []' and size=0/old_size=1 with a Truncate intent."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "Server::handle_set_vxattr, Server.cc:6498-6499",
+  "new": "Server::handle_client_setvxattr, Server.cc:6498-6499",
+  "count": 1,
+  "reason": "document review UR-024: Server.cc:6342 is 'void Server::handle_client_setvxattr(const MDRequestRef& mdr, CInode *cur)', which contains the ceph.quota branch at 6456-6499. No handle_set_vxattr exists in src/mds."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "update_file_rstat/propagate_rstat only image /q (ops_ns.rs:84, ops_ns.rs:39)",
+  "new": "update_file_rstat images the file (ops_ns.rs:84) and calls propagate_rstat, which only images /q and its ancestors (ops_ns.rs:91, ops_ns.rs:39)",
+  "count": 1,
+  "reason": "document review UR-024: ops_ns.rs:84 is self.image(txn, ino) for the file itself. ops_ns.rs:91 calls propagate_rstat(txn, p, &delta, 1), and its loop images p and each ancestor at :39."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "every struct literal changes (6 sites)",
+  "new": "every struct literal changes (7 sites), and the match arm at mod.rs:837 changes too",
+  "count": 1,
+  "reason": "document review UR-025: git grep LookupIno shows struct literals at server.rs:431, server.rs:1883, test_g0_caps.rs:928 and test_g0_posix.rs:385, 390, 401, 412 (7 sites). mod.rs:837 'Op::LookupIno { ino, mask }' names every field, so a new field breaks it too."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "and by libcephfs (src/client/Client.cc:2968)",
+  "new": "and by libcephfs (Client::handle_client_reply, src/client/Client.cc:3035-3040)",
+  "count": 1,
+  "reason": "document review UR-026: Client.cc:2968 is inside Client::handle_client_request_forward (starts at :2955), which handles a forward message. Client::handle_client_reply starts at :3022 and drops a reply for an unknown tid at :3035-3040."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "`cargo test --offline -p engine --test ultra_probe_ur_026 -- --nocapture`. It must fail before the fix and pass after it.",
+  "new": "`cargo test --offline -p engine --test ultra_probe_ur_026 -- --nocapture`. The five rmds defect tests must fail before the fix and pass after it. The engine test ur026_mechanism_engine_returns_invalid_retry_identity_without_latching passes at HEAD by design and must still pass after the fix.",
+  "count": 1,
+  "reason": "document review UR-026: The engine probe doc comment says 'This test documents the engine half of the defect and PASSES at HEAD'. probe-run-engine.log shows 'test result: ok. 1 passed; 0 failed'. probe-run.log shows the rmds module with 2 passed and 5 failed."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "and overflow fail-stops the rank with a reason that does not name retry pressure (runtime.rs:2084-2087)",
+  "new": "and overflow fail-stops the rank with a reason that does not name retry pressure. For these large requests the byte bound usually binds first in the daemon pre-check input_capacity (runtime.rs:603-611). The daemon then holds later ordinary input (daemon.rs:1617-1641), and the rank fail-stops with 'held client input capacity exhausted' when the hold queue reaches 1,024 messages or 16 MiB (daemon.rs:36-37, 1622-1627). The enqueue overflow at runtime.rs:2084-2087 serves the count bound, which counts retry_wait while input_capacity does not",
+  "count": 1,
+  "reason": "document review UR-027: runtime.rs:603-611 input_capacity checks r.normal.len() < INPUTS and bytes <= INPUT_BYTES - normal_bytes. Retry waiters keep their bytes in normal_bytes, because only release_origin subtracts them. daemon.rs:1617-1641 holds the message when capacity is false and holds every later non-control message"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "About 590 such calls fill the 16 MiB INPUT_BYTES bound and the rank fail-stops;",
+  "new": "About 590 such calls fill the 16 MiB INPUT_BYTES bound. The daemon then holds later ordinary messages of every client, and the rank fail-stops when the hold queue reaches 1,024 messages or 16 MiB (daemon.rs:1617-1641);",
+  "count": 1,
+  "reason": "document review UR-027: daemon.rs:1617-1641: when input_capacity is false, the message goes to self.held, and later ordinary messages queue behind it (!control && !held.is_empty()). The fatal error comes only when held reaches 1,024 messages or 16 MiB (daemon.rs:1624-1627). Filling INPUT_BYTES alone does not fail-stop the "
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "never fits; about 29 such requests fail-stop the rank.",
+  "new": "never fits; about 29 such requests fill the 16 MiB input bound, and the rank fail-stops when later input fills the daemon hold queue.",
+  "count": 1,
+  "reason": "document review UR-027: About 29 requests of 584 KB fill normal_bytes. input_capacity (runtime.rs:603-611) then sends later messages to the daemon hold queue. The fail-stop needs that queue to reach 1,024 messages or 16 MiB (daemon.rs:1622-1627)."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "preflight_peak) + COMPLETION. It leaves out the retired-target scratch",
+  "new": "preflight_peak) + COMPLETION \u00d7 new_slot, where new_slot is 1 only when the request takes its own completion or context slot (retry_charge.rs:1146-1147). An unconditional COMPLETION rejects a GETATTR with 13,273 matching releases, which fits at HEAD. It leaves out the retired-target scratch",
+  "count": 1,
+  "reason": "document review UR-027: retry_charge.rs:1146-1154 and 1200: transient = phase_transient + (owned contexts + new_slot) * COMPLETION. new_slot is 0 for a read without a completion or context. At HEAD, on an empty engine, a GETATTR with 13,273 releases has transient 13,273*632 = 8,388,536 <= 8,388,608 and fits. With an uncond"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "answer it with reply_error(EINVAL) and finish_request instead of execute.",
+  "new": "answer it with reply_error(EINVAL) and finish_request instead of execute. Do this before the floor observation and the embedded releases (retry.rs:408-414), so that an unstarted infeasible waiter allocates no release scratch.",
+  "count": 1,
+  "reason": "document review UR-027: retry.rs:408-414 calls observe_request_floor and process_request_releases for an unstarted waiter before execute (retry.rs:415). If only execute is replaced, the release batch whose peak exceeds the 8 MiB bound is still applied. Step 3 of the same fix forbids that for supplied requests."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "Name retry pressure in the overflow reason at runtime.rs:2084-2087, for example 'input queue capacity before engine mutation; retry_wait=N'.",
+  "new": "Name retry pressure in both overflow reasons: the enqueue overflow at runtime.rs:2084-2087 and the daemon hold-queue overflow at crates/mds/src/daemon.rs:1622-1627, which the 16 MiB byte bound usually reaches first. For example: 'input queue capacity before engine mutation; retry_wait=N'.",
+  "count": 1,
+  "reason": "document review UR-027: The byte bound is enforced in input_capacity (runtime.rs:603-611) before enqueue. For large waiters the fatal reason is set at daemon.rs:1627 ('held client input capacity exhausted'), not at runtime.rs:2084-2087."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "HEAD: Err(StepError::RetryCapacity) with no retained history.",
+  "new": "HEAD: Err(StepError::RetryCapacity). parser_engine() retains only its setup MKNOD completion; the parser peak alone exceeds 8 MiB.",
+  "count": 1,
+  "reason": "document review UR-027: retry_charge_tests.rs:300-310: parser_engine() applies and commits MKNOD tid 1. Its oldest_client_tid is 0 (request.rs:251), so that completion and its target stay retained. The engine therefore has retained history. The test still fails at HEAD because 28,001 tokens times 304 bytes is about 8.5 MB."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "at default limits the 64 MiB checkpoint wall (B08, about 160,000 inodes) binds first",
+  "new": "at default limits the checkpoint wall binds first: at HEAD the checkpoint preflight refuses at about 15,500 inodes (UR-006), and the 64 MiB object itself (B08) holds about 157,000 inodes",
+  "count": 1,
+  "reason": "document review UR-028: record.rs:92 charges 4,096 bytes per inode, so encode_checkpoint_bounded refuses at about 15,535 inodes (probe UR-006, probe-run.log). The 64 MiB codec ceiling is about 157,000 inodes of 426 bytes each. A retained directory needs about 215,000 entries of about 312 charged bytes to reach 64 MiB, so t"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "One such name in any pool or in the CRUSH map makes the Incremental that adds it, and every later full map, undecodable, because one field error fails the whole map. The Objecter then logs warn!, sends a retry that MonClient drops as a duplicate, and keeps the last good epoch; a fresh Objecter never installs a first map.",
+  "new": "One such name in any pool makes the Incremental that adds it, and every later full map, undecodable, because one field error fails the whole map. The Objecter then logs warn!, sends a retry that MonClient drops as a duplicate, and keeps the last good epoch. A CRUSH name also makes every later full map undecodable, but Incremental::decode keeps the CRUSH blob raw. OsdMap::apply_incremental fails only after it has advanced the epoch (osdmap.rs:1159, 1389), so the running Objecter publishes the new epoch with the old CRUSH map (UR-066). A fresh Objecter never installs a first map in either case.",
+  "count": 1,
+  "reason": "document review UR-029: osdmap.rs:1530 decodes the CRUSH blob as raw Bytes. osdmap.rs:1159 runs self.epoch += 1 before CrushMap::decode at :1389. objecter.rs:966-971 applies in place through Arc::make_mut and breaks on Err. finish_map_update then publishes and emits MapApplied when the epoch changed (objecter.rs:1112-1118)"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "The next incremental carries the whole pg_pool_t. The running rank stays at the previous epoch. It applies no new blocklist entry, so check_blocklists never evicts newly blocklisted clients. Fence and eviction epoch waits fail after CONTROL_TIMEOUT.",
+  "new": "For a pool or snapshot name, the next incremental carries the whole pg_pool_t. The running rank stays at the previous epoch. It applies no new blocklist entry, so check_blocklists never evicts newly blocklisted clients. Fence and eviction epoch waits fail after CONTROL_TIMEOUT. For a CRUSH name, the running rank instead runs on the new epoch with the old CRUSH map and applies later incrementals that carry no CRUSH blob (UR-066).",
+  "count": 1,
+  "reason": "document review UR-029: The scenario lists 'ceph osd setcrushmap' as a trigger. For that trigger the epoch advances before the late CRUSH decode error (osdmap.rs:1159, 1389). maybe_request_map then asks for epoch+1 (objecter.rs:905-906), so later incrementals and their blocklists still apply. The probe tested the Objecter "
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "The result is the same freeze.",
+  "new": "The result is not the same freeze. apply_incremental has already advanced the epoch (osdmap.rs:1159), so the running Objecter publishes the new epoch with the old CRUSH map, emits MapApplied and applies later incrementals without a CRUSH blob (UR-066). A restarted rank still gets no first map, because every later full map fails to decode.",
+  "count": 1,
+  "reason": "document review UR-029: osdmap.rs:1159 (epoch += 1 before mutation) and :1389 (CRUSH decode last). objecter.rs:966-973 and 1116-1118 (in-place apply, MapApplied on an epoch change). The probe's Objecter tests used only a snapshot name. incremental_with_non_utf8_crush_rule_name_applies tests apply_incremental alone."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "The rank does not fail-stop, so no standby takes over.",
+  "new": "Under light load the rank does not fail-stop, so no standby takes over. Under sustained load the input queue (1,024 inputs or 16 MiB) and then the daemon hold queue (1,024 messages or 16 MiB) fill, and the rank fail-stops (runtime.rs:2084-2087, daemon.rs:1622-1627; B05); each successor latches again at its first checkpoint.",
+  "count": 1,
+  "reason": "document review UR-006: With pressure latched, ordinary inputs stay in r.normal (runtime.rs:975-987). input_capacity (runtime.rs:603-611) then fails at 1,024 queued or 16 MiB. The daemon holds later messages (daemon.rs:1617-1641) and sets 'held client input capacity exhausted' at 1,024 held messages or 16 MiB (daemon.rs:16"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "The beacon stays healthy, so no standby takes over.",
+  "new": "The beacon stays healthy, so no standby takes over until sustained load fills the input and hold queues and the rank fail-stops (B05). Each successor then latches again.",
+  "count": 1,
+  "reason": "document review UR-006: daemon.rs:36-37 and 1617-1641: the hold queue is bounded at 1,024 messages or 16 MiB, and its overflow sets fatal_error. check_failure then exits the process (daemon.rs:802-810)."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "(2) the step 'a full input queue then fail-stops the rank' is not shown, because the daemon applies input backpressure first; instead the WAL-full branch retries the checkpoint without the pressure check (runtime.rs:998-1003) and fails each time (UR-084), with a second misleading hint at runtime.rs:1005-1009;",
+  "new": "(2) the step 'a full input queue then fail-stops the rank' was not probed. The daemon applies no back-pressure: it holds messages after the input queue fills, and a full hold queue (1,024 messages or 16 MiB) fail-stops the rank (daemon.rs:36-37, 1617-1641; B05). Separately, the WAL-full branch retries the checkpoint without the pressure check (runtime.rs:998-1003) and fails each time (UR-084), with a second misleading hint at runtime.rs:1005-1009;",
+  "count": 1,
+  "reason": "document review UR-006: daemon.rs:1617-1641 holds the message instead of stopping the connection, and daemon.rs:1624-1627 makes the overflow fatal. design/scale-bottleneck-review.md B05 says 'Each overflow is fatal ... no TCP back-pressure reaches the clients'. The same review describes this route for UR-018."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "6. Docs: record.rs:28-30, crates/store/README.md:64-66 (exact inode charge, conservative small sections), crates/mds/README.md:89-94 (the 64 MiB object is a separate, fixed limit), design/persistence-contract.md:167-168 (TooLarge).",
+  "new": "6. Docs: add a doc comment to encode_checkpoint_bounded (record.rs:64), which has none, and extend the write_checkpoint text at crates/store/README.md:75-77 (exact inode charge, conservative small sections). record.rs:28-30 and crates/store/README.md:64-66 describe the record encoder; change them only with step 5. Also update crates/mds/README.md:89-94 (the 64 MiB object is a separate, fixed limit) and design/persistence-contract.md:167-168 (TooLarge).",
+  "count": 1,
+  "reason": "document review UR-006: record.rs:28-30 is the doc comment of encode_record_bounded. crates/store/README.md:64-66 describes encode_record_bounded. encode_checkpoint_bounded (record.rs:64-72) has no doc comment, as the review's probe correction 5 also says. README:75-77 describes write_checkpoint."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "bootstrap_map_change_restarts_the_complete_successful_scan_before_writing (stable.rs:3164), bootstrap_late_foreign_namespace_after_map_restart_never_writes_format (stable.rs:3109), bootstrap_repeated_listing_cursor_is_not_scan_completion (stable.rs:3147) and the map_changes = 5 bootstrap case (stable.rs:2406-2410) still fail closed with no writes.",
+  "new": "bootstrap_map_change_restarts_the_complete_successful_scan_before_writing (stable.rs:3164) still restarts once after MapChanged, completes the scan and writes only rmds.format. bootstrap_late_foreign_namespace_after_map_restart_never_writes_format (stable.rs:3109), bootstrap_repeated_listing_cursor_is_not_scan_completion (stable.rs:3147) and the map_changes = 5 bootstrap case (stable.rs:2406-2410) still fail closed with no writes.",
+  "count": 1,
+  "reason": "document review UR-030: stable.rs:3164-3198: the test calls begin_bootstrap(...).unwrap(), then asserts writes == 1 and objects == ['rmds.format']. It is a success case, not a fail-closed case."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "(probe UR-031: 4,095 cycles in 17.9 s over the offline MemoryBackend)",
+  "new": "(probe UR-031: 4,095 cycles in 17.4 s over the offline MemoryBackend)",
+  "count": 1,
+  "reason": "document review UR-031: current/claude-ultra-review/probes/UR-031/probe-run.log lines 10 and 19: '1 resident session + 4095 open/close cycles in 17.401903291s'. The section 5.10 summary of the same review (ultra_review.md:889) says 17.4 s."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "drops a cap message from a client that holds no cap on the inode (Locker.cc:3482-3486)",
+  "new": "drops a cap message from a client that holds no cap on the inode (Locker.cc:3508-3512)",
+  "count": 1,
+  "reason": "document review UR-032: In /home/ubuntu/ceph 8db74a411f9, Locker.cc:3475-3493 is the unknown-inode branch: lines 3483-3490 are its comment and 3491-3492 drop the message. The no-cap drop is 'cap = head_in->get_client_cap(client); if (!cap) { dout(...no cap for client...); return; }' at Locker.cc:3508-3512."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "Case C (commit 2): lag on, 1,025 REQUEST_OPEN. Assert held.len() == 1,024, spill is Some, check_failure() is Ok and sessions.len() == 0. Clear the lag and settle: every OPEN completes in arrival order and spill is None.",
+  "new": "Case C (commit 2): lag on, 1,025 small CLIENT_REQUEST messages on the same connection. Assert held.len() == 1,024, spill is Some, check_failure() is Ok and sessions.len() == 0. Clear the lag and call release_held until held is empty: check_failure() stays Ok and spill is None. Do not use REQUEST_OPEN here: the test connection has no cephx identity, so a dispatched OPEN reaches the protocol_error at runtime.rs:1630-1634, and one client cannot complete 1,025 OPENs (runtime.rs:1597-1608 drops an OPEN while one is in flight).",
+  "count": 1,
+  "reason": "document review UR-033: Case A defines conn = d.msgr.connect(EntityAddr::none(), CLIENT). That connection has no peer_auth, so peer_global_id() is 0 and ClientLink::authenticated_identity() is None (msgr lib.rs:262-293, session.rs:210-217). A released REQUEST_OPEN then hits 'let Some(..) = link.authenticated_identity() els"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "removes the group directory (group.py:279-290)",
+  "new": "removes the group directory (group.py:286-293)",
+  "count": 1,
+  "reason": "document review UR-034: In /home/ubuntu/ceph src/pybind/mgr/volumes/fs/operations/group.py, set_group_attrs is called at line 286, the except clause is at 287 and fs.rmdir(path) is at 291 (cleanup block 287-293). Lines 278-285 only build the attrs dict."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "'setfattr -n user.big -v <100 KiB> F' returns 0; the kernel buffers it, raises its xattr version to V and later sends it in a cap FLUSH. The engine sees 100 KiB above 65,536, keeps the old xattrs, records V and sends FLUSH_ACK.",
+  "new": "'setfattr -n user.big -v <65,536-byte value> F' returns 0. The VFS refuses a value above 65,536 bytes with E2BIG (fs/xattr.c:642-643), so a 100 KiB value never reaches Ceph. The kernel blob is 65,556 bytes, below the map limit, so the kernel buffers it, raises its xattr version to V and later sends it in a cap FLUSH. The engine counts 65,544 bytes, above 65,536, keeps the old xattrs, records V and sends FLUSH_ACK.",
+  "count": 1,
+  "reason": "document review UR-035: Kernel tree: setxattr_copy returns -E2BIG when ctx->size > XATTR_SIZE_MAX (fs/xattr.c:642-643), and XATTR_SIZE_MAX is 65536 (include/uapi/linux/limits.h:16). __get_required_blob_size gives 4 + 4 + 4 + 8 + 65,536 = 65,556 for one new xattr (fs/ceph/xattr.c:879-897). The engine sums name plus value, 8"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "the comment at 312-313 says the version 'still advances'",
+  "new": "the comment at 313-314 says the version 'still advances'",
+  "count": 1,
+  "reason": "document review UR-035: client_caps.rs:312 is 'let bytes: u64 = ...'; the comment lines 'An oversized blob is ignored but the version still' and 'advances (Locker::decode_new_xattrs)' are 313-314."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "withholds Xx: kernel and libcephfs setxattr become synchronous",
+  "new": "withholds Xx: kernel setxattr becomes synchronous (libcephfs always sends a synchronous SETXATTR, Client.cc:15300-15325)",
+  "count": 1,
+  "reason": "document review UR-035: Client::_do_setxattr builds a CEPH_MDS_OP_SETXATTR MetaRequest and calls make_request unconditionally (Client.cc:15300-15325); libcephfs has no buffered setxattr under Xx. Only the kernel buffers (fs/ceph/xattr.c:1236-1241)."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "monc API change: MdsMap::max_xattr_size becomes Option<u64>; only mdsmap.rs and server.rs read it.",
+  "new": "monc API change: MdsMap::max_xattr_size becomes Option<u64>; mdsmap.rs, server.rs and crates/monc/tests/test_g0_boot.rs:70 read it, so that test must expect Some(65,536) too.",
+  "count": 1,
+  "reason": "document review UR-035: git grep finds 'assert_eq!(map.max_xattr_size, 65536);' at crates/monc/tests/test_g0_boot.rs:70. With an Option<u64> field this assertion no longer compiles. The Files list does not name this test."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "6. The monc decode test (mdsmap.rs:599) expects Some(65,536).",
+  "new": "6. The monc decode tests (mdsmap.rs:599 and crates/monc/tests/test_g0_boot.rs:70) expect Some(65,536).",
+  "count": 1,
+  "reason": "document review UR-035: Both crates/monc/src/mdsmap.rs:599 and crates/monc/tests/test_g0_boot.rs:70 assert max_xattr_size == 65536 at HEAD."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "(3 tests, 324 added lines, no production change)",
+  "new": "(3 tests, 323 added lines, no production change)",
+  "count": 1,
+  "reason": "document review UR-008: The probe.patch hunk header is '@@ -2827,3 +2827,326 @@', which adds 326 - 3 = 323 lines. 'grep -c ^+' gives 324 only because it also counts the '+++ b/crates/mds/src/server.rs' header line."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "A fix in GrantSet::parse alone leaves \"\" open, so grant_set and the validator must change too.",
+  "new": "A fix in GrantSet::parse alone leaves \"\" open, so grant_set or the validator must change too. A grant_set change closes it at OPEN. A validator change refuses it at connect, as C++ does.",
+  "count": 1,
+  "reason": "document review UR-036: Either change closes the empty string: a validator that refuses Some(\"\") stops it at accept (daemon.rs:189), and a grant_set that maps Some(\"\") to Grants([]) gives REJECT at runtime.rs:1577-1583. The fix document's own Alternative (b) says that a change of only GrantSet and grant_set closes the bypa"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "mon_auth_validate_all_caps=false skips validation. The monitor then raises AUTH_BAD_CAPS at HEALTH_ERR.",
+  "new": "mon_auth_validate_all_caps=false skips validation. After an import with validation on, the monitor raises AUTH_BAD_CAPS at HEALTH_ERR. With validation off, no health check fires (AuthMonitor.cc:1482-1484).",
+  "count": 1,
+  "reason": "document review UR-036: The AUTH_BAD_CAPS loop calls valid_caps (AuthMonitor.cc:535, 589), and valid_caps returns true for mds caps when mon_auth_validate_all_caps is false (AuthMonitor.cc:1482-1484). The entry's own Probe correction 3 says the same."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "the Rust spec grammar is a subset of C++ (UR-173)",
+  "new": "the Rust parser refuses some cap strings that C++ 20.2 accepts, for example one grant with an invalid network value (UR-173)",
+  "count": 1,
+  "reason": "document review UR-036: parse_spec (auth_caps.rs:341-363) has the same 11 specs as the v20.2.0 capspec rule (git show v20.2.0:src/mds/MDSAuthCaps.cc), so the spec grammar equals 20.2. The 20.2 divergence is elsewhere: Rust parse_net fails the whole string on an unparsable address (auth_caps.rs:393-402), while C++ 20.2 only"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "otherwise C++-valid keys such as 'allow rp' fail at connect instead of at OPEN",
+  "new": "otherwise C++ 20.2-valid keys such as 'allow r path=/b, allow rw path=/a network 10.0.0.999/8' fail at connect instead of at OPEN ('allow rp' is valid only in unreleased Ceph main, UR-173)",
+  "count": 1,
+  "reason": "document review UR-036: The flexible r[w][f][p][Q][q][s] capspec comes from 3b3a95e1d44, which is not an ancestor of v20.2.0 (git merge-base --is-ancestor fails). v20.2.0 accepts only the 11 fixed specs, so a 20.2 MDS and monitor refuse 'allow rp'. UR-173 records this correction."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "Such keys exist only after 'auth import' or with mon_auth_validate_all_caps=false, and the monitor flags them AUTH_BAD_CAPS at HEALTH_ERR.",
+  "new": "Such keys exist only after 'auth import' or with mon_auth_validate_all_caps=false. The monitor flags them AUTH_BAD_CAPS at HEALTH_ERR only while that option is true (AuthMonitor.cc:1482-1484, 589).",
+  "count": 1,
+  "reason": "document review UR-036: With mon_auth_validate_all_caps=false, valid_caps returns true for mds caps (AuthMonitor.cc:1482-1484), so the health loop at AuthMonitor.cc:532-540 records no bad caps and AUTH_BAD_CAPS (589) does not fire."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "libcephfs Client::start_reclaim opens its sessions with populate_metadata('') (Client.cc:18885), which omits 'root' (Client.cc:2605-2607); Client::mds_command does the same (Client.cc:6897).",
+  "new": "libcephfs Client::start_reclaim opens its sessions without 'root'. It calls populate_metadata('') only when the metadata is empty (Client.cc:18884-18885), and populate_metadata('') omits 'root' (Client.cc:2605-2607). FSAL_CEPH calls ceph_set_session_timeout first (Client.cc:18857), so its reclaim sessions carry only 'timeout'. Client::mds_command also calls populate_metadata('') (Client.cc:6897), but it sends MCommand on a plain connection and opens no MDS session (Client.cc:6911-6937).",
+  "count": 1,
+  "reason": "document review UR-037: Client.cc:18884-18885 is 'if (metadata.empty()) populate_metadata(\"\")'; Client::set_session_timeout sets metadata[\"timeout\"] at 18857, and FSAL_CEPH calls it before ceph_start_reclaim (libcephfs-fuse-ganesha-expectations.md:435). Client::mds_command (6847-6944) calls messenger->connect_to_mds and co"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "Triggers: mgr/nfs exports with a non-default --cmount_path, standalone Ganesha with a 'ceph fs authorize' or subvolume key, and libcephfs mds_command with a path-restricted key.",
+  "new": "Triggers: mgr/nfs exports with a non-default --cmount_path, standalone Ganesha with a 'ceph fs authorize' or subvolume key, and any libcephfs ceph_start_reclaim under a path-restricted key.",
+  "count": 1,
+  "reason": "document review UR-037: Client::mds_command (Client.cc:6906-6938) sends MCommand over connect_to_mds and opens no session, so no REQUEST_OPEN reaches queue_session_at (runtime.rs:1569-1584). Only start_reclaim opens pre-mount sessions without root (Client.cc:18898-18902)."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "so only pre-mount sessions (start_reclaim, mds_command) are affected",
+  "new": "so only pre-mount sessions that start_reclaim opens are affected (mds_command sends MCommand and opens no session)",
+  "count": 1,
+  "reason": "document review UR-037: Client.cc:6911-6937: mds_command only connects and sends MCommand; it calls no _open_mds_session."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "This is wrong: libcephfs omits 'root' for start_reclaim and mds_command sessions (Client.cc:18885, 6897), not only for a mount of '/'.",
+  "new": "This is wrong: libcephfs omits 'root' for start_reclaim sessions (Client.cc:18884-18885, 18898-18902), not only for a mount of '/'. Client::mds_command opens no session (Client.cc:6911-6937).",
+  "count": 1,
+  "reason": "document review UR-037: Client::mds_command sends MCommand on a plain connection (Client.cc:6911-6937); only start_reclaim opens sessions with metadata that lacks root."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "send REJECT with the C++ text of Server.cc:620-621",
+  "new": "send REJECT with the C++ text of Server.cc:619-620",
+  "count": 1,
+  "reason": "document review UR-037: Server.cc:619-620 hold 'error_string = \"client doesn't have caps for FS \\\"\" + std::string(fs_name) + \"\\\"\"'; line 621 is mds->send_message."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "clients only log them, and the kernel looks only for 'blocklisted'.",
+  "new": "clients only log them, and the kernel treats a REJECT as a blocklist only for the CEPH_SESSION_BLOCKLISTED flag or an error_string that contains 'blacklisted' (fs/ceph/mds_client.c:4376-4380, 4445-4448).",
+  "count": 1,
+  "reason": "document review UR-037: Kernel __decode_session_metadata matches strnstr(error_string, \"blacklisted\") at mds_client.c:4379-4380; the flag check is at 4445-4448. The substring 'blocklisted' alone does not set blocklisted."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "reverses the D6-R1 ownership rule (README:274-276); D5 scope.",
+  "new": "reverses the owned-output rule of README:274-276 (obsolete recovery output cannot reach a replacement connection), which is a D5 recovery rule, not D6-R1; D5 scope.",
+  "count": 1,
+  "reason": "document review UR-039: README:274-276 sits under '### Protected cut, final OPEN and retry drain' (README:259) in the D5 recovery section. The D6-R1 text is README:339-353 ('This is the D6-R1 author correction', line 352) and covers reclaim output only (current/sol-daemon.md:170-190)."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "(server.rs:937-956: set Fencing, queue the Eviction, fail-stop only if the channel is full)",
+  "new": "(server.rs:937-956: set Fencing, queue the Eviction, fail-stop when no eviction channel exists or try_send fails)",
+  "count": 1,
+  "reason": "document review UR-039: server.rs:949-956: 'if self.evict_tx.as_ref().is_none_or(|tx| tx.try_send(request).is_err())' sets fatal_error for a missing channel and for any try_send error (full or closed)."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "Its only early returns are a pending terminal close, a reclaim, an opening entry, a closing key and the Fencing or Closing state (runtime.rs:1597-1608).",
+  "new": "Its only state-based early returns are a pending terminal close, a reclaim, an opening entry, a closing key and the Fencing or Closing state (runtime.rs:1597-1608). Its other early returns (cap-root and feature REJECT at 1570-1593, uuid conflict at 1609-1621, slot limit at 1622-1629, identity and opening budget at 1630-1642) do not detect a duplicate.",
+  "count": 1,
+  "reason": "document review UR-040: runtime.rs:1577-1584 and 1586-1593 send REJECT and return; 1609-1621 uuid conflict; 1622-1629 slot limit; 1630-1642 protocol_error returns. The entry itself later relies on the cap-root and feature REJECT returns."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "The C++-parity duplicate handling exists only on the test-only MemJournal path (session.rs:750-766).",
+  "new": "The C++-parity duplicate handling (session.rs:750-766) is the first handler of REQUEST_OPEN only on the test-only MemJournal path (server.rs:161-191). Production reaches the same branch only after a durable Open completes, through publish_open (runtime.rs:1409, session.rs:588-606), where it replaces the link.",
+  "count": 1,
+  "reason": "document review UR-040: runtime.rs:1405-1409 calls sessions.publish_open; session.rs:605 calls self.handle, whose REQUEST_OPEN branch replaces s.addr and s.link at 756-757. server.rs:161-162 is '#[cfg(test)] impl WireDispatch for Server<MemJournal>'. A fixer who treats session.rs:750-766 as test-only code would break produ"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "(5) Keep runtime.rs:1314 for the remaining Open Capacity causes: incarnation exhaustion (P0 constant, UR-031) and the uncertain-write cap (UR-083) leave the repository pending, so a per-client REJECT there is wrong.",
+  "new": "(5) Keep runtime.rs:1314 for the uncertain-write cap (UR-083): it returns Capacity after stage() and leaves the repository pending (persistence.rs:113-117), so a per-client REJECT there is wrong. Incarnation exhaustion (P0 constant) returns Capacity before stage() and leaves no pending action (store/src/sessions.rs:381-385); UR-031 turns it into a REJECT.",
+  "count": 1,
+  "reason": "document review UR-041: store/src/sessions.rs:381-384 returns Capacity before stage() at 385; self.pending is set only inside stage (490-496). UR-031's review and fix state 'before stage(), so no pending action remains' and map it to OpenRefused/REJECT. The ledger check (persistence.rs:113-117) runs in operate during finis"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "(a) Map an Open Capacity event to a per-client REJECT after the store fails (U17-04 step 5): wrong for the uncertain-write and incarnation causes, which leave the repository pending, and the runtime must undo opening and Opening.",
+  "new": "(a) Map an Open Capacity event to a per-client REJECT after the store fails (U17-04 step 5): wrong for the uncertain-write cause (UR-083), which leaves the repository pending after stage(), and the runtime must undo opening and Opening. Incarnation exhaustion refuses before stage() with no pending action; UR-031 gives it its own OpenRefused event and a REJECT.",
+  "count": 1,
+  "reason": "document review UR-041: store/src/sessions.rs:381-385 (refusal before stage) and 490-496 (pending set only in stage); UR-031 fix commit 1 and 2."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "and let recovery_fences (1612-1640) fence the durable union plus that address, because an honest client lives at the new address (recovery-contract.md:351 keeps the full persisted union). Continue the loop.",
+  "new": "and let recovery_fences (1612-1640) fence the durable union plus that address, because an honest client lives at the new address (recovery-contract.md:351 keeps the full persisted union). Change matches_recovery_fence (1641-1661) to accept the same union: it requires the fence addresses to equal the durable row union (1650), so a fence with the extra address never matches, drive_recovery_fences drops it before activation (daemon.rs:1336-1343) and the denied member is never closed. Continue the loop.",
+  "count": 1,
+  "reason": "document review UR-041: recovery.rs:1648-1651 requires row.identity.peer_addresses == target.addresses. daemon.rs:1336-1343 pushes every non-matching pending recovery fence to done before it is activated, and on_control_event ignores results for non-matching targets (daemon.rs:1172-1179). Regression test (4) ('RecoveryFenc"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "(6) The 16 MiB opening-budget check still runs after validation.",
+  "new": "(6) The 16 MiB opening-budget check (runtime.rs:1636-1641) still runs before the new validation and still refuses an OPEN over the aggregate opening budget.",
+  "count": 1,
+  "reason": "document review UR-041: Change step (2) places check_session_identity after the record is built (runtime.rs:1643-1671); the opening-budget check is at runtime.rs:1636-1642, before that point."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "`mds: reject session OPENs that exceed session-row bounds before the store` |  | open |",
+  "new": "`mds: reject session OPENs that exceed session-row bounds before the store` | UR-040 | open |",
+  "count": 1,
+  "reason": "document review UR-041: Section 4 states 'The After column names the fixes that must land first'. Change step (2) of fix UR-041 says 'Land after UR-040, so a same-connection duplicate never reaches this check and no REJECT goes into a live funnel'."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "- **Files:** `crates/store/src/sessions.rs`, `crates/store/src/lib.rs`, `crates/mds/src/server/runtime.rs`, `crates/mds/src/server/runtime/recovery.rs`, `crates/mds/README.md`, `crates/mds/src/server/runtime/tests.rs`, `crates/mds/src/server/runtime/tests/recovery.rs`",
+  "new": "- **Files:** `crates/store/src/sessions.rs`, `crates/store/src/lib.rs`, `crates/mds/src/server/runtime.rs`, `crates/mds/src/server/runtime/recovery.rs`, `crates/mds/README.md`, `crates/mds/src/server/runtime/tests.rs`, `crates/mds/src/server/runtime/tests/recovery.rs`\n- **Depends on:** [UR-040](#fix-ur-040)",
+  "count": 1,
+  "reason": "document review UR-041: The Change text requires landing after UR-040, but the entry has no Depends on line (compare fix UR-038, which lists Depends on UR-039)."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "(6) Owner decision: apply the same entity-only rule to the recovery denied check (recovery.rs:1061-1075), so a member whose caps refresh during recovery is not evicted.",
+  "new": "(6) Owner decision: apply the same entity-only rule to the recovery denied check (recovery.rs:1061-1075) and to the identity check at recovery Open completion (recovery_opened, recovery.rs:930-943), so a member whose caps refresh during recovery is not evicted.",
+  "count": 1,
+  "reason": "document review UR-042: recovery.rs:930-943 in recovery_opened evicts the member (evicting = true, terminal CLOSE) when the link's name or authorization context differs from the row written with the attachment's context at recovery.rs:1125. A Replace with new caps between the Open command and its completion therefore still"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "the only mark_down callers are the messenger's own shutdown and a test Objecter double (messenger.rs:314, test_backend/data.rs:107)",
+  "new": "the only mark_down calls on a server-side client connection are the messenger's own shutdown (messenger.rs:314) and its peer-CLOSE handler (conn.rs:450); test_backend/data.rs:107 is a no-op test double, and monc and osdc mark down only their own outgoing connections",
+  "count": 1,
+  "reason": "document review UR-043: git grep mark_down at HEAD: crates/msgr/src/conn.rs:450 (read_loop InFrame::Close -> conn.mark_down(true)) also marks down server-side client connections. crates/mds/src/test_backend/data.rs:107 is the definition `fn mark_down(&self) {}`, not a caller. monclient.rs:474/502/1059 and objecter.rs:888/1"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "(Messenger::connections, messenger.rs:290-299)",
+  "new": "(Messenger::connections, messenger.rs:296-306)",
+  "count": 1,
+  "reason": "document review UR-043: crates/msgr/src/messenger.rs:296 is '/// All live connections.' and 297-306 is `pub fn connections`. Lines 289-294 are set_caps_validator."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "msgr kernel_like_client_session_lifecycle (tests.rs:262-397) unchanged",
+  "new": "msgr kernel_like_client_session_lifecycle (tests.rs:280-397) unchanged",
+  "count": 1,
+  "reason": "document review UR-043: crates/msgr/src/tests.rs:280 is #[tokio::test] and 281 is `async fn kernel_like_client_session_lifecycle`, which ends at 397. Lines 261-277 are RawClient::read and read_msg."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "Keep replay_quiescent() and is_quiescent() unchanged for recovery readiness (runtime.rs:545, 565)",
+  "new": "Keep replay_quiescent() and is_quiescent() unchanged for recovery readiness (runtime.rs:544, 565)",
+  "count": 1,
+  "reason": "document review UR-009: crates/mds/src/server/runtime.rs:544 is `&& self.engine.is_quiescent()` in recovery_marker_ready, and 545 is `&& !r`. Line 565 is `&& self.engine.replay_quiescent()` in refresh_recovery_readiness."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "The probe adds 2 unit tests in rados.rs and 4 daemon-level tests",
+  "new": "The probe adds 2 unit tests in rados.rs and 3 daemon-level tests",
+  "count": 1,
+  "reason": "document review UR-010: current/claude-ultra-review/probes/UR-010/ultra_probe_ur_010.rs has 5 #[tokio::test] functions: 3 asserting ur010_* tests (live, restart from WAL tail, restart from checkpoint) and the 2 ur010_control_* tests. probe-run.log: 'running 7 tests', '2 passed; 5 failed'."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "Update crates/mds/README.md:127-133 and HANDOVER.md 5.2.",
+  "new": "Update crates/mds/README.md:129-135 and HANDOVER.md 5.2.",
+  "count": 1,
+  "reason": "document review UR-010: crates/mds/README.md:129-135 is the data-job paragraph ('Durable lifecycle intents precede data work' to 'cannot retire another process's jobs.'). Line 127 ends the Busy-control paragraph, and line 134 holds 'retain the intent and use capped exponential retry delay'."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "while C++ re-issues every cap with GRANT before that reply (Server.cc:829-839, Locker.cc:2845-2868)",
+  "new": "while C++ re-issues caps with GRANT before that reply (Server.cc:829-839, Locker.cc:2845-2868); for a client with CEPHFS_FEATURE_LAZY_CAP_WANTED, such as the kernel, it re-issues only notable caps (revoking, client-writeable, or wanting file read or any write), which include the caps of open files",
+  "count": 1,
+  "reason": "document review UR-044: Locker.cc:2849-2854: `bool lazy = session->info.has_feature(CEPHFS_FEATURE_LAZY_CAP_WANTED); ... if (lazy && !cap->is_notable()) break;`. Capability.h:227-229 defines is_wanted_notable as ANY_WR|FILE_WR|FILE_RD, and Capability.cc:248-262 keeps notable caps at the front of session->caps. The kernel a"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "input_key (step.rs:131-139) returns the key, so InvalidSession applies (step.rs:238-242).",
+  "new": "Add both inputs to input_key (step.rs:131-139). Its `_ => None` arm returns no key for them today, so without the new arms the InvalidSession check (step.rs:238-242) does not apply.",
+  "count": 1,
+  "reason": "document review UR-044: crates/engine/src/engine/step.rs:131-139 matches only Request, CapUpdate, CapRelease and CloseSession and returns None for `_`. The non-exhaustive match does not force a new arm."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "The #[cfg(test)] wrappers call the helpers and then run_parked.",
+  "new": "The public compatibility wrappers Engine::session_stale and session_resume call the helpers and then run_parked. They stay public and not #[cfg(test)], because the engine integration tests call them (for example test_g0_caps.rs:939, test_g0_stress.rs:401, test_g1_recovery.rs:644 and test_g2_regressions.rs:288).",
+  "count": 1,
+  "reason": "document review UR-044: crates/engine/src/engine/client_caps.rs:510 and 550 are `pub fn` with no cfg attribute. crates/engine/tests/*.rs call fs.e.session_stale and session_resume, and integration tests build the library without cfg(test)."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "ownership.rs: add an input identity for the two liveness inputs whose key() returns the session key, so closed_origins and queued_for (runtime.rs:159-169) cover them.",
+  "new": "ownership.rs: add an Identity variant for the two liveness inputs whose key() returns the session key, so closed_origins (ownership.rs:140-151) covers them. queued_for (runtime.rs:159-169) matches EngineInput variants directly and returns false for `_`, so add both inputs to that match too.",
+  "count": 1,
+  "reason": "document review UR-044: ownership.rs:15-37 has Identity::of and key(), and closed_origins at 140-151 uses identity.key(). runtime.rs:159-169 queued_for matches only EngineInput::Request, CapUpdate and CapRelease with `_ => false`, and does not use Identity."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "then 43 replies and a RecoverFileSize intent exists.",
+  "new": "then a RecoverSize intent exists for /f, and 43 replies only after that job's completion commits, because every request waits while a RecoverSize job exists (engine mod.rs:823-830, UR-018).",
+  "count": 1,
+  "reason": "document review UR-044: The kill close calls remove_cap -> cleanup_client_range(kill=true), which submits ClientRanges with Deferred::RecoverFileSize (client_caps.rs:415-436). submit turns it into a RecoverSize job (mod.rs:1422-1447), and the commit inserts it (mod.rs:1639-1641). The retried SETATTR then gets Exec::Wait wh"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "(crates/monc/src/monclient.rs:60-61)",
+  "new": "(crates/monc/src/monclient.rs:61-62)",
+  "count": 1,
+  "reason": "document review UR-045: crates/monc/src/monclient.rs:60 is hunt_interval 3 s, 61 is ping_interval 10 s and 62 is ping_timeout 30 s."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "SetEpochBarrier already requests the map (objecter.rs:802).",
+  "new": "SetEpochBarrier already requests the map (objecter.rs:801).",
+  "count": 1,
+  "reason": "document review UR-046: crates/osdc/src/objecter.rs:801 is `self.maybe_request_map();` inside Cmd::SetEpochBarrier (792-803). Line 802 is a closing brace."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "(7) Update incoming_barriers_reach_flush_acks_and_later_grants (server.rs:2100-2166) and the recovery test at tests/recovery.rs:828-843 to attach an Objecter whose map covers the claimed epochs;",
+  "new": "(7) Update the recovery test at tests/recovery.rs:828-843 to attach an Objecter whose map covers the claimed epochs. incoming_barriers_reach_flush_acks_and_later_grants (server.rs:2100-2166) drives the #[cfg(test)] Server<MemJournal>::handle path (server.rs:1354, 1359), which commit 1 does not change, so it passes unchanged;",
+  "count": 1,
+  "reason": "document review UR-046: server.rs:2102 uses test_server(), which returns Server<MemJournal> (server.rs:1805), and calls server.handle. That reaches raise_epoch_barrier at server.rs:1354/1359 inside the cfg(test) impl (1210-1392). Commit 1 (2) replaces only runtime.rs:2039/2046 and recovery.rs:1215/1219."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "SYMLINK, SETXATTR (ceph.dir.layout.pool included), RMXATTR, LINK, RENAME and MKSNAP each get one -28 with 'allow rw';",
+  "new": "SYMLINK, SETXATTR, RMXATTR, LINK and RENAME each get one -28 with 'allow rw'. MKSNAP and a ceph.dir.layout.pool SETXATTR get one -28 with 'allow rwps'. With 'allow rw' they get -13 from the grant check first, because mask_of adds MAY_SNAPSHOT and MAY_SET_VXATTR (crates/mds/src/server.rs:1165, 1180-1189);",
+  "count": 1,
+  "reason": "document review UR-047: mask_of returns write | MAY_SNAPSHOT for Op::Mksnap (server.rs:1165) and adds MAY_SET_VXATTR for ceph.dir.layout names (server.rs:1180-1189). auth_caps::allows skips a grant without SET_VXATTR or SNAPSHOT (auth_caps.rs:111-116), and parse_spec maps 'rw' to READ|WRITE only (auth_caps.rs:352). request"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "The engine recalls caps only above 1,048,576 per client (crates/engine/src/engine/mod.rs:100), so ordinary use accumulates caps.",
+  "new": "Production never sends a cap recall. Engine::recall_hints, which uses the 1,048,576-cap limit (crates/engine/src/engine/mod.rs:100), has its only caller in the cfg(test) Server<MemJournal>::tick (crates/mds/src/server.rs:1713-1716). Ordinary use therefore accumulates caps.",
+  "count": 1,
+  "reason": "document review UR-048: grep finds recall_hints() called only at crates/mds/src/server.rs:1715, inside #[cfg(test)] impl Server<MemJournal> (server.rs:1672-1673). Effect::Recall comes only from recall_hints (engine mod.rs:1804-1816). crates/mds never overrides max_caps_per_client. design/feature-triage.md 3.4 #7 also says "
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "An unknown reported realm (1593-1597) and an engine reconnect_chunk rejection deny the member only when the engine reports 'rejected before install', a typed RestoreError that UR-022 adds; an engine error after a partial install keeps fail_runtime.",
+  "new": "Leave the unknown reported realm (1593-1597) and the engine reconnect_chunk rejections to UR-022. Its fix skips unknown inodes and realms in the daemon before realm_corrections, fences a malformed or invalid lock, and adds no new RestoreError. The realm check is a daemon check that runs before reconnect_chunk. reconnect_chunk validates the whole chunk before it installs a cap (crates/engine/src/engine/reconnect.rs:49-73). A reconnect_cap error after a partial install (reconnect.rs:74-84) keeps fail_runtime.",
+  "count": 1,
+  "reason": "document review UR-048: realm_corrections, which holds the 'missing authoritative reported realm' check (recovery.rs:1593-1597), runs at recovery.rs:1495, before engine.reconnect_chunk at 1501-1504. The UR-022 fix entry, steps 1, 4 and 6, skips unknown realms and inodes, fences bad locks, keeps the engine checks as API che"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "one v3 cap with a 12-byte path encodes 4 + 70 + 12 bytes.",
+  "new": "one v3 cap with a 12-byte path and the kernel's 8-byte empty lock blob (FlockState::default().encode()) encodes 4 + 70 + 12 data bytes. With an empty flockbl, as CapReconnect::default() has, it encodes 8 bytes less.",
+  "count": 1,
+  "reason": "document review UR-048: encode_payload writes a u32 cap count and a u64 ino per cap. CapReconnect::encode writes a 6-byte ENCODE_START header, a u32 path length and the path, 36 fixed bytes, flock_len bytes of flockbl and a u64 snap_follows (crates/proto/src/reconnect.rs:96-109, 209-215). The 70 bytes include the 8-byte lo"
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "so the 256-entry channel is the smallest bound on the eviction path and the only one whose overflow is fatal.",
+  "new": "so the 256-entry channel is the smallest bound on the eviction path and the first that a burst overflows. Its overflow is fatal. The MAX_FENCES bail in queue_eviction (crates/mds/src/daemon.rs:1146-1147) is fatal too, but a burst of at most 1,024 distinct sessions does not reach it.",
+  "count": 1,
+  "reason": "document review UR-050: queue_eviction calls bail!(\"fencing queue capacity exhausted\") when fences.len() >= MAX_FENCES (daemon.rs:1146-1147). The select! arm propagates it with `?` (daemon.rs:311), so daemon::run returns Err and the daemon exits. The fix entry itself keeps this bail."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "The client named in the error therefore changes per run: 115, 159, 163, 2, 255, 123 and 194 in seven runs.",
+  "new": "The client named in the error therefore changes per run: 194, 163, 2 and 255 in the four retained runs (probe-run.log and probe-repeat.log).",
+  "count": 1,
+  "reason": "document review UR-050: probe-run.log names client 194 for the blocklist trigger. The three runs in probe-repeat.log name 163, 2 and 255; the autoclose trigger names 257 in every run. The Evidence paragraph of the same entry also says '4 runs'. Clients 115, 159 and 123 appear in no retained log."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "HEAD: it returns true (127 < 128 at crates/mds/src/server/runtime.rs:609)",
+  "new": "HEAD: it returns true (127 < 128 at crates/mds/src/server/runtime.rs:606)",
+  "count": 1,
+  "reason": "document review UR-052: runtime.rs:606 holds the control-lane check `r.control.len() < CONTROL_INPUTS`. Line 609 is the normal-lane check `r.normal.len() < INPUTS`."
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "**Owner decision:** Take the ungated lifecycle_completed path (crates/mds/src/server/runtime.rs:1868-1877, B05) now or later: lifecycle_completed can return false, and the daemon then keeps attempt.completion and resubmits it after CONTROL_RETRY (crates/mds/src/daemon.rs:1218-1230).",
+  "new": "**Owner decision:** Take the ungated lifecycle_completed path (crates/mds/src/server/runtime.rs:1868-1877, B05) now or later. At HEAD lifecycle_completed returns nothing, and the daemon marks an Ok completion submitted and never resubmits it (crates/mds/src/daemon.rs:1218-1223). The fix can make lifecycle_completed return false; the daemon then keeps attempt.completion, leaves submitted false and resubmits it after CONTROL_RETRY.",
+  "count": 1,
+  "reason": "document review UR-052: lifecycle_completed has no return value (runtime.rs:1868). The Ok branch sets attempt.submitted = true before the call (daemon.rs:1220-1222), and drive_jobs skips submitted attempts (daemon.rs:769-775). The Err branch retries after 1 << failures seconds, not CONTROL_RETRY (daemon.rs:1224-1229). No r"
+ },
+ {
+  "doc": "ultra_fix_proposal.md",
+  "old": "(high, W0, lane D): Take the ungated lifecycle_completed path (crates/mds/src/server/runtime.rs:1868-1877, B05) now or later: lifecycle_completed can return false, and the daemon then keeps attempt.completion and resubmits it after CONTROL_RETRY (crates/mds/src/daemon.rs:1218-1230).",
+  "new": "(high, W0, lane D): Take the ungated lifecycle_completed path (crates/mds/src/server/runtime.rs:1868-1877, B05) now or later. At HEAD lifecycle_completed returns nothing, and the daemon marks an Ok completion submitted and never resubmits it (crates/mds/src/daemon.rs:1218-1223). The fix can make lifecycle_completed return false; the daemon then keeps attempt.completion, leaves submitted false and resubmits it after CONTROL_RETRY.",
+  "count": 1,
+  "reason": "document review UR-052: This is the same sentence in the owner-decision summary (ultra_fix_proposal.md line 203). Same code evidence: runtime.rs:1868; daemon.rs:769-775 and 1218-1229."
+ },
+ {
+  "doc": "ultra_review.md",
+  "old": "| [UR-004](#ur-004) | critical | reproduced | `cargo test --offline -p engine --test ultra_probe_ur_004 -- --nocapture --test-threads=1` |",
+  "new": "| [UR-004](#ur-004) | critical | reproduced | `cargo test --offline -p engine --test ultra_probe_ur_004 -- --nocapture --test-threads=1`; `cargo test --offline -p store --test ultra_probe_ur_004 -- --nocapture --test-threads=1` |",
+  "count": 1,
+  "reason": "document review (process): The UR-004 probe.patch also adds crates/store/tests/ultra_probe_ur_004.rs. probe-run-store.log shows that it fails at HEAD ('rerun pass -p store --test ultra_probe_ur_004'). The listed command does not run it."
+ }
+]

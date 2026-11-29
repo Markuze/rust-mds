@@ -1,0 +1,11 @@
+start 2026-11-28T22:12:20Z head=57c30b3 rustc=rustc 1.99.0 (b940084d7 2026-09-28)
+fmt rc=0 secs=1
+build rc=0 secs=37
+clippy_strict rc=101 secs=7
+clippy_default rc=0 secs=17
+test rc=0 secs=146
+doc rc=0 secs=18
+python_unittest rc=1 secs=4
+python_unittest_O rc=1 secs=5
+clippy_panic_census rc=0 secs=6
+end 2026-11-28T22:16:21Z

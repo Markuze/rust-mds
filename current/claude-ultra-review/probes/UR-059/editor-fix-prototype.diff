@@ -1,0 +1,138 @@
+diff --git a/crates/engine/src/engine/caps_eval.rs b/crates/engine/src/engine/caps_eval.rs
+index 5a94617..9befa56 100644
+--- a/crates/engine/src/engine/caps_eval.rs
++++ b/crates/engine/src/engine/caps_eval.rs
+@@ -749,7 +749,9 @@ impl<J: Journal> Engine<J> {
+                 s.caps.remove(&ino);
+             }
+         }
+-        self.lock_inodes.remove(&ino);
++        if self.lock_inodes.remove(&ino) {
++            self.wake_lock_waiters(None);
++        }
+         let mut size = i
+             .core
+             .size
+diff --git a/crates/engine/src/engine/mod.rs b/crates/engine/src/engine/mod.rs
+index 988fd31..2e1a91e 100644
+--- a/crates/engine/src/engine/mod.rs
++++ b/crates/engine/src/engine/mod.rs
+@@ -144,6 +144,9 @@ pub(crate) struct Pending {
+     pub completed: Option<CompletedRequest>,
+     retry_reservation: (usize, usize),
+     started: bool,
++    /// Runtime only: a lock change on this request's inode made it worth an
++    /// immediate retry (`take_waiting(WAIT_FLOCK)`).
++    pub(crate) ready: bool,
+ }
+ 
+ /// Work deferred until a record commits, in order.
+@@ -734,6 +737,7 @@ impl<J: Journal> Engine<J> {
+                                 (0, 0)
+                             },
+                             started: true,
++                            ready: false,
+                         });
+                     }
+                     out.clear();
+@@ -784,6 +788,7 @@ impl<J: Journal> Engine<J> {
+                 (0, 0)
+             },
+             started: true,
++                            ready: false,
+         };
+         if p.completed.is_none() && self.config.read_only && p.req.op.may_write() {
+             self.reply_error(&mut p, Errno::EROFS, out);
+@@ -1354,7 +1359,32 @@ impl<J: Journal> Engine<J> {
+     /// stat that was waiting on that client's caps, so retry the other
+     /// parked requests once. A lock that is already the only waiter must
+     /// not spin.
+-    fn park_wait(&mut self, p: Pending) {
++    /// Mark every parked SETFILELOCK on `ino` ready and move them, in order,
++    /// to the front (`CInode::take_waiting(WAIT_FLOCK)`). `None` wakes all
++    /// lock waiters (the inode was purged).
++    pub(crate) fn wake_lock_waiters(&mut self, ino: Option<Ino>) {
++        let parked = std::mem::take(&mut self.parked);
++        let (mut woken, rest): (std::collections::VecDeque<Pending>, std::collections::VecDeque<Pending>) =
++            parked.into_iter().partition(|p| match &p.req.op {
++                Op::SetFileLock { path, .. } => {
++                    p.ready || ino.is_none_or(|ino| self.resolve(path).ok() == Some(ino))
++                }
++                _ => false,
++            });
++        if woken.is_empty() {
++            self.parked = rest;
++            return;
++        }
++        for p in &mut woken {
++            p.ready = true;
++        }
++        woken.extend(rest);
++        self.parked = woken;
++        self.parked_ready = true;
++    }
++
++    fn park_wait(&mut self, mut p: Pending) {
++        p.ready = false;
+         let wake = matches!(p.req.op, Op::SetFileLock { .. })
+             && self
+                 .parked
+diff --git a/crates/engine/src/engine/ops_lock.rs b/crates/engine/src/engine/ops_lock.rs
+index 5a372be..9cae455 100644
+--- a/crates/engine/src/engine/ops_lock.rs
++++ b/crates/engine/src/engine/ops_lock.rs
+@@ -142,6 +142,7 @@ impl<J: Journal> Engine<J> {
+                     table.unlock(&fl);
+                 }
+                 self.note_lock_state(t, p.client);
++                self.wake_lock_waiters(Some(t));
+                 let s = self.spec(p, 0);
+                 self.reply_now(s, out)
+             }
+@@ -208,6 +209,9 @@ impl<J: Journal> Engine<J> {
+         let a = i.fcntl_locks.remove_all_from(client);
+         let b = i.flock_locks.remove_all_from(client);
+         self.note_lock_state(ino, client);
++        if a || b {
++            self.wake_lock_waiters(Some(ino));
++        }
+         a || b
+     }
+ }
+diff --git a/crates/engine/src/engine/retry.rs b/crates/engine/src/engine/retry.rs
+index 9cbea39..3a5bb90 100644
+--- a/crates/engine/src/engine/retry.rs
++++ b/crates/engine/src/engine/retry.rs
+@@ -177,6 +177,7 @@ impl<J: Journal> Engine<J> {
+                 completed: self.continuation_completed.take(),
+                 retry_reservation: std::mem::take(&mut self.continuation_reservation),
+                 started: false,
++                ready: false,
+             }),
+             other => {
+                 self.continuation = other;
+diff --git a/crates/engine/src/engine/retry_wake_tests.rs b/crates/engine/src/engine/retry_wake_tests.rs
+index 368a68a..c25cd05 100644
+--- a/crates/engine/src/engine/retry_wake_tests.rs
++++ b/crates/engine/src/engine/retry_wake_tests.rs
+@@ -29,6 +29,7 @@ fn pending(e: &Engine<MemJournal>, req: Request) -> Pending {
+         completed: None,
+         retry_reservation: (0, 0),
+         started: false,
++                ready: false,
+     }
+ }
+ fn key(e: &Engine<MemJournal>) -> SessionKey {
+diff --git a/crates/engine/src/engine/step.rs b/crates/engine/src/engine/step.rs
+index 5cc7bd8..18cc266 100644
+--- a/crates/engine/src/engine/step.rs
++++ b/crates/engine/src/engine/step.rs
+@@ -508,7 +508,7 @@ impl<J: Journal> Engine<J> {
+         if !self.is_failed()
+             && self.commits.is_empty()
+             && !self.parked.is_empty()
+-            && (retry_parked || self.parked_ready)
++            && (retry_parked || self.parked_ready || self.parked.front().is_some_and(|p| p.ready))
+         {
+             self.parked_ready = true;
+             result.state = StepState::NeedsAdmission;

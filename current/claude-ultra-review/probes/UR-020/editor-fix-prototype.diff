@@ -1,0 +1,92 @@
+diff --git a/crates/engine/src/engine/step.rs b/crates/engine/src/engine/step.rs
+index 5cc7bd8..cd05735 100644
+--- a/crates/engine/src/engine/step.rs
++++ b/crates/engine/src/engine/step.rs
+@@ -2,6 +2,10 @@
+ 
+ use super::*;
+ 
++/// Record-free cap removals that one step may run after its first item
++/// ("Budget pure work per step too", persistence-contract.md).
++const MAX_PURE_REMOVALS_PER_STEP: usize = 256;
++
+ impl<J: Journal> Engine<J> {
+     pub fn is_failed(&self) -> bool {
+         self.failed.is_some()
+@@ -442,8 +446,21 @@ impl<J: Journal> Engine<J> {
+                 if !items.is_empty() {
+                     self.release_cursor = items.into();
+                 }
+-                if let Some(item) = self.release_cursor.pop_front() {
+-                    out = self.handle_cap_release(key.client, &[item]);
++                // Only the first item can journal; the projection models it.
++                let mut done = 0;
++                while let Some(item) = self.release_cursor.front().copied() {
++                    if done > 0
++                        && (done >= MAX_PURE_REMOVALS_PER_STEP
++                            || !self.release_is_record_free(key.client, &item))
++                    {
++                        break;
++                    }
++                    self.release_cursor.pop_front();
++                    out.extend(self.handle_cap_release(key.client, &[item]));
++                    done += 1;
++                    if self.is_failed() || self.step_permit.is_none() {
++                        break;
++                    }
+                 }
+                 if !self.release_cursor.is_empty() {
+                     self.continuation = Some(EngineInput::CapRelease {
+@@ -523,12 +540,25 @@ impl<J: Journal> Engine<J> {
+             out.clear();
+             return;
+         }
+-        let cap = self
++        let mut done = 0;
++        while let Some(ino) = self
+             .sessions
+             .get(&key.client)
+-            .and_then(|s| s.caps.first().copied());
+-        if let Some(ino) = cap {
++            .and_then(|s| s.caps.first().copied())
++        {
++            if done > 0
++                && (done >= MAX_PURE_REMOVALS_PER_STEP
++                    || !self.removal_is_record_free(ino, key.client))
++            {
++                break;
++            }
+             self.remove_cap(ino, key.client, kill, out);
++            done += 1;
++            if self.is_failed() || self.step_permit.is_none() {
++                break;
++            }
++        }
++        if done > 0 {
+             self.continuation = Some(EngineInput::CloseSession { key, kill });
+             return;
+         }
+@@ -564,4 +594,23 @@ impl<J: Journal> Engine<J> {
+             self.continuation = None;
+         }
+     }
++    /// True when removing `client`'s cap on `ino` cannot submit a record:
++    /// no writer range to retire and no purge of an unlinked inode.
++    fn removal_is_record_free(&self, ino: Ino, client: ClientId) -> bool {
++        self.inodes.get(&ino).is_none_or(|i| {
++            i.core.nlink > 0 && !i.core.client_ranges.contains_key(&client)
++        })
++    }
++    fn release_is_record_free(&self, client: ClientId, item: &crate::request::CapReleaseItem) -> bool {
++        match self.inodes.get(&item.ino).and_then(|i| i.caps.get(&client)) {
++            Some(cap)
++                if cap.cap_id == item.cap_id
++                    && item.mseq >= cap.mseq
++                    && item.issue_seq >= cap.last_issue =>
++            {
++                self.removal_is_record_free(item.ino, client)
++            }
++            _ => true,
++        }
++    }
+ }

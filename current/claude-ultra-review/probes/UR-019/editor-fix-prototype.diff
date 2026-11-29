@@ -1,0 +1,45 @@
+diff --git a/crates/engine/src/engine/caps_eval.rs b/crates/engine/src/engine/caps_eval.rs
+index 5a94617..ec57652 100644
+--- a/crates/engine/src/engine/caps_eval.rs
++++ b/crates/engine/src/engine/caps_eval.rs
+@@ -749,6 +749,15 @@ impl<J: Journal> Engine<J> {
+                 s.caps.remove(&ino);
+             }
+         }
++        let lockers: std::collections::BTreeSet<ClientId> = [&i.fcntl_locks, &i.flock_locks]
++            .into_iter()
++            .flat_map(|t| t.held().iter().chain(t.waiting().iter()).map(|l| l.client))
++            .collect();
++        for c in lockers {
++            if let Some(s) = self.sessions.get_mut(&c) {
++                s.lock_inos.remove(&ino);
++            }
++        }
+         self.lock_inodes.remove(&ino);
+         let mut size = i
+             .core
+diff --git a/crates/engine/src/engine/ops_lock.rs b/crates/engine/src/engine/ops_lock.rs
+index 5a372be..9466d06 100644
+--- a/crates/engine/src/engine/ops_lock.rs
++++ b/crates/engine/src/engine/ops_lock.rs
+@@ -202,12 +202,15 @@ impl<J: Journal> Engine<J> {
+     /// Drop every file lock (held and waiting) of a client on an inode.
+     /// Returns true if held locks were removed.
+     pub(crate) fn drop_client_locks(&mut self, ino: Ino, client: ClientId) -> bool {
+-        let Some(i) = self.inodes.get_mut(&ino) else {
+-            return false;
++        let removed = match self.inodes.get_mut(&ino) {
++            Some(i) => {
++                let a = i.fcntl_locks.remove_all_from(client);
++                let b = i.flock_locks.remove_all_from(client);
++                a || b
++            }
++            None => false,
+         };
+-        let a = i.fcntl_locks.remove_all_from(client);
+-        let b = i.flock_locks.remove_all_from(client);
+         self.note_lock_state(ino, client);
+-        a || b
++        removed
+     }
+ }

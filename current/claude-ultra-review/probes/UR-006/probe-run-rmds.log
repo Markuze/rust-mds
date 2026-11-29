@@ -1,0 +1,27 @@
+    Blocking waiting for file lock on build directory
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-006/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1m 04s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-1/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 1 test
+UR-006 daemon: first unanswered create tid = Some(16001); checkpoint state objects written = [("rmds.checkpoint.0.1.1.state", 578), ("rmds.checkpoint.0.2.10.state", 3408694), ("rmds.checkpoint.0.2.11.state", 3834694), ("rmds.checkpoint.0.2.12.state", 4260694), ("rmds.checkpoint.0.2.13.state", 4686694), ("rmds.checkpoint.0.2.14.state", 5112694), ("rmds.checkpoint.0.2.15.state", 5538694), ("rmds.checkpoint.0.2.16.state", 5964694), ("rmds.checkpoint.0.2.17.state", 6390694), ("rmds.checkpoint.0.2.2.state", 578), ("rmds.checkpoint.0.2.3.state", 426694), ("rmds.checkpoint.0.2.4.state", 852694), ("rmds.checkpoint.0.2.5.state", 1278694), ("rmds.checkpoint.0.2.6.state", 1704694), ("rmds.checkpoint.0.2.7.state", 2130694), ("rmds.checkpoint.0.2.8.state", 2556694), ("rmds.checkpoint.0.2.9.state", 2982694)]
+UR-006 daemon: after request_checkpoint + GETATTR(tid 16002): answered tids = []; has_work = false; fatal_error = None; checkpoint objects = 17
+UR-006 daemon: captured WARN log:
+2026-11-29T04:51:26.223774Z  WARN ceph_rmds::server::runtime: checkpoint capacity: admission paused; increase retained-generation budget before restart reason="store admission/checkpoint backlog"
+
+
+thread 'persistence::tests::ultra_probe_ur_006::ur006_daemon_keeps_admitting_creates_past_15600_inodes' (2496952) panicked at crates/mds/src/persistence.rs:1880:13:
+assertion `left == right` failed: DEFECT: with default checkpoint byte limits the rank stops admitting requests at create tid Some(16001) (namespace about 16001 inodes); log: 2026-11-29T04:51:26.223774Z  WARN ceph_rmds::server::runtime: checkpoint capacity: admission paused; increase retained-generation budget before restart reason="store admission/checkpoint backlog"
+  left: Some(16001)
+ right: None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test persistence::tests::ultra_probe_ur_006::ur006_daemon_keeps_admitting_creates_past_15600_inodes ... FAILED
+
+failures:
+
+failures:
+    persistence::tests::ultra_probe_ur_006::ur006_daemon_keeps_admitting_creates_past_15600_inodes
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 190 filtered out; finished in 41.38s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

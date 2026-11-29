@@ -1,0 +1,47 @@
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-036/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 41.03s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-2/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 5 tests
+UR-036 probe: GrantSet::parse("  ") = Ok(Unrestricted)
+
+thread 'auth_caps::ultra_probe_ur_036::ur036_blank_mds_cap_string_is_a_parse_failure' (2510091) panicked at crates/mds/src/auth_caps.rs:666:9:
+UR-036: GrantSet::parse("  ") = Ok(Unrestricted); expected Err, as C++ MDSAuthCaps::parse("  ") returns false
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+UR-036 probe: GrantSet::parse("") = Ok(Unrestricted)
+
+thread 'auth_caps::ultra_probe_ur_036::ur036_empty_mds_cap_string_is_a_parse_failure' (2510093) panicked at crates/mds/src/auth_caps.rs:656:9:
+UR-036: GrantSet::parse("") = Ok(Unrestricted); expected Err, as C++ MDSAuthCaps::parse("") returns false
+test auth_caps::ultra_probe_ur_036::ur036_control_non_empty_strings_keep_their_meaning ... ok
+test auth_caps::ultra_probe_ur_036::ur036_blank_mds_cap_string_is_a_parse_failure ... FAILED
+test auth_caps::ultra_probe_ur_036::ur036_empty_mds_cap_string_is_a_parse_failure ... FAILED
+UR-036 caps="": accepted; ticket mds caps blob 4 bytes, allow_all=false, cap_string=Some("")
+UR-036 control caps="allow rw path=/volumes/a": grant_set=Grants([MdsGrant { spec: 6, fs_name: "", path: "volumes/a", root_squash: false, uid: -1, gids: [], network: None }]) opened=false session_ops=[(reject, Some("mds cap rejected"), 0)]
+UR-036 caps="": grant_set=Unrestricted cap_auths_for=0 entries opened=true session_ops=[(open, None, 0)] mkdir(/other-tenant)=Some(0)
+UR-036 caps="  ": accepted; ticket mds caps blob 6 bytes, allow_all=false, cap_string=Some("  ")
+UR-036 control caps="allow x": grant_set=Grants([]) opened=false session_ops=[(reject, Some("mds cap rejected"), 0)]
+UR-036 caps="  ": grant_set=Unrestricted cap_auths_for=0 entries opened=true session_ops=[(open, None, 0)] mkdir(/other-tenant)=Some(0)
+
+thread 'server::runtime::tests::ultra_probe_ur_036::ur036_empty_or_blank_mds_cap_ticket_gets_no_access' (2510095) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_036.rs:220:5:
+UR-036: an empty or blank MDS cap string grants unrestricted access:
+caps="": accepted by the daemon.rs:189 validator (C++ ms_handle_fast_authentication refuses it)
+caps="": grant_set() = Unrestricted
+caps="": REQUEST_OPEN of root "/" opened a session; OPEN exported 0 cap_auths (no restriction for the client)
+caps="": MKDIR /other-tenant at the namespace root succeeded (result 0, not -13)
+caps="  ": accepted by the daemon.rs:189 validator (C++ ms_handle_fast_authentication refuses it)
+caps="  ": grant_set() = Unrestricted
+caps="  ": REQUEST_OPEN of root "/" opened a session; OPEN exported 0 cap_auths (no restriction for the client)
+caps="  ": MKDIR /other-tenant at the namespace root succeeded (result 0, not -13)
+test server::runtime::tests::ultra_probe_ur_036::ur036_control_path_grant_and_invalid_string_refuse_root_open ... ok
+test server::runtime::tests::ultra_probe_ur_036::ur036_empty_or_blank_mds_cap_ticket_gets_no_access ... FAILED
+
+failures:
+
+failures:
+    auth_caps::ultra_probe_ur_036::ur036_blank_mds_cap_string_is_a_parse_failure
+    auth_caps::ultra_probe_ur_036::ur036_empty_mds_cap_string_is_a_parse_failure
+    server::runtime::tests::ultra_probe_ur_036::ur036_empty_or_blank_mds_cap_ticket_gets_no_access
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

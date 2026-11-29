@@ -1,0 +1,7 @@
+test ultra_probe_fixed_ping_test_with_450ms_stall ... ok
+test ultra_probe_fixed_timeout_test_with_450ms_stall ... ok
+test ultra_probe_head_laggy_test_with_450ms_stall ... 
+thread 'ultra_probe_head_laggy_test_with_450ms_stall' (2698038) panicked at crates/osdc/tests/test_g0_objecter.rs:1481:5:
+HEAD race reproduced: no PING after a 450 ms stall
+test ultra_probe_pool_listing_deadline_paused ... ultra_probe paused listing real elapsed: 501.561µs
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 29 filtered out; finished in 1.53s

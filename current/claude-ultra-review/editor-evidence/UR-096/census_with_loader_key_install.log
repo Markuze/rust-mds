@@ -1,0 +1,36 @@
+test random_workload_auto_commit ... ED-PROBE seed 0x9e3779b97f4a7c15 manual false stale false: restores 115, restore errors {"Invalid(\"recovery guard/range\") (RecoverSize jobs 1)": 51} first at Some(289); replay_record(107) failed: Invalid("recovery guard/range") kind ClientRanges
+ED-PROBE seed 0x3c6ef372fe94f82a manual false stale false: restores 125, restore errors {}, records 193, replay ok, diffs ["last_cap_id 108 vs 0"]
+ED-PROBE seed 0xdaa66d2c7ddf743f manual false stale false: restores 163, restore errors {"Invalid(\"recovery guard/range\") (RecoverSize jobs 1)": 65} first at Some(380); replay_record(129) failed: Invalid("recovery guard/range") kind Setattr
+ED-PROBE seed 0x78dde6e5fd29f054 manual false stale false: restores 98, restore errors {"Invalid(\"recovery guard/range\") (RecoverSize jobs 1)": 9} first at Some(529); replay_record(176) failed: Invalid("recovery guard/range") kind Setattr
+ED-PROBE seed 0x1715609f7c746c69 manual false stale false: restores 146, restore errors {} first at None; replay_record(173) failed: Invalid("recovery guard/range") kind ClientRanges
+ED-PROBE seed 0xb54cda58fbbee87e manual false stale false: restores 143, restore errors {}, records 204, replay ok, diffs ["last_cap_id 105 vs 0"]
+ED-PROBE seed 0x538454127b096493 manual false stale false: restores 95, restore errors {"Invalid(\"recovery guard/range\") (RecoverSize jobs 1)": 3} first at Some(586); replay_record(185) failed: Invalid("recovery guard/range") kind ClientRanges
+ED-PROBE seed 0xf1bbcdcbfa53e0a8 manual false stale false: restores 116, restore errors {}, records 198, replay ok, diffs ["last_cap_id 100 vs 0"]
+ED-PROBE seed 0x8ff34785799e5cbd manual false stale false: restores 91, restore errors {"Invalid(\"recovery guard/range\") (RecoverSize jobs 1)": 77} first at Some(183); replay_record(54) failed: Invalid("recovery guard/range") kind Setxattr
+ED-PROBE seed 0x2e2ac13ef8e8d8d2 manual false stale false: restores 121, restore errors {}, records 197, replay ok, diffs ["last_cap_id 112 vs 0"]
+ED-PROBE seed 0xcc623af8783354e7 manual false stale false: restores 126, restore errors {}, records 201, replay ok, diffs ["last_cap_id 112 vs 0"]
+ED-PROBE seed 0x6a99b4b1f77dd0fc manual false stale false: restores 85, restore errors {}, records 207, replay ok, diffs ["last_cap_id 122 vs 0"]
+test random_workload_delayed_commit ... ED-PROBE seed 0x2545f4914f6cdd24 manual true stale false: restores 0, restore errors {} first at None; replay_record(48) failed: Invalid("recovery guard/range") kind Setattr
+ED-PROBE seed 0x4a8be9229ed9ba41 manual true stale false: restores 2, restore errors {}, records 140, replay ok, diffs ["last_cap_id 80 vs 0"]
+ED-PROBE seed 0x6fd1ddb3ee46975e manual true stale false: restores 0, restore errors {}, records 145, replay ok, diffs ["last_cap_id 66 vs 0"]
+ED-PROBE seed 0x9517d2453db3747b manual true stale false: restores 0, restore errors {}, records 143, replay ok, diffs ["last_cap_id 94 vs 0"]
+ED-PROBE seed 0xba5dc6d68d205198 manual true stale false: restores 4, restore errors {}, records 110, replay ok, diffs ["last_cap_id 85 vs 0"]
+ED-PROBE seed 0xdfa3bb67dc8d2eb5 manual true stale false: restores 1, restore errors {}, records 164, replay ok, diffs ["last_cap_id 88 vs 0"]
+ED-PROBE seed 0x4e9aff92bfa0bd2 manual true stale false: restores 11, restore errors {}, records 101, replay ok, diffs ["last_cap_id 54 vs 0"]
+ED-PROBE seed 0x2a2fa48a7b66e8ef manual true stale false: restores 15, restore errors {}, records 103, replay ok, diffs ["last_cap_id 67 vs 0"]
+ED-PROBE seed 0x4f75991bcad3c60c manual true stale false: restores 3, restore errors {}, records 162, replay ok, diffs ["last_cap_id 72 vs 0"]
+ED-PROBE seed 0x74bb8dad1a40a329 manual true stale false: restores 6, restore errors {} first at None; replay_record(13) failed: Invalid("recovery guard/range") kind ClientRanges
+ED-PROBE seed 0x9a01823e69ad8046 manual true stale false: restores 1, restore errors {}, records 76, replay ok, diffs ["last_cap_id 42 vs 0"]
+ED-PROBE seed 0xbf4776cfb91a5d63 manual true stale false: restores 0, restore errors {}, records 165, replay ok, diffs ["last_cap_id 83 vs 0"]
+test random_workload_with_stale_sessions ... ED-PROBE seed 0x5851f42d4c957f30 manual false stale true: restores 142, restore errors {"Invalid(\"recovery guard/range\") (RecoverSize jobs 1)": 126} first at Some(151); replay_record(44) failed: Invalid("recovery guard/range") kind Setxattr
+ED-PROBE seed 0xb0a3e85a992afe5d manual true stale true: restores 2, restore errors {}, records 175, replay ok, diffs ["last_cap_id 70 vs 0"]
+ED-PROBE seed 0x8f5dc87e5c07d8a manual false stale true: restores 189, restore errors {"Invalid(\"recovery guard/range\") (RecoverSize jobs 1)": 62} first at Some(398); replay_record(66) failed: Invalid("live incarnation mismatch") kind ClientRanges
+ED-PROBE seed 0x6147d0b53255fcb7 manual true stale true: restores 7, restore errors {} first at None; replay_record(30) failed: Invalid("recovery guard/range") kind Unlink
+ED-PROBE seed 0xb999c4e27eeb7be4 manual false stale true: restores 226, restore errors {"Invalid(\"recovery guard/range\") (RecoverSize jobs 1)": 121} first at Some(280); replay_record(74) failed: Invalid("recovery guard/range") kind Link
+ED-PROBE seed 0x11ebb90fcb80fb11 manual true stale true: restores 4, restore errors {}, records 121, replay ok, diffs ["last_cap_id 61 vs 0"]
+ED-PROBE seed 0x6a3dad3d18167a3e manual false stale true: restores 137, restore errors {"Invalid(\"recovery guard/range\") (RecoverSize jobs 1)": 70} first at Some(175); replay_record(60) failed: Invalid("recovery guard/range") kind Link
+ED-PROBE seed 0xc28fa16a64abf96b manual true stale true: restores 1, restore errors {}, records 133, replay ok, diffs ["last_cap_id 76 vs 0"]
+ED-PROBE seed 0x1ae19597b1417898 manual false stale true: restores 147, restore errors {"Invalid(\"recovery guard/range\") (RecoverSize jobs 1)": 131} first at Some(43); replay_record(15) failed: Invalid("recovery guard/range") kind Setattr
+ED-PROBE seed 0x733389c4fdd6f7c5 manual true stale true: restores 1, restore errors {}, records 101, replay ok, diffs ["last_cap_id 51 vs 0"]
+ED-PROBE seed 0xcb857df24a6c76f2 manual false stale true: restores 162, restore errors {"Invalid(\"recovery guard/range\") (RecoverSize jobs 1)": 131} first at Some(129); replay_record(43) failed: Invalid("recovery guard/range") kind ClientRanges
+ED-PROBE seed 0x23d7721f9701f61f manual true stale true: restores 1, restore errors {}, records 162, replay ok, diffs ["last_cap_id 86 vs 0"]

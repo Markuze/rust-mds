@@ -1,0 +1,330 @@
+diff -ruN '--exclude=target' a/crates/mds/src/server.rs b/crates/mds/src/server.rs
+--- a/crates/mds/src/server.rs	2026-11-16 17:00:09.000000000 +0000
++++ b/crates/mds/src/server.rs	2026-11-29 04:47:58.472139764 +0000
+@@ -2827,3 +2827,326 @@
+         assert!(server.fatal_error().is_none());
+     }
+ }
++
++#[cfg(test)]
++mod ultra_probe_ur_008 {
++    //! UR-008 probe (claude-ultra-review, HEAD 57c30b3).
++    //!
++    //! `request_allowed` authorizes only the new name of a LINK.
++    //! `request_path` maps `Op::Link { path, .. }` to `path` (server.rs:1100)
++    //! and drops `target`, which carries `path2` (server.rs:492-495).
++    //! C++ `Server::handle_client_link` calls
++    //! `check_access(mdr, targeti, MAY_WRITE)` (src/mds/Server.cc:7958).
++    //! `Session::check_access` (src/mds/SessionMap.cc:1109) authorizes the
++    //! primary path of the inode. Each assertion states the C++ result.
++    use super::*;
++    use denc::Message;
++    use engine::MemJournal;
++    use proto::request::{MknodArgs, SetattrArgs};
++    use proto::{MClientRequest, MdsOp};
++
++    /// The tenant. Its MDS cap is `GRANT`.
++    const TENANT: u64 = 4100;
++    /// Unrestricted clients. They build the namespace and then close.
++    const ADMIN: u64 = 4200;
++    const ADMIN2: u64 = 4300;
++    const GRANT: &str = "allow rw path=/t1";
++    const EACCES: i32 = -13;
++
++    #[derive(Clone, Default)]
++    struct Wire(std::sync::Arc<std::sync::Mutex<Vec<denc::RawMessage>>>);
++
++    impl crate::session::ClientLink for Wire {
++        fn send_raw(&self, msg: denc::RawMessage) -> bool {
++            self.0.lock().unwrap().push(msg);
++            true
++        }
++        fn features(&self) -> u64 {
++            denc::features::ALL
++        }
++        fn peer_addr(&self) -> denc::EntityAddr {
++            denc::EntityAddr::new(denc::AddrType::LEGACY, "127.0.0.1:6789".parse().unwrap(), 1)
++        }
++    }
++
++    fn request(op: MdsOp, path: WireFilePath) -> MClientRequest {
++        let mut m = MClientRequest::new(0, op);
++        m.path = path;
++        m.head.flags = proto::request::request_flags::WANT_DENTRY;
++        m
++    }
++
++    fn make(op: MdsOp, name: &str, mode: u32) -> MClientRequest {
++        let mut m = request(op, WireFilePath::new(1, name.to_owned()));
++        m.head.args = MknodArgs { mode, rdev: 0 }.to_args();
++        m
++    }
++
++    fn link(path: WireFilePath, path2: WireFilePath) -> MClientRequest {
++        let mut m = request(MdsOp::LINK, path);
++        m.path2 = path2;
++        m
++    }
++
++    fn chmod(path: WireFilePath, mode: u32) -> MClientRequest {
++        let mut m = request(MdsOp::SETATTR, path);
++        m.head.flags = 0;
++        m.head.args = SetattrArgs {
++            mask: proto::types::setattr::MODE,
++            mode,
++            ..Default::default()
++        }
++        .to_args();
++        m
++    }
++
++    struct World {
++        server: Server<MemJournal>,
++        sessions: SessionMap,
++        wires: BTreeMap<u64, Wire>,
++        tid: u64,
++        t1: u64,
++        own: u64,
++        secret: u64,
++    }
++
++    impl World {
++        /// ADMIN creates /t1, /t2, /t1/own and /t2/secret (mode 0600), then
++        /// closes. With `admin_link`, ADMIN2 adds the hard link
++        /// /t1/l -> /t2/secret, then closes. The caps of a closed session do
++        /// not block holds (engine `caps_do_not_block_hold`). Then TENANT
++        /// gets `GRANT`.
++        fn new(admin_link: bool) -> World {
++            let mut w = World {
++                server: Server::new("a".into(), 2, 7),
++                sessions: SessionMap::default(),
++                wires: BTreeMap::new(),
++                tid: 0,
++                t1: 0,
++                own: 0,
++                secret: 0,
++            };
++            w.open(TENANT);
++            w.open(ADMIN);
++            w.t1 = w.made(ADMIN, make(MdsOp::MKDIR, "t1", 0o40755));
++            w.made(ADMIN, make(MdsOp::MKDIR, "t2", 0o40755));
++            w.own = w.made(ADMIN, make(MdsOp::MKNOD, "t1/own", 0o100600));
++            w.secret = w.made(ADMIN, make(MdsOp::MKNOD, "t2/secret", 0o100600));
++            w.server.session_closed(&mut w.sessions, ADMIN);
++            if admin_link {
++                w.open(ADMIN2);
++                let l = link(WireFilePath::new(w.t1, "l"), WireFilePath::new(w.secret, ""));
++                assert_eq!(w.made(ADMIN2, l), w.secret, "setup: admin hard link");
++                w.server.session_closed(&mut w.sessions, ADMIN2);
++            }
++            let grants = crate::auth_caps::GrantSet::parse(GRANT).unwrap();
++            w.server.client_grants.insert(TENANT, grants);
++            assert!(w.server.fatal_error().is_none(), "setup: {:?}", w.server.fatal_error());
++            w
++        }
++
++        fn open(&mut self, client: u64) {
++            let wire = Wire::default();
++            self.sessions.handle(
++                client,
++                Box::new(wire.clone()),
++                MClientSession::new(SessionOp::REQUEST_OPEN, 0),
++                vec![],
++            );
++            self.server.session_opened(&mut self.sessions, client);
++            self.wires.insert(client, wire);
++        }
++
++        /// Send one request. Return its reply, or `None` when no reply came.
++        fn send(&mut self, client: u64, mut m: MClientRequest) -> Option<MClientReply> {
++            self.tid += 1;
++            let tid = self.tid;
++            m.tid = tid;
++            self.server
++                .handle(&mut self.sessions, client, ClientMessage::Request(m));
++            let out = self.wires[&client].0.lock().unwrap();
++            let reply = out
++                .iter()
++                .filter(|raw| raw.msg_type == proto::msg_type::CLIENT_REPLY)
++                .map(|raw| MClientReply::from_raw(raw.clone()).unwrap())
++                .find(|r| r.tid == tid);
++            reply
++        }
++
++        fn result(&mut self, client: u64, m: MClientRequest) -> Option<i32> {
++            self.send(client, m).map(|r| r.result)
++        }
++
++        /// A setup request that must succeed. Return its target inode.
++        fn made(&mut self, client: u64, m: MClientRequest) -> u64 {
++            let r = self.send(client, m).expect("setup: no reply");
++            assert_eq!(r.result, 0, "setup: request failed");
++            r.trace.target.expect("setup: no target").ino
++        }
++
++        /// The shared gate of server.rs:1289 and server/runtime.rs:1967.
++        fn allowed(&self, op: engine::Op) -> bool {
++            let crate::auth_caps::GrantSet::Grants(grants) =
++                crate::auth_caps::GrantSet::parse(GRANT).unwrap()
++            else {
++                panic!("GRANT is a path grant");
++            };
++            let req = engine::Request::new(99, op);
++            request_allowed(&self.server.engine, &grants, "a", &req, &[], None)
++        }
++
++        fn mode(&self, ino: u64) -> u32 {
++            self.server.engine.inode(ino).unwrap().mode & 0o7777
++        }
++    }
++
++    /// Gate level: the target of a LINK is never authorized.
++    #[test]
++    fn ur008_link_gate_ignores_the_target() {
++        let w = World::new(false);
++        let by_root = engine::FilePath {
++            ino: 1,
++            names: vec![b"t2".to_vec(), b"secret".to_vec()],
++        };
++        // Controls: the grant refuses the target by name and by inode number.
++        // A LINK of an inode inside the grant passes.
++        let lookup = engine::Op::Lookup {
++            path: by_root.clone(),
++            mask: 0,
++        };
++        assert!(!w.allowed(lookup), "control: LOOKUP /t2/secret");
++        let getattr = engine::Op::Getattr {
++            path: engine::FilePath::ino(w.secret),
++            mask: 0,
++        };
++        assert!(!w.allowed(getattr), "control: GETATTR #secret");
++        let own = engine::Op::Link {
++            path: engine::FilePath::child(w.t1, "l0"),
++            target: engine::FilePath::ino(w.own),
++        };
++        assert!(w.allowed(own), "control: LINK #t1/l0 -> #own");
++        // The defect.
++        let by_name = w.allowed(engine::Op::Link {
++            path: engine::FilePath::child(w.t1, "l"),
++            target: by_root,
++        });
++        let by_ino = w.allowed(engine::Op::Link {
++            path: engine::FilePath::child(w.t1, "l"),
++            target: engine::FilePath::ino(w.secret),
++        });
++        eprintln!(
++            "UR-008 gate: grant '{GRANT}': LINK #{:x}/l path2 #1/t2/secret allowed={by_name}; \
++             LINK #{:x}/l path2 #{:x} allowed={by_ino}",
++            w.t1, w.t1, w.secret
++        );
++        assert!(
++            !by_name && !by_ino,
++            "UR-008: grant '{GRANT}': request_allowed(LINK #{:x}/l, path2 #1/t2/secret) = {by_name}, \
++             request_allowed(LINK #{:x}/l, path2 #{:x}) = {by_ino}; expected false for both \
++             (C++ check_access(targeti, MAY_WRITE), Server.cc:7958)",
++            w.t1,
++            w.t1,
++            w.secret
++        );
++    }
++
++    /// End to end through `Server::handle`: the tenant links a foreign inode
++    /// into its grant, then changes that inode through the new name.
++    #[test]
++    fn ur008_tenant_links_and_changes_a_foreign_inode() {
++        let mut w = World::new(false);
++        let (t1, secret) = (w.t1, w.secret);
++        // Controls: the grant is enforced on the foreign inode's own names.
++        let lookup = request(MdsOp::LOOKUP, WireFilePath::new(1, "t2/secret"));
++        assert_eq!(w.result(TENANT, lookup), Some(EACCES), "control: LOOKUP /t2/secret");
++        let by_ino = chmod(WireFilePath::new(secret, ""), 0o666);
++        assert_eq!(w.result(TENANT, by_ino), Some(EACCES), "control: SETATTR #secret");
++        let seq = w.server.engine.journal().last_seq();
++        let nlink = w.server.engine.inode(secret).unwrap().nlink;
++        let reply = w.send(
++            TENANT,
++            link(WireFilePath::new(t1, "l"), WireFilePath::new(secret, "")),
++        );
++        let mut bad = Vec::new();
++        let result = reply.as_ref().map(|r| r.result);
++        if result != Some(EACCES) {
++            bad.push(format!(
++                "LINK #{t1:x}/l path2 #{secret:x}: result {result:?}, expected Some(-13)"
++            ));
++        }
++        let seq2 = w.server.engine.journal().last_seq();
++        if seq2 != seq {
++            bad.push(format!("journal last_seq moved {seq:?} -> {seq2:?}"));
++        }
++        let nlink2 = w.server.engine.inode(secret).unwrap().nlink;
++        if nlink2 != nlink {
++            bad.push(format!("/t2/secret nlink {nlink} -> {nlink2}"));
++        }
++        if w.server.engine.lookup_name(t1, b"l") == Some(secret) {
++            bad.push(format!("remote dentry /t1/l now names #{secret:x}"));
++        }
++        let cap = reply
++            .and_then(|r| r.trace.target)
++            .filter(|t| t.ino == secret)
++            .map(|t| t.cap);
++        if let Some(cap) = &cap {
++            bad.push(format!(
++                "LINK reply issued caps {:#x} on #{secret:x} to the tenant",
++                cap.caps
++            ));
++        }
++        // Follow-up: chmod through the new name. It carries the As/Ax release
++        // that a kernel client sends with SETATTR (r_inode_drop).
++        let mut m = chmod(WireFilePath::new(t1, "l"), 0o666);
++        if let Some(cap) = cap {
++            m.releases.push(proto::RequestRelease {
++                ino: secret,
++                cap_id: cap.cap_id,
++                caps: cap.caps & !(proto::types::cap::AUTH_SHARED | proto::types::cap::AUTH_EXCL),
++                wanted: 0,
++                seq: cap.seq,
++                issue_seq: cap.seq,
++                mseq: cap.mseq,
++                dname_seq: 0,
++                dname: Bytes::new(),
++            });
++        }
++        let changed = w.result(TENANT, m);
++        let mode = w.mode(secret);
++        if changed == Some(0) || mode != 0o600 {
++            bad.push(format!(
++                "SETATTR mode=0666 on #{t1:x}/l: result {changed:?}; /t2/secret mode 0600 -> {mode:o}"
++            ));
++        }
++        assert!(w.server.fatal_error().is_none(), "{:?}", w.server.fatal_error());
++        eprintln!("UR-008 end-to-end observations:\n  {}", bad.join("\n  "));
++        assert!(
++            bad.is_empty(),
++            "UR-008: grant '{GRANT}', tenant reaches /t2/secret through LINK:\n  {}",
++            bad.join("\n  ")
++        );
++    }
++
++    /// The alias half alone. An unrestricted client made /t1/l -> /t2/secret.
++    /// `intended_path` (server.rs:1112-1138) authorizes the text "t1/l", not
++    /// the primary path "t2/secret" that C++ `make_path_string` gives.
++    #[test]
++    fn ur008_existing_link_authorizes_the_alias_text() {
++        let mut w = World::new(true);
++        let (t1, secret) = (w.t1, w.secret);
++        // Control: the same inode by number is refused.
++        let by_ino = chmod(WireFilePath::new(secret, ""), 0o666);
++        assert_eq!(w.result(TENANT, by_ino), Some(EACCES), "control: SETATTR #secret");
++        let r = w.result(TENANT, chmod(WireFilePath::new(t1, "l"), 0o666));
++        let mode = w.mode(secret);
++        eprintln!(
++            "UR-008 alias: SETATTR mode=0666 on #{t1:x}/l -> result {r:?}; /t2/secret mode {mode:o}"
++        );
++        assert!(
++            r == Some(EACCES) && mode == 0o600,
++            "UR-008 alias: grant '{GRANT}': SETATTR mode=0666 on #{t1:x}/l (remote dentry of \
++             /t2/secret) returned {r:?}; /t2/secret mode 0600 -> {mode:o}; expected Some(-13) and \
++             0600 (C++ Session::check_access uses the primary path, SessionMap.cc:1109)"
++        );
++    }
++}

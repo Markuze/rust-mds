@@ -1,0 +1,48 @@
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-038/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 28.79s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 6 tests
+UR-038 None/Stale: server events []; C1 id 1 closed false; session 42 state Open link 1; output_failed false; check_failure Ok(())
+UR-038 None/Stale after one push: session 42 state Some(Stale); rank output_failed false; server fatal_error None; check_failure Ok(())
+UR-038 None/Reply: server events []; C1 id 1 closed false; session 42 state Open link 1; output_failed false; check_failure Ok(())
+UR-038 None/Reply after one push: session 42 state Some(Open); rank output_failed false; server fatal_error None; check_failure Ok(())
+UR-038 Reset/Stale: server events ["Reset(1)", "Accepted(2)"]; C1 id 1 closed true; session 42 state Open link test daemon::tests::ultra_probe_ur_038::ur038_control_socket_fault_then_stale_push_keeps_rank_serving ... 1; output_failed false; check_failure Ok(())ok
+
+UR-038 Reset/Stale after one push: session 42 state Some(Stale); rank output_failed true; server fatal_error Some("session output failed; runtime admission stopped"); check_failure Err("metadata service fail-stop: session output failed; runtime admission stopped")
+UR-038 
+thread 'daemon::tests::ultra_probe_ur_038::ur038_peer_reset_then_stale_push_keeps_rank_serving' (2556813) panicked at crates/mds/src/daemon/tests/ultra_probe_ur_038.rs:275:5:
+UR-038 Reset/Stale: one push to the session on the closed C1 latched the rank-wide rank_output_failed flag
+test daemon::tests::ultra_probe_ur_038::ur038_control_socket_fault_then_reply_push_keeps_rank_serving ... note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+Resetok/
+Reply: server events ["Reset(1)", "Accepted(2)"]; C1 id 1 closed true; session 42 state Open link 1; output_failed false; check_failure Ok(())
+UR-038 Reset/Reply after one push: session 42 state Some(Open); rank output_failed true; server fatal_error Some("session output failed; runtime admission stopped"); check_failure Err("metadata service fail-stop: session output failed; runtime admission stopped")
+
+thread 'daemon::tests::ultra_probe_ur_038::ur038_peer_reset_then_reply_push_keeps_rank_serving' (2556812) panicked at crates/mds/src/daemon/tests/ultra_probe_ur_038.rs:275:5:
+UR-038 Reset/Reply: one push to the session on the closed C1 latched the rank-wide rank_output_failed flag
+test daemon::tests::ultra_probe_ur_038::ur038_peer_reset_then_stale_push_keeps_rank_serving ... FAILED
+test daemon::tests::ultra_probe_ur_038::ur038_peer_reset_then_reply_push_keeps_rank_serving ... FAILED
+UR-038 Close/Reply: server events ["Accepted(1)", "Closed(1)"]; C1 id 1 closed true; session 42 state Open link 1; output_failed false; check_failure Ok(())
+UR-038 Close/Stale: server events ["Accepted(1)", "Closed(1)"]; C1 id 1 closed true; session 42 state Open link 1; output_failed false; check_failure Ok(())
+UR-038 Close/Stale after one push: session 42 state Some(Stale); rank output_failed true; server fatal_error Some("session output failed; runtime admission stopped"); check_failure Err("metadata service fail-stop: session output failed; runtime admission stopped")
+
+thread 'daemon::tests::ultra_probe_ur_038::ur038_peer_close_tag_then_stale_push_keeps_rank_serving' (2556811) panicked at crates/mds/src/daemon/tests/ultra_probe_ur_038.rs:275:5:
+UR-038 Close/Stale: one push to the session on the closed C1 latched the rank-wide rank_output_failed flag
+UR-038 Close/Reply after one push: session 42 state Some(Open); rank output_failed true; server fatal_error Some("session output failed; runtime admission stopped"); check_failure Err("metadata service fail-stop: session output failed; runtime admission stopped")
+
+thread 'daemon::tests::ultra_probe_ur_038::ur038_peer_close_tag_then_reply_push_keeps_rank_serving' (2556810) panicked at crates/mds/src/daemon/tests/ultra_probe_ur_038.rs:275:5:
+UR-038 Close/Reply: one push to the session on the closed C1 latched the rank-wide rank_output_failed flag
+test daemon::tests::ultra_probe_ur_038::ur038_peer_close_tag_then_stale_push_keeps_rank_serving ... FAILED
+test daemon::tests::ultra_probe_ur_038::ur038_peer_close_tag_then_reply_push_keeps_rank_serving ... FAILED
+
+failures:
+
+failures:
+    daemon::tests::ultra_probe_ur_038::ur038_peer_close_tag_then_reply_push_keeps_rank_serving
+    daemon::tests::ultra_probe_ur_038::ur038_peer_close_tag_then_stale_push_keeps_rank_serving
+    daemon::tests::ultra_probe_ur_038::ur038_peer_reset_then_reply_push_keeps_rank_serving
+    daemon::tests::ultra_probe_ur_038::ur038_peer_reset_then_stale_push_keeps_rank_serving
+
+test result: FAILED. 2 passed; 4 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.05s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

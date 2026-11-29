@@ -1,0 +1,246 @@
+    Checking matchers v0.2.0
+    Checking ppv-lite86 v0.2.21
+    Checking denc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/denc)
+    Checking engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine)
+    Checking tracing-subscriber v0.3.23
+    Checking rand_chacha v0.9.0
+    Checking rand v0.9.5
+    Checking proto v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/proto)
+    Checking auth v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/auth)
+    Checking msgr v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/msgr)
+warning: this `if` statement can be collapsed
+  --> crates/engine/src/engine/replay.rs:74:9
+   |
+74 | /         if matches!(r.kind, crate::journal::RecordKind::ShardCommit) {
+75 | |             if let Some(mv) = r.shard_move {
+76 | |                 self.incoming.remove(&mv.ino);
+77 | |             }
+78 | |         }
+   | |_________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+   = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+   |
+74 ~         if matches!(r.kind, crate::journal::RecordKind::ShardCommit)
+75 ~             && let Some(mv) = r.shard_move {
+76 |                 self.incoming.remove(&mv.ino);
+77 ~             }
+   |
+
+warning: this `if` statement can be collapsed
+  --> crates/engine/src/shard.rs:93:13
+   |
+93 | /             if let Some((_, current)) = self.homes.iter().find(|(id, _)| *id == ino) {
+94 | |                 if current.forward.is_some() && current.shard != home.shard {
+95 | |                     return Err(ShardError::SecondForward(ino));
+96 | |                 }
+97 | |             }
+   | |_____________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+   |
+93 ~             if let Some((_, current)) = self.homes.iter().find(|(id, _)| *id == ino)
+94 ~                 && current.forward.is_some() && current.shard != home.shard {
+95 |                     return Err(ShardError::SecondForward(ino));
+96 ~                 }
+   |
+
+warning: the `Err`-variant returned from this function is very large
+   --> crates/engine/src/shard.rs:139:10
+    |
+139 |     ) -> Result<EngineStep, Result<StepError, ShardError>> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the `Err`-variant is at least 256 bytes
+    |
+    = help: try reducing the size of `std::result::Result<durability::StepError, shard::ShardError>`, for example by boxing large elements or replacing it with `Box<std::result::Result<durability::StepError, shard::ShardError>>`
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#result_large_err
+    = note: `#[warn(clippy::result_large_err)]` on by default
+
+warning: this function has too many arguments (10/7)
+   --> crates/engine/src/shard.rs:362:5
+    |
+362 | /     pub fn rename_across(
+363 | |         &mut self,
+364 | |         ino: Ino,
+365 | |         src: ShardId,
+...   |
+372 | |         dst_subvolume: Ino,
+373 | |     ) -> Result<Ino, ShardError> {
+    | |________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#too_many_arguments
+    = note: `#[warn(clippy::too_many_arguments)]` on by default
+
+warning: this function has too many arguments (8/7)
+   --> crates/engine/src/shard.rs:412:5
+    |
+412 | /     pub fn link_across(
+413 | |         &mut self,
+414 | |         ino: Ino,
+415 | |         src: ShardId,
+...   |
+420 | |         dst_subvolume: Ino,
+421 | |     ) -> Result<Ino, ShardError> {
+    | |________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#too_many_arguments
+
+warning: `engine` (lib) generated 5 warnings (run `cargo clippy --fix --lib -p engine -- ` to apply 2 suggestions)
+    Checking monc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/monc)
+    Checking osdc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/osdc)
+warning: `engine` (lib test) generated 5 warnings (5 duplicates)
+    Checking store v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/store)
+    Checking rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/mds)
+warning: this function has too many arguments (13/7)
+  --> crates/mds/src/auth_caps.rs:77:1
+   |
+77 | / pub fn allows(
+78 | |     grants: &[MdsGrant],
+79 | |     fs_name: &str,
+80 | |     path: &str,
+...  |
+90 | |     addr: Option<IpAddr>,
+91 | | ) -> bool {
+   | |_________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#too_many_arguments
+   = note: `#[warn(clippy::too_many_arguments)]` on by default
+
+warning: useless conversion to the same type: `u32`
+   --> crates/mds/src/auth_caps.rs:170:53
+    |
+170 |             let gid_ok = self.gids.iter().any(|gid| u32::from(*gid) == caller_gid)
+    |                                                     ^^^^^^^^^^^^^^^ help: consider removing `u32::from()`: `(*gid)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#useless_conversion
+    = note: `#[warn(clippy::useless_conversion)]` on by default
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> crates/mds/src/auth_caps.rs:208:12
+    |
+208 |         || grant.gids.iter().any(|gid| *gid == new_gid)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `grant.gids.contains(&new_gid)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#manual_contains
+    = note: `#[warn(clippy::manual_contains)]` on by default
+
+warning: this function has too many arguments (8/7)
+   --> crates/mds/src/auth_caps.rs:216:1
+    |
+216 | / fn mode_ok(
+217 | |     mode: u32,
+218 | |     inode_uid: u32,
+219 | |     inode_gid: u32,
+...   |
+224 | |     mask: u32,
+225 | | ) -> bool {
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#too_many_arguments
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> crates/mds/src/auth_caps.rs:226:17
+    |
+226 |     let group = grant.gids.iter().any(|gid| *gid == inode_gid)
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `grant.gids.contains(&inode_gid)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#manual_contains
+
+warning: this `if` statement can be collapsed
+   --> crates/mds/src/auth_caps.rs:356:9
+    |
+356 | /         if let Some(rest) = text.strip_prefix(name) {
+357 | |             if rest.is_empty() || rest.starts_with(|c: char| c.is_whitespace()) {
+358 | |                 return Ok((*bits, rest));
+359 | |             }
+360 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+    = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+    |
+356 ~         if let Some(rest) = text.strip_prefix(name)
+357 ~             && (rest.is_empty() || rest.starts_with(|c: char| c.is_whitespace())) {
+358 |                 return Ok((*bits, rest));
+359 ~             }
+    |
+
+warning: this `if` statement can be collapsed
+   --> crates/mds/src/auth_caps.rs:384:5
+    |
+384 | /     if let Some(next) = trimmed.strip_prefix(key) {
+385 | |         if next.is_empty() || next.starts_with(|c: char| c.is_whitespace()) {
+386 | |             *rest = next;
+387 | |             return true;
+388 | |         }
+389 | |     }
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+384 ~     if let Some(next) = trimmed.strip_prefix(key)
+385 ~         && (next.is_empty() || next.starts_with(|c: char| c.is_whitespace())) {
+386 |             *rest = next;
+387 |             return true;
+388 ~         }
+    |
+
+warning: this loop could be written as a `while let` loop
+   --> crates/mds/src/send_fault.rs:89:13
+    |
+ 89 | /             loop {
+ 90 | |                 let Ok(n) = socket.recv(&mut buf) else {
+ 91 | |                     break;
+ 92 | |                 };
+...   |
+104 | |             }
+    | |_____________^ help: try: `while let Ok(n) = socket.recv(&mut buf) { .. }`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#while_let_loop
+    = note: `#[warn(clippy::while_let_loop)]` on by default
+
+warning: this function has too many arguments (8/7)
+    --> crates/mds/src/server.rs:1049:1
+     |
+1049 | / fn path_allowed<J: Journal>(
+1050 | |     engine: &Engine<J>,
+1051 | |     grants: &[crate::auth_caps::MdsGrant],
+1052 | |     fs_name: &str,
+...    |
+1057 | |     mask: u32,
+1058 | | ) -> bool {
+     | |_________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#too_many_arguments
+
+warning: this `if` statement can be collapsed
+    --> crates/mds/src/server.rs:1180:13
+     |
+1180 | /             if let Ok(name) = std::str::from_utf8(name) {
+1181 | |                 if name.starts_with("ceph.quota")
+1182 | |                     || name.starts_with("ceph.dir.layout")
+1183 | |                     || name.starts_with("ceph.file.layout")
+...    |
+1189 | |             }
+     | |_____________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+     |
+1180 ~             if let Ok(name) = std::str::from_utf8(name)
+1181 ~                 && (name.starts_with("ceph.quota")
+1182 |                     || name.starts_with("ceph.dir.layout")
+1183 |                     || name.starts_with("ceph.file.layout")
+1184 |                     || name.starts_with("ceph.dir.pin")
+1185 ~                     || name == "ceph.dir.subvolume")
+1186 |                 {
+1187 |                     mask |= crate::auth_caps::MAY_SET_VXATTR;
+1188 ~                 }
+     |
+
+warning: `rmds` (bin "ceph-rmds") generated 10 warnings (run `cargo clippy --fix --bin "ceph-rmds" -p rmds -- ` to apply 6 suggestions)
+warning: `rmds` (bin "ceph-rmds" test) generated 10 warnings (10 duplicates)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 16.98s

@@ -1,0 +1,9 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.02s
+     Running tests/ultra_probe_ur_026.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-1/debug/deps/ultra_probe_ur_026-a56f30952643e879)
+
+running 1 test
+UR-026 engine: tid=10 oldest_client_tid=11 -> InvalidRetryIdentity; engine.is_failed()=false failure()=None session floor=0
+test ur026_mechanism_engine_returns_invalid_retry_identity_without_latching ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,15 @@
+# HEAD engine copy plus one read-only accessor (test_seam.diff), dev profile; offline engine-only check
+seeded a=0x10000000000 src=0x10000000001; cp0 covered 4 cp1 covered 1
+rename_across: Ok(1099511627776)
+link_across: Ok(1099511627777)
+live: shard0 lookup a=None src=Some(1099511627777); shard1 lookup b=Some(1099511627776) dst=Some(1099511627777); shard0 nlink(src)=Some(2)
+shard 0 (source): replay_record seq 5 ShardPrepare: Ok
+shard 0 (source): replay_record seq 6 ShardCommit: Err(Invalid("directory statistics"))
+shard 1 (destination): replay_record seq 2 ShardPrepare: Err(Invalid("unallocated inode"))
+shard 0: post-move checkpoint restore Err(Invalid("directory statistics"))
+shard 1: post-move checkpoint restore Err(Invalid("dentry"))
+
+thread 'main' (2663795) panicked at engine/src/engine/retry_charge.rs:329:36:
+no entry found for key
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+shard 1 UNLINK /dst through Engine::step: PANIC (engine task would die)

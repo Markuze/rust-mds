@@ -1,0 +1,40 @@
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-003/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 15.37s
+     Running tests/ultra_probe_ur_003.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-2/debug/deps/ultra_probe_ur_003-23573b00dadfaeed)
+
+running 4 tests
+test ur003_control_fx_extend_to_another_size_is_applied ... ok
+test ur003_o_trunc_open_then_fx_extend_is_acked_but_not_applied ... UR-003 probe 2: FLUSH_ACKs for tid 2 = 1, MDS size = 0, journaled image size = Some(0)
+
+thread 'ur003_o_trunc_open_then_fx_extend_is_acked_but_not_applied' (2485267) panicked at crates/engine/tests/ultra_probe_ur_003.rs:193:5:
+assertion `left == right` failed: UR-003: FLUSH_ACK (tid 2, dirty Fx) was sent for size 8192 after O_TRUNC, but the MDS keeps size 0 and journals size Some(0)
+  left: (0, Some(0))
+ right: (8192, Some(8192))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ur003_setattr_shrink_then_fx_extend_is_acked_but_not_applied ... UR-003 probe 1: FLUSH_ACKs for tid 2 = 1, MDS size = 0, journaled image size = Some(0), truncate_from = 8192, size seen by C2 = 0
+
+thread 'ur003_setattr_shrink_then_fx_extend_is_acked_but_not_applied' (2485268) panicked at crates/engine/tests/ultra_probe_ur_003.rs:119:5:
+assertion `left == right` failed: UR-003: FLUSH_ACK (tid 2, dirty Fx) was sent for size 8192, but the MDS keeps size 0, journals size Some(0) and shows size 0 to C2 (truncate_from = 8192)
+  left: (0, Some(0), 0)
+ right: (8192, Some(8192), 8192)
+FAILED
+test ur003_step_path_fx_extend_after_completed_truncate_is_acked_but_not_applied ... UR-003 probe 3 (Engine::step): truncate_from after the completed Truncate job = 8192, FLUSH_ACKs for tid 2 = 1, MDS size = 0, journaled image size = Some(0), checkpoint (size, truncate_from) = Some((0, 8192)), restored (size, truncate_from) = Some((0, 8192))
+
+thread 'ur003_step_path_fx_extend_after_completed_truncate_is_acked_but_not_applied' (2485269) panicked at crates/engine/tests/ultra_probe_ur_003.rs:382:5:
+assertion `left == right` failed: UR-003 (Engine::step): FLUSH_ACK (tid 2, dirty Fx) was sent for size 8192 after the Truncate job completed, but the MDS keeps size 0, journals size Some(0), checkpoints (size, truncate_from) Some((0, 8192)) and restores (size, truncate_from) Some((0, 8192))
+  left: (0, Some(0), Some(0), Some(0))
+ right: (8192, Some(8192), Some(8192), Some(8192))
+FAILED
+
+failures:
+
+failures:
+    ur003_o_trunc_open_then_fx_extend_is_acked_but_not_applied
+    ur003_setattr_shrink_then_fx_extend_is_acked_but_not_applied
+    ur003_step_path_fx_extend_after_completed_truncate_is_acked_but_not_applied
+
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_003`
+exit=101

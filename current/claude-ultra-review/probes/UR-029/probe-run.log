@@ -1,0 +1,72 @@
+   Compiling osdc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-029/crates/osdc)
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.77s
+     Running tests/ultra_probe_ur_029.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-1/debug/deps/ultra_probe_ur_029-711453c6467707ed)
+
+running 12 tests
+
+thread 'incremental_with_non_utf8_new_pool_name_decodes' (2544609) panicked at crates/osdc/tests/ultra_probe_ur_029.rs:204:9:
+UR-029 DEFECT: Incremental inc.27 whose new pool name is bytes b"snap\xff\xfe" must decode; Incremental::decode returned Err: string: invalid utf-8 sequence of 1 bytes from index 4
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'full_map_with_latin1_pool_snapshot_name_decodes' (2544603) panicked at crates/osdc/tests/ultra_probe_ur_029.rs:98:9:
+UR-029 DEFECT: full OSDMap full.30 with pool snapshot name "s1" -> bytes [e9, 31] must decode (Ceph keeps std::string bytes); OsdMap::decode returned Err: string: invalid utf-8 sequence of 1 bytes from index 0
+
+thread 'full_map_with_non_utf8_crush_rule_name_decodes' (2544605) panicked at crates/osdc/tests/ultra_probe_ur_029.rs:98:9:
+UR-029 DEFECT: full OSDMap full.60 with CRUSH rule name "ssdrule" -> bytes [73, 73, 64, 72, 75, ff, fe] must decode (Ceph keeps std::string bytes); OsdMap::decode returned Err: crush name: invalid utf-8 sequence of 1 bytes from index 5
+
+thread 'full_map_with_non_utf8_pool_snapshot_name_decodes' (2544607) panicked at crates/osdc/tests/ultra_probe_ur_029.rs:98:9:
+UR-029 DEFECT: full OSDMap full.30 with pool snapshot name "s1" -> bytes [ff, fe] must decode (Ceph keeps std::string bytes); OsdMap::decode returned Err: string: invalid utf-8 sequence of 1 bytes from index 0
+
+thread 'full_map_with_non_utf8_crush_class_name_decodes' (2544604) panicked at crates/osdc/tests/ultra_probe_ur_029.rs:98:9:
+UR-029 DEFECT: full OSDMap full.60 with CRUSH device class name "ssd" -> bytes [73, ff, fe] must decode (Ceph keeps std::string bytes); OsdMap::decode returned Err: string: invalid utf-8 sequence of 1 bytes from index 1
+test incremental_with_non_utf8_new_pool_name_decodes ... FAILED
+test full_map_with_latin1_pool_snapshot_name_decodes ... FAILED
+test full_map_with_non_utf8_crush_rule_name_decodes ... FAILED
+
+thread 'full_map_with_non_utf8_pool_name_decodes' (2544606) panicked at crates/osdc/tests/ultra_probe_ur_029.rs:98:9:
+UR-029 DEFECT: full OSDMap full.30 with pool name "snappy" -> bytes [73, 6e, 61, 70, ff, fe] must decode (Ceph keeps std::string bytes); OsdMap::decode returned Err: string: invalid utf-8 sequence of 1 bytes from index 4
+test full_map_with_non_utf8_pool_snapshot_name_decodes ... FAILED
+test full_map_with_non_utf8_crush_class_name_decodes ... FAILED
+test full_map_with_non_utf8_pool_name_decodes ... FAILED
+
+thread 'incremental_with_non_utf8_crush_rule_name_applies' (2544608) panicked at crates/osdc/tests/ultra_probe_ur_029.rs:227:9:
+UR-029 DEFECT: inc.60 whose CRUSH rule name is b"ssdru\xff\xfe" must apply; OsdMap::apply_incremental returned Err: crush name: invalid utf-8 sequence of 1 bytes from index 5
+
+thread 'incremental_with_non_utf8_pool_snapshot_name_decodes_and_applies' (2544610) panicked at crates/osdc/tests/ultra_probe_ur_029.rs:187:9:
+UR-029 DEFECT: Incremental inc.30 whose new_pools snapshot name is bytes [ff, fe] must decode; Incremental::decode returned Err: string: invalid utf-8 sequence of 1 bytes from index 0
+test incremental_with_non_utf8_crush_rule_name_applies ... FAILED
+test incremental_with_non_utf8_pool_snapshot_name_decodes_and_applies ... FAILED
+test controls_same_length_utf8_patches_decode ... ok
+UR-029 observed: restarted rank epoch 0, events [RequestMap { start: 0, onetime: true }, RequestMap { start: 0, onetime: true }]
+
+thread 'objecter_restarted_rank_gets_first_map_with_non_utf8_snapshot_name' (2544612) panicked at crates/osdc/tests/ultra_probe_ur_029.rs:388:5:
+assertion `left == right` failed: UR-029 DEFECT: a restarted rank whose latest full map has snapshot name bytes [ff, fe] must install epoch 60; it has no OSDMap (epoch 0). Events: [RequestMap { start: 0, onetime: true }, RequestMap { start: 0, onetime: true }]
+  left: 0
+ right: 60
+test objecter_restarted_rank_gets_first_map_with_non_utf8_snapshot_name ... FAILED
+test objecter_controls_utf8_snapshot_name_advance ... ok
+UR-029 observed: epoch after delivery 30, after redelivery 30, blocklisted addrs 0, MapApplied [MapApplied { epoch: 30 }], RequestMap [RequestMap { start: 0, onetime: true }, RequestMap { start: 31, onetime: true }, RequestMap { start: 31, onetime: true }]
+
+thread 'objecter_running_rank_map_advances_past_non_utf8_snapshot_name' (2544613) panicked at crates/osdc/tests/ultra_probe_ur_029.rs:349:5:
+assertion `left == right` failed: UR-029 DEFECT: with snapshot name bytes [ff, fe] in inc.31 the Objecter map must advance to epoch 60 (C++ does); it stays frozen. Events: [RequestMap { start: 0, onetime: true }, MapApplied { epoch: 30 }, RequestMap { start: 31, onetime: true }, RequestMap { start: 31, onetime: true }]
+  left: (30, 30)
+ right: (60, 60)
+test objecter_running_rank_map_advances_past_non_utf8_snapshot_name ... FAILED
+
+failures:
+
+failures:
+    full_map_with_latin1_pool_snapshot_name_decodes
+    full_map_with_non_utf8_crush_class_name_decodes
+    full_map_with_non_utf8_crush_rule_name_decodes
+    full_map_with_non_utf8_pool_name_decodes
+    full_map_with_non_utf8_pool_snapshot_name_decodes
+    incremental_with_non_utf8_crush_rule_name_applies
+    incremental_with_non_utf8_new_pool_name_decodes
+    incremental_with_non_utf8_pool_snapshot_name_decodes_and_applies
+    objecter_restarted_rank_gets_first_map_with_non_utf8_snapshot_name
+    objecter_running_rank_map_advances_past_non_utf8_snapshot_name
+
+test result: FAILED. 2 passed; 10 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p osdc --test ultra_probe_ur_029`

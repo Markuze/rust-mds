@@ -1,0 +1,38 @@
+# cargo test --offline on the candidate-loop copy (all harnesses)
+     Running unittests src/lib.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/engine-5aa07646ab97a8bb)
+test result: ok. 79 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests/test_g0_caps.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g0_caps-e9a79114593eac15)
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/test_g0_locks.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g0_locks-3383250806ed85b7)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/test_g0_misc.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g0_misc-cbc82821508f6950)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/test_g0_posix.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g0_posix-b103e9fd570ccb5f)
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/test_g0_readdir.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g0_readdir-abe75b11019b01ae)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/test_g0_stress.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g0_stress-37afa674983e83a1)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+     Running tests/test_g0_xattrs.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g0_xattrs-2cc9cf6702142926)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/test_g1_corrections.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g1_corrections-8fbc8e7132037dab)
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+     Running tests/test_g1_journal.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g1_journal-1967ad1d4509dba2)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/test_g1_ownership.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g1_ownership-b26dc2d2e4b69b7a)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/test_g1_recovery.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g1_recovery-d170625f8ed808e5)
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/test_g1_retry_targets.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g1_retry_targets-75eabc770f1c4c2b)
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+     Running tests/test_g1_retry_wakes.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g1_retry_wakes-ba3b5a40eb9f9b54)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/test_g2_durability.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g2_durability-5291cb13ef6863b8)
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/test_g2_regressions.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g2_regressions-9e3c2035bd54689d)
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/test_g4_subvolume.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g4_subvolume-eed4a2e889942319)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/test_g4_volumes.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/target-test/debug/deps/test_g4_volumes-a5b6dfc71613e52d)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

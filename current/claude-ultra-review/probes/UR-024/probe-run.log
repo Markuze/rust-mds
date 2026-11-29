@@ -1,0 +1,49 @@
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-024/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 5.86s
+     Running tests/ultra_probe_ur_024.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-2/debug/deps/ultra_probe_ur_024-352132a9beaf9a49)
+
+running 6 tests
+case 1: quota pushes for /q after C2 set max_bytes=10GiB: []
+
+thread 'ur024_1_a_limit_set_reaches_another_cap_holder' (2541630) panicked at crates/engine/tests/ultra_probe_ur_024.rs:101:5:
+UR-024 case 1: C2 set ceph.quota.max_bytes=10GiB on /q. C1 holds a cap on /q but got no MClientQuota (C++ broadcast_quota_to_client with exclude_ct=C2, quota_change=true pushes to C1). Pushes for /q: []
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ur024_1_a_limit_set_reaches_another_cap_holder ... case 2: quota pushes for /q after C2 raised max_files 1 -> 1000: []
+
+thread 'ur024_2_a_limit_raise_with_unchanged_usage_reaches_a_pushed_holder' (2541631) panicked at crates/engine/tests/ultra_probe_ur_024.rs:132:5:
+UR-024 case 2: C2 raised max_files 1 -> 1000 on /q with unchanged usage. C1 last got max_files=1 and gets no new MClientQuota, so its client keeps max_files=1 (kernel quota.c: rvalue 1 + delta 1 > max 1 gives EDQUOT). Pushes for /q: []
+FAILED
+case 5: quota pushes for /q after a 1 MiB size flush of /q/f: []
+
+thread 'ur024_5_a_size_flush_in_the_quota_root_pushes_for_the_quota_root' (2541634) panicked at crates/engine/tests/ultra_probe_ur_024.rs:235:5:
+UR-024 case 5: a FILE_WR flush grew /q/f to 1 MiB, so rbytes(/q) = max_bytes(/q) = 1 MiB. C1 holds a cap on /q but got no MClientQuota (C++ Locker::_do_cap_update -> predirty_journal_parents -> broadcast_quota_to_client). Pushes for /q: []
+case 4: initial quota pushes for /q: [(4101, Rstat { rctime: Timestamp { sec: 2003, nsec: 0 }, rbytes: 0, rfiles: 0, rsubdirs: 2, rsnaps: 0 }, Quota { max_bytes: 0, max_files: 4 }), (4102, Rstat { rctime: Timestamp { sec: 2003, nsec: 0 }, rbytes: 0, rfiles: 0, rsubdirs: 2, rsnaps: 0 }, Quota { max_bytes: 0, max_files: 4 })]
+case 3: quota pushes for /q after C2 set max_bytes=10GiB: []
+case 3: quota pushes for /q after C2 removed max_bytes: []
+
+thread 'ur024_3_a_quota_clear_reaches_a_holder_that_learned_it_from_a_reply' (2541632) panicked at crates/engine/tests/ultra_probe_ur_024.rs:165:5:
+UR-024 case 3: C2 removed ceph.quota.max_bytes on /q. C1 holds a cap and knows max_bytes=10GiB from an InodeStat, but gets no MClientQuota with the cleared quota. Pushes for /q: []
+case 4: quota pushes for /q during creates in /q/sub: []
+case 4: quota pushes for /q/sub during creates in /q/sub: []
+
+thread 'ur024_4_a_create_in_a_subdirectory_pushes_for_the_ancestor_quota_root' (2541633) panicked at crates/engine/tests/ultra_probe_ur_024.rs:203:5:
+UR-024 case 4: C2 created /q/sub/f1 and /q/sub/f2. /q has max_files=4 and rsize 4 now, but C1 (a cap holder on /q) got no MClientQuota for /q (C++ predirty_journal_parents calls broadcast_quota_to_client for each ancestor). Pushes for /q: []
+test ur024_2_a_limit_raise_with_unchanged_usage_reaches_a_pushed_holder ... FAILED
+control: quota pushes for /q after create /q/f: [(4101, Rstat { rctime: Timestamp { sec: 2003, nsec: 0 }, rbytes: 0, rfiles: 1, rsubdirs: 1, rsnaps: 0 }, Quota { max_bytes: 0, max_files: 2 }), (4102, Rstat { rctime: Timestamp { sec: 2003, nsec: 0 }, rbytes: 0, rfiles: 1, rsubdirs: 1, rsnaps: 0 }, Quota { max_bytes: 0, max_files: 2 })]
+test ur024_5_a_size_flush_in_the_quota_root_pushes_for_the_quota_root ... FAILED
+test ur024_3_a_quota_clear_reaches_a_holder_that_learned_it_from_a_reply ... FAILED
+test ur024_control_a_create_directly_in_the_quota_root_pushes ... ok
+test ur024_4_a_create_in_a_subdirectory_pushes_for_the_ancestor_quota_root ... FAILED
+
+failures:
+
+failures:
+    ur024_1_a_limit_set_reaches_another_cap_holder
+    ur024_2_a_limit_raise_with_unchanged_usage_reaches_a_pushed_holder
+    ur024_3_a_quota_clear_reaches_a_holder_that_learned_it_from_a_reply
+    ur024_4_a_create_in_a_subdirectory_pushes_for_the_ancestor_quota_root
+    ur024_5_a_size_flush_in_the_quota_root_pushes_for_the_quota_root
+
+test result: FAILED. 1 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_024`

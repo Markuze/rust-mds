@@ -1,0 +1,13 @@
+# HEAD engine (target-claude-ultra-review/head), dev profile; offline engine-only check
+ceph.quota 28000 spaces: Err(RetryCapacity) last_seq=1 waiting=0
+ceph.quota 3 spaces (control): Ok state=Idle replies=[(10, -22)] last_seq=1
+mknod f: Ok state=WaitingCommit(2) replies=[] last_seq=2
+commit event: state=NeedsAdmission effects=1
+cap on f: Some((1, 3413, 0))
+size_of Capability=88 (u64,Capability)=96 ((u64,u64),(u32,u32))=24
+getattr with 4 copies of one valid release: Ok state=NeedsAdmission replies=[(6, 0)] last_seq=2
+getattr with 13108 copies of one valid release: Ok state=NeedsAdmission replies=[(13110, 0)] last_seq=2
+getattr with 14000 copies of one valid release: Err(RetryCapacity) last_seq=2 waiting=0
+getattr with 16000 copies of one valid release: Err(RetryCapacity) last_seq=2 waiting=0
+getattr with 20000 copies of one valid release: Err(RetryCapacity) last_seq=2 waiting=0
+getattr with 65535 copies of one valid release: Err(RetryCapacity) last_seq=2 waiting=0

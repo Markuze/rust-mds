@@ -1,0 +1,10 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 1m 13s
+     Running unittests src/lib.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/editor/target/debug/deps/store-ca61401944f40d8a)
+
+running 1 test
+UR-041 store: 128x4096/16 -> Err(Capacity); 129 entries -> Some(Capacity); 4097-byte value -> Some(Capacity); 17 addresses -> Some(Capacity)
+test sessions::editor_check::editor_ur041_encode_row_bounds ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 66 filtered out; finished in 0.00s
+
+exit 0

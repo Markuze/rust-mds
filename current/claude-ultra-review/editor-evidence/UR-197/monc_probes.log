@@ -1,0 +1,6 @@
+ultra_probe_monitor_fixed.log:test monclient_and_beacon_against_fake_monitor ... ok
+ultra_probe_monitor_fixed.log:test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.86s
+ultra_probe_monitor_head.log:test monclient_and_beacon_against_fake_monitor ... FAILED
+ultra_probe_monitor_head.log:thread 'monclient_and_beacon_against_fake_monitor' (2699770) panicked at crates/monc/tests/ultra_probe_monitor_head.rs:245:5:
+ultra_probe_monitor_head.log:BeaconStats { epoch: 0, want_state: MdsState(-4), last_seq: 1, last_acked_seq: 0, acks: 0, laggy: false }
+ultra_probe_monitor_head.log:test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s

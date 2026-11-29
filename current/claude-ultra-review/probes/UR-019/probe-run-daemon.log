@@ -1,0 +1,23 @@
+    Blocking waiting for file lock on build directory
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-019/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1m 35s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-1/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 2 tests
+test server::runtime::tests::ultra_probe_ur_019::ur019_daemon_close_after_purged_lock_inode_keeps_serving ... UR-019 daemon purge=true: iterations=4096 settled=false has_work=true runtime_state=Some(NeedsAdmission) fatal=None close_reply_to_43=false getattr_reply_to_44=None 43_session_present=true 43_lock_inos=Some({1099511627776}) engine_quiescent=false engine_replay_quiescent=false
+
+thread 'server::runtime::tests::ultra_probe_ur_019::ur019_daemon_close_after_purged_lock_inode_keeps_serving' (2506587) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_019.rs:154:5:
+the rank must finish 43's close and serve 44's GETATTR (purge=true): iterations=4096 settled=false has_work=true runtime_state=Some(NeedsAdmission) fatal=None close_reply_to_43=false getattr_reply_to_44=None 43_session_present=true 43_lock_inos=Some({1099511627776}) engine_quiescent=false engine_replay_quiescent=false
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test server::runtime::tests::ultra_probe_ur_019::ur019_daemon_control_close_with_live_locked_inode_keeps_serving ... UR-019 daemon purge=false: iterations=4 settled=true has_work=false runtime_state=Some(Idle) fatal=None close_reply_to_43=true getattr_reply_to_44=Some(0) 43_session_present=false 43_lock_inos=None engine_quiescent=true engine_replay_quiescent=true
+ok
+
+failures:
+
+failures:
+    server::runtime::tests::ultra_probe_ur_019::ur019_daemon_close_after_purged_lock_inode_keeps_serving
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.09s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

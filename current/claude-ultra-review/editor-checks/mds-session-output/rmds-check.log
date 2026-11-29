@@ -1,0 +1,64 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 12.08s
+     Running unittests src/main.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/editor/target/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 7 tests
+test server::runtime::tests::editor_check::editor_ur039_owned_reply_to_fencing_session_keeps_rank ... UR-039: fatal_error Some("stale owned output; attachment replacement requires checked recovery"); tid 2 replies 0
+
+thread 'server::runtime::tests::editor_check::editor_ur039_owned_reply_to_fencing_session_keeps_rank' (2668367) panicked at crates/mds/src/server/runtime/tests/editor_check.rs:88:5:
+UR-039: owned reply to a Fencing session fail-stops the rank
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test server::runtime::tests::editor_check::editor_ur040_duplicate_open_drops_next_request ... UR-040b: state after duplicate OPEN Opening; final state Some(Open); fatal_error None; tid 3 replies 0
+
+thread 'server::runtime::tests::editor_check::editor_ur040_duplicate_open_drops_next_request' (2668368) panicked at crates/mds/src/server/runtime/tests/editor_check.rs:131:5:
+assertion `left == right` failed: UR-040: duplicate OPEN leaves Open
+  left: Opening
+ right: Open
+FAILED
+test server::runtime::tests::editor_check::editor_ur040_duplicate_open_with_reply_in_flight_keeps_rank ... UR-040a: state after duplicate OPEN Opening; fatal_error Some("stale owned output; attachment replacement requires checked recovery"); tid 2 replies 0
+
+thread 'server::runtime::tests::editor_check::editor_ur040_duplicate_open_with_reply_in_flight_keeps_rank' (2668369) panicked at crates/mds/src/server/runtime/tests/editor_check.rs:109:5:
+UR-040: duplicate OPEN on the attached connection fail-stops the rank
+FAILED
+test server::runtime::tests::editor_check::editor_ur041_open_over_row_limit_is_rejected_before_store ... UR-041: Open command metadata entries Some(129); fatal_error after store Capacity Some("store admission/checkpoint backlog")
+
+thread 'server::runtime::tests::editor_check::editor_ur041_open_over_row_limit_is_rejected_before_store' (2668370) panicked at crates/mds/src/server/runtime/tests/editor_check.rs:162:5:
+assertion `left == right` failed: UR-041: a 129-entry OPEN reaches the store
+  left: Some(129)
+ right: None
+FAILED
+test server::runtime::tests::editor_check::editor_ur042_same_connection_caps_refresh_accepts_input ... UR-042b: after a caps refresh: tid 3 replies 0; RENEWCAPS echoes 0; fatal_error None
+
+thread 'server::runtime::tests::editor_check::editor_ur042_same_connection_caps_refresh_accepts_input' (2668371) panicked at crates/mds/src/server/runtime/tests/editor_check.rs:251:5:
+assertion `left == right` failed: UR-042: request after a caps refresh is dropped
+  left: 0
+ right: 1
+FAILED
+test server::runtime::tests::editor_check::editor_ur042_same_connection_caps_refresh_keeps_service ... UR-042a: in-flight reply across a caps refresh: fatal_error Some("stale owned output; attachment replacement requires checked recovery"); tid 2 replies 0
+
+thread 'server::runtime::tests::editor_check::editor_ur042_same_connection_caps_refresh_keeps_service' (2668372) panicked at crates/mds/src/server/runtime/tests/editor_check.rs:220:5:
+UR-042: in-flight reply across a caps refresh fail-stops the rank
+FAILED
+test server::runtime::tests::editor_check::editor_ur079_waitseq_close_of_vanished_client_is_fenced ... UR-079: close in WaitSeq true; state Some(Closing); eviction after 3600 s idle None
+
+thread 'server::runtime::tests::editor_check::editor_ur079_waitseq_close_of_vanished_client_is_fenced' (2668373) panicked at crates/mds/src/server/runtime/tests/editor_check.rs:285:5:
+assertion `left == right` failed: UR-079: a WaitSeq close is never fenced
+  left: None
+ right: Some(42)
+FAILED
+
+failures:
+
+failures:
+    server::runtime::tests::editor_check::editor_ur039_owned_reply_to_fencing_session_keeps_rank
+    server::runtime::tests::editor_check::editor_ur040_duplicate_open_drops_next_request
+    server::runtime::tests::editor_check::editor_ur040_duplicate_open_with_reply_in_flight_keeps_rank
+    server::runtime::tests::editor_check::editor_ur041_open_over_row_limit_is_rejected_before_store
+    server::runtime::tests::editor_check::editor_ur042_same_connection_caps_refresh_accepts_input
+    server::runtime::tests::editor_check::editor_ur042_same_connection_caps_refresh_keeps_service
+    server::runtime::tests::editor_check::editor_ur079_waitseq_close_of_vanished_client_is_fenced
+
+test result: FAILED. 0 passed; 7 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`
+exit 101

@@ -1,0 +1,30 @@
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-001/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 5.56s
+     Running tests/ultra_probe_ur_001.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-0/debug/deps/ultra_probe_ur_001-dc3af15b6f494c5a)
+
+running 2 tests
+UR-001 sparse tail: acknowledged (size, mtime) = (8388608, Timestamp { sec: 2002, nsec: 0 }); probe = (4096, Timestamp { sec: 1902, nsec: 0 }); live = (4096, Timestamp { sec: 1902, nsec: 0 })
+
+thread 'ur_001_sparse_tail_probe_keeps_acknowledged_size_and_mtime' (2481659) panicked at crates/engine/tests/ultra_probe_ur_001.rs:191:5:
+assertion `left == right` failed: UR-001: Recovered{size: 4096, older mtime} must keep max(recorded, probed) for size and mtime
+  left: (4096, Timestamp { sec: 1902, nsec: 0 })
+ right: (8388608, Timestamp { sec: 2002, nsec: 0 })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+UR-001 zero probe: acknowledged (size, mtime) = (8388608, Timestamp { sec: 2002, nsec: 0 }); live = (0, Timestamp { sec: 0, nsec: 0 }); journaled = (0, Timestamp { sec: 0, nsec: 0 }); restore+replay = (0, Timestamp { sec: 0, nsec: 0 })
+
+thread 'ur_001_zero_probe_keeps_acknowledged_size_and_mtime' (2481660) panicked at crates/engine/tests/ultra_probe_ur_001.rs:171:5:
+assertion `left == right` failed: UR-001: Recovered{size: 0, mtime: 0} must leave the acknowledged size and mtime unchanged [live, journaled record, restore+replay]
+  left: [(0, Timestamp { sec: 0, nsec: 0 }), (0, Timestamp { sec: 0, nsec: 0 }), (0, Timestamp { sec: 0, nsec: 0 })]
+ right: [(8388608, Timestamp { sec: 2002, nsec: 0 }), (8388608, Timestamp { sec: 2002, nsec: 0 }), (8388608, Timestamp { sec: 2002, nsec: 0 })]
+test ur_001_sparse_tail_probe_keeps_acknowledged_size_and_mtime ... FAILED
+test ur_001_zero_probe_keeps_acknowledged_size_and_mtime ... FAILED
+
+failures:
+
+failures:
+    ur_001_sparse_tail_probe_keeps_acknowledged_size_and_mtime
+    ur_001_zero_probe_keeps_acknowledged_size_and_mtime
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_001`

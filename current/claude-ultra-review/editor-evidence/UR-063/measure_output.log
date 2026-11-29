@@ -1,0 +1,15 @@
+# HEAD engine, dev profile (opt-level 1, the daemon build profile)
+inodes=1000 getattr_steps=200 replies=200 total=9.984128ms per_step=49.92µs steps_per_s=20032
+inodes=10000 getattr_steps=200 replies=200 total=118.627174ms per_step=593.135µs steps_per_s=1686
+inodes=100000 getattr_steps=200 replies=200 total=1.57911985s per_step=7.895599ms steps_per_s=127
+inodes=160000 getattr_steps=200 replies=200 total=2.564404155s per_step=12.82202ms steps_per_s=78
+# HEAD engine, release profile
+inodes=1000 getattr_steps=200 replies=200 total=3.616783ms per_step=18.083µs steps_per_s=55298
+inodes=10000 getattr_steps=200 replies=200 total=45.104912ms per_step=225.524µs steps_per_s=4434
+inodes=100000 getattr_steps=200 replies=200 total=896.321867ms per_step=4.481609ms steps_per_s=223
+inodes=160000 getattr_steps=200 replies=200 total=1.462369788s per_step=7.311848ms steps_per_s=137
+# HEAD engine with candidate-only charge loop (candidate_loop_experiment.diff), dev profile
+inodes=1000 getattr_steps=200 replies=200 total=206.938µs per_step=1.034µs steps_per_s=966473
+inodes=10000 getattr_steps=200 replies=200 total=219.177µs per_step=1.095µs steps_per_s=912505
+inodes=100000 getattr_steps=200 replies=200 total=522.605µs per_step=2.613µs steps_per_s=382698
+inodes=160000 getattr_steps=200 replies=200 total=207.879µs per_step=1.039µs steps_per_s=962098

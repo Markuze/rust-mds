@@ -1,0 +1,2 @@
+overlap: buf bytes 150 next 151 pending keys [101] | expected 300 bytes A*150+B*150
+hole: buf bytes 100 next 101 pending keys [201, 301] | later data never reaches buf; no error is raised

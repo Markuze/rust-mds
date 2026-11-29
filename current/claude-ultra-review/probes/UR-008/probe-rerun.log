@@ -1,0 +1,46 @@
+    Blocking waiting for file lock on build directory
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-008/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1m 13s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 3 tests
+UR-008 gate: grant 'allow rw path=/t1': LINK #10000000000/l path2 #1/t2/secret allowed=true; LINK #10000000000/l path2 #10000000003 allowed=true
+
+thread 'server::ultra_probe_ur_008::ur008_link_gate_ignores_the_target' (2498312) panicked at crates/mds/src/server.rs:3042:9:
+UR-008: grant 'allow rw path=/t1': request_allowed(LINK #10000000000/l, path2 #1/t2/secret) = true, request_allowed(LINK #10000000000/l, path2 #10000000003) = true; expected false for both (C++ check_access(targeti, MAY_WRITE), Server.cc:7958)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+UR-008 alias: SETATTR mode=0666 on #10000000000/l -> result Some(0); /t2/secret mode 666
+
+thread 'server::ultra_probe_ur_008::ur008_existing_link_authorizes_the_alias_text' (2498311) panicked at crates/mds/src/server.rs:3145:9:
+UR-008 alias: grant 'allow rw path=/t1': SETATTR mode=0666 on #10000000000/l (remote dentry of /t2/secret) returned Some(0); /t2/secret mode 0600 -> 666; expected Some(-13) and 0600 (C++ Session::check_access uses the primary path, SessionMap.cc:1109)
+UR-008 end-to-end observations:
+  LINK #10000000000/l path2 #10000000003: result Some(0), expected Some(-13)
+  journal last_seq moved 6 -> 7
+  /t2/secret nlink 1 -> 2
+  remote dentry /t1/l now names #10000000003
+  LINK reply issued caps 0xd55 on #10000000003 to the tenant
+  SETATTR mode=0666 on #10000000000/l: result Some(0); /t2/secret mode 0600 -> 666
+
+thread 'server::ultra_probe_ur_008::ur008_tenant_links_and_changes_a_foreign_inode' (2498313) panicked at crates/mds/src/server.rs:3123:9:
+UR-008: grant 'allow rw path=/t1', tenant reaches /t2/secret through LINK:
+  LINK #10000000000/l path2 #10000000003: result Some(0), expected Some(-13)
+  journal last_seq moved 6 -> 7
+  /t2/secret nlink 1 -> 2
+  remote dentry /t1/l now names #10000000003
+  LINK reply issued caps 0xd55 on #10000000003 to the tenant
+  SETATTR mode=0666 on #10000000000/l: result Some(0); /t2/secret mode 0600 -> 666
+test server::ultra_probe_ur_008::ur008_link_gate_ignores_the_target ... FAILED
+test server::ultra_probe_ur_008::ur008_existing_link_authorizes_the_alias_text ... FAILED
+test server::ultra_probe_ur_008::ur008_tenant_links_and_changes_a_foreign_inode ... FAILED
+
+failures:
+
+failures:
+    server::ultra_probe_ur_008::ur008_existing_link_authorizes_the_alias_text
+    server::ultra_probe_ur_008::ur008_link_gate_ignores_the_target
+    server::ultra_probe_ur_008::ur008_tenant_links_and_changes_a_foreign_inode
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`
+exit=101

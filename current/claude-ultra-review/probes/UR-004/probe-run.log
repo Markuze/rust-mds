@@ -1,0 +1,47 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling thiserror v2.0.21
+   Compiling bytes v1.12.1
+   Compiling syn v3.0.8
+   Compiling thiserror-impl v2.0.21
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-004/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 22.28s
+     Running tests/ultra_probe_ur_004.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ultra_probe_ur_004-3744289442fe7f34)
+
+running 3 tests
+test ur004_control_small_reconnect_cap_id_round_trips ... pre-restart checkpoint last_cap_id = 0x1
+reconnect_chunk accepted root cap_id 0x64
+LOOKUP f issued cap_id 0x65
+post-reconnect checkpoint covered_seq = 4, last_cap_id = 0x65
+restore accepted the checkpoint
+ok
+test ur004_near_max_reconnect_cap_id_keeps_next_checkpoint_loadable ... pre-restart checkpoint last_cap_id = 0x1
+reconnect_chunk accepted root cap_id 0xfffffffffffffffe
+LOOKUP f issued cap_id 0xffffffffffffffff
+post-reconnect checkpoint covered_seq = 4, last_cap_id = 0xffffffffffffffff
+
+thread 'ur004_near_max_reconnect_cap_id_keeps_next_checkpoint_loadable' (2471514) panicked at crates/engine/tests/ultra_probe_ur_004.rs:145:21:
+UR-004: checkpoint() emitted a state that Engine::restore rejects: Invalid("exhausted counter") (last_cap_id = 0xffffffffffffffff)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ur004_second_new_cap_after_near_max_reconnect_does_not_panic ... pre-restart checkpoint last_cap_id = 0x1
+reconnect_chunk accepted root cap_id 0xfffffffffffffffe
+LOOKUP f issued cap_id 0xffffffffffffffff
+
+thread 'ur004_second_new_cap_after_near_max_reconnect_does_not_panic' (2471515) panicked at crates/engine/src/engine/caps_eval.rs:216:13:
+attempt to add with overflow
+
+thread 'ur004_second_new_cap_after_near_max_reconnect_does_not_panic' (2471515) panicked at crates/engine/tests/ultra_probe_ur_004.rs:173:13:
+UR-004: the second new cap panicked the engine: attempt to add with overflow
+FAILED
+
+failures:
+
+failures:
+    ur004_near_max_reconnect_cap_id_keeps_next_checkpoint_loadable
+    ur004_second_new_cap_after_near_max_reconnect_does_not_panic
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_004`

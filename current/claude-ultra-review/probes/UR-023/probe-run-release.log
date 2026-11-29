@@ -1,0 +1,23 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling thiserror v2.0.21
+   Compiling bytes v1.12.1
+   Compiling syn v3.0.8
+   Compiling thiserror-impl v2.0.21
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-023/crates/engine)
+    Finished `release` profile [optimized + debuginfo] target(s) in 16.58s
+     Running tests/ultra_probe_ur_023.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-0/release/deps/ultra_probe_ur_023-2c7538b0ad2f2df4)
+
+running 3 tests
+test ur023_change_attr_max_flush_then_mkdir_in_root_does_not_panic ... C1 cap on /: issued 0x3dd
+ok
+test ur023_change_attr_max_survives_restart_then_mkdir_in_root_does_not_panic ... C1 cap on /: issued 0x3dd
+WAL replay: MKDIR result Ok(0); new journal records 1
+checkpoint restore: MKDIR result Ok(0); new journal records 1
+ok
+test ur023_xattr_version_max_flush_then_setxattr_on_root_does_not_panic ... C1 cap on /: issued 0x3dd
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

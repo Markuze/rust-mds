@@ -1,0 +1,69 @@
+    Blocking waiting for file lock on build directory
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-021/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 5.20s
+     Running tests/ultra_probe_ur_021.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-2/debug/deps/ultra_probe_ur_021-1947cd86c6b0ee06)
+
+running 6 tests
+test control_chmod_waits_for_the_flush_of_an_ax_holder_without_a_lock_wait ... Chmod lock_wait=false: C1 issued pAsxLsXsxFsxcrwb on f, committed size 0 mode 644
+  C2 request: REVOKE to C1 keeps pLsXsxFsxcrwb; C2 reply before C1's ack: no (waits)
+  messages to C1 from C2's request, in effect order: revoke(seq 2, pLsXsxFsxcrwb, size 0, truncate_seq 1)
+  messages to C1 after its flush, in effect order: flush_ack(seq 2, dirty Ax, flush_tid 1), grant(seq 3, pAsxLsXsxFsxcrwb, size 0, truncate_seq 1)
+  OSD truncate jobs started for f: 0
+  after C1's flush: C2 reply result 0 size 0 mode 640; committed size 0 mode 640 truncate_seq 1
+ok
+test control_stat_waits_for_the_flush_of_a_writer_without_a_lock_wait ... Stat lock_wait=false: C1 issued pAsxLsXsxFsxcrwb on f, committed size 0 mode 644
+  C2 request: REVOKE to C1 keeps pAsLsXsFscr; C2 reply before C1's ack: no (waits)
+  messages to C1 from C2's request, in effect order: revoke(seq 2, pAsLsXsFscr, size 0, truncate_seq 1)
+  messages to C1 after its flush, in effect order: flush_ack(seq 2, dirty Fw, flush_tid 1), grant(seq 3, pAsxLsXsxFsxcrwb, size 4096, truncate_seq 1)
+  OSD truncate jobs started for f: 0
+  after C1's flush: C2 reply result 0 size 4096 mode 644; committed size 4096 mode 644 truncate_seq 1
+ok
+test control_truncate_waits_for_the_flush_of_a_writer_without_a_lock_wait ... Truncate lock_wait=false: C1 issued pAsxLsXsxFsxcrwb on f, committed size 0 mode 644
+  C2 request: REVOKE to C1 keeps pAsxLsXsxFcb; C2 reply before C1's ack: no (waits)
+  messages to C1 from C2's request, in effect order: revoke(seq 2, pAsxLsXsxFcb, size 0, truncate_seq 1)
+  messages to C1 after its flush, in effect order: flush_ack(seq 2, dirty Fw, flush_tid 1), trunc(seq 2, pAsxLsXsxFcb, size 10, truncate_seq 2), grant(seq 3, pAsxLsXsxFsxcrwb, size 10, truncate_seq 2)
+  OSD truncate jobs started for f: 1
+  after C1's flush: C2 reply result 0 size 10 mode 644; committed size 10 mode 644 truncate_seq 2
+ok
+test ur021_chmod_waits_for_the_flush_of_an_ax_holder_parked_in_setfilelock ... Chmod lock_wait=true: C1 issued pAsxLsXsxFsxcrwb on f, committed size 0 mode 644
+  C2 request: REVOKE to C1 keeps pLsXsxFsxcrwb; C2 reply before C1's ack: YES (result 0, size 0, mode 640)
+  messages to C1 from C2's request, in effect order: revoke(seq 2, pLsXsxFsxcrwb, size 0, truncate_seq 1), grant(seq 3, pAsxLsXsxFsxcrwb, size 0, truncate_seq 1)
+  messages to C1 after its flush, in effect order: flush_ack(seq 2, dirty Ax, flush_tid 1)
+  OSD truncate jobs started for f: 0
+  after C1's flush: C2 reply result 0 size 0 mode 640; committed size 0 mode 600 truncate_seq 1
+
+thread 'ur021_chmod_waits_for_the_flush_of_an_ax_holder_parked_in_setfilelock' (2487064) panicked at crates/engine/tests/ultra_probe_ur_021.rs:365:5:
+UR-021 chmod (lock_wait=true): C2's SETATTR mode 640 replied before C1 answered the REVOKE: true (want false). Committed mode after C1's dirty-Ax flush: 600 (want 640, the mode of the acknowledged chmod).
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ur021_stat_waits_for_the_flush_of_a_writer_parked_in_setfilelock ... Stat lock_wait=true: C1 issued pAsxLsXsxFsxcrwb on f, committed size 0 mode 644
+  C2 request: REVOKE to C1 keeps pAsLsXsFscr; C2 reply before C1's ack: YES (result 0, size 0, mode 644)
+  messages to C1 from C2's request, in effect order: revoke(seq 2, pAsLsXsFscr, size 0, truncate_seq 1), grant(seq 3, pAsxLsXsxFsxcrwb, size 0, truncate_seq 1)
+  messages to C1 after its flush, in effect order: flush_ack(seq 2, dirty Fw, flush_tid 1)
+  OSD truncate jobs started for f: 0
+  after C1's flush: C2 reply result 0 size 0 mode 644; committed size 4096 mode 644 truncate_seq 1
+
+thread 'ur021_stat_waits_for_the_flush_of_a_writer_parked_in_setfilelock' (2487065) panicked at crates/engine/tests/ultra_probe_ur_021.rs:379:5:
+UR-021 stat (lock_wait=true): C2's GETATTR replied before C1 answered the REVOKE: true (want false). Size in C2's reply: 0 (want 4096, the size that C1 wrote and flushed with its revoke ack).
+FAILED
+test ur021_truncate_waits_for_the_flush_of_a_writer_parked_in_setfilelock ... Truncate lock_wait=true: C1 issued pAsxLsXsxFsxcrwb on f, committed size 0 mode 644
+  C2 request: REVOKE to C1 keeps pAsxLsXsxFcb; C2 reply before C1's ack: YES (result 0, size 10, mode 644)
+  messages to C1 from C2's request, in effect order: revoke(seq 2, pAsxLsXsxFcb, size 0, truncate_seq 1), grant(seq 3, pAsxLsXsxFsxcrwb, size 10, truncate_seq 1)
+  messages to C1 after its flush, in effect order: flush_ack(seq 2, dirty Fw, flush_tid 1)
+  OSD truncate jobs started for f: 0
+  after C1's flush: C2 reply result 0 size 10 mode 644; committed size 4096 mode 644 truncate_seq 1
+
+thread 'ur021_truncate_waits_for_the_flush_of_a_writer_parked_in_setfilelock' (2487066) panicked at crates/engine/tests/ultra_probe_ur_021.rs:352:5:
+UR-021 truncate (lock_wait=true): C2's SETATTR size 10 replied before C1 answered the REVOKE: true (want false). Committed size after C1's dirty-Fw flush: 4096 (want 10, the size of the acknowledged truncate).
+FAILED
+
+failures:
+
+failures:
+    ur021_chmod_waits_for_the_flush_of_an_ax_holder_parked_in_setfilelock
+    ur021_stat_waits_for_the_flush_of_a_writer_parked_in_setfilelock
+    ur021_truncate_waits_for_the_flush_of_a_writer_parked_in_setfilelock
+
+test result: FAILED. 3 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_021`

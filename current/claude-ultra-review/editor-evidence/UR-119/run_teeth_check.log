@@ -1,0 +1,5 @@
+HEAD: existing suites: exit=0 Ran 93 tests in 49.454s | OK
+HEAD: prototype negative cases: exit=0 Ran 1 test in 1.308s | OK
+M1-M4 (g3_client.py:119-120,130,133,146): existing suites: exit=0 Ran 93 tests in 48.313s | OK
+M1-M4: prototype negative cases: exit=1 FAIL: test_compare_loss_paths (test_compare_loss.CompareLoss.test_compare_loss_paths) (mutation='data') | FAIL: test_compare_loss_paths (test_compare_loss.CompareLoss.test_compare_loss_paths) (mutation='xattr-removed') | FAIL: test_compare_loss_paths (test_compare_loss.CompareLoss.test_compare_loss_paths) (mutation='xattr-added') | FAIL: test_compare_loss_paths (test_compare_loss.CompareLoss.test_compare_loss_paths) (mutation='mtime') | FAIL: test_compare_loss_paths (test_compare_loss.CompareLoss.test_compare_loss_paths) (mutation='size') | FAIL: test_compare_loss_paths (test_compare_loss.CompareLoss.test_compare_loss_paths) (mutation='nlink') | FAIL: test_compare_loss_paths (test_compare_loss.CompareLoss.test_compare_loss_paths) (mutation='missing') | Ran 1 test in 0.267s | FAILED (failures=7)
+M5 (crash-history.py:144-145): existing suites: exit=0 Ran 93 tests in 49.591s | OK

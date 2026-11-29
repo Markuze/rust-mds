@@ -1,0 +1,32 @@
+diff --git a/crates/engine/src/engine/mod.rs b/crates/engine/src/engine/mod.rs
+index 988fd31..1fc09b1 100644
+--- a/crates/engine/src/engine/mod.rs
++++ b/crates/engine/src/engine/mod.rs
+@@ -1331,23 +1331,10 @@ impl<J: Journal> Engine<J> {
+         self.inflight.get(&(client, tid)) == Some(&CEPH_MDS_OP_SETFILELOCK)
+     }
+ 
+-    /// True when `client` is waiting for a file lock on `ino`.
+-    fn lock_wait_on(&self, client: ClientId, ino: Ino) -> bool {
+-        self.parked.iter().any(|p| {
+-            p.client == client
+-                && matches!(
+-                    &p.req.op,
+-                    Op::SetFileLock { path, .. } if self.resolve(path).ok() == Some(ino)
+-                )
+-        })
+-    }
+-
+-    fn caps_do_not_block_hold(&self, client: ClientId, ino: Ino) -> bool {
+-        self.lock_wait_on(client, ino)
+-            || self
+-                .sessions
+-                .get(&client)
+-                .is_none_or(|s| s.state != SessionState::Open)
++    fn caps_do_not_block_hold(&self, client: ClientId, _ino: Ino) -> bool {
++        self.sessions
++            .get(&client)
++            .is_none_or(|s| s.state != SessionState::Open)
+     }
+ 
+     /// Park a request that must wait. A new file-lock wait can release a

@@ -1,0 +1,75 @@
+   Compiling msgr v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-012/crates/msgr)
+    Finished `test` profile [optimized + debuginfo] target(s) in 3.38s
+     Running tests/ultra_probe_ur_012.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-0/debug/deps/ultra_probe_ur_012-2362c3ed903b6cb3)
+
+running 3 tests
+test ur012_control_completed_reconnect_reattaches ... [2m2026-11-29T07:13:10.644347Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:42401/996849267
+[2m2026-11-29T07:13:10.644724Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.k [3mglobal_id[0m[2m=[0m4202 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-29T07:13:10.655901Z[0m [32m INFO[0m [2mmsgr::conn[0m[2m:[0m fault (read: i/o: unexpected end of file); server session in standby [3mconn[0m[2m=[0m1
+[2m2026-11-29T07:13:10.667303Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_SESSION"
+[2m2026-11-29T07:13:10.667342Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: reconnect to existing session [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mconn[0m[2m=[0m1
+[2m2026-11-29T07:13:10.667353Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.k [3mglobal_id[0m[2m=[0m4202 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m3
+[2m2026-11-29T07:13:10.678620Z[0m [32m INFO[0m [2mmsgr::conn[0m[2m:[0m fault (read: i/o: unexpected end of file); server session in standby [3mconn[0m[2m=[0m1
+[2m2026-11-29T07:13:10.690033Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_SESSION"
+[2m2026-11-29T07:13:10.690079Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: reconnect to existing session [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mconn[0m[2m=[0m1
+[2m2026-11-29T07:13:10.690090Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.k [3mglobal_id[0m[2m=[0m4202 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m5
+UR-012 control: replies to connect_seq 3: ["RETRY_SESSION", "SEQ"]
+ok
+test ur012_new_cancelled_first_accept_latches_peer ... [2m2026-11-29T07:13:10.701841Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:33061/96692983
+[2m2026-11-29T07:13:10.702055Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.k [3mglobal_id[0m[2m=[0m4201 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-29T07:13:10.702086Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m accept handshake timed out [3mpeer[0m[2m=[0m127.0.0.1:36178
+[2m2026-11-29T07:13:10.702200Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.702228Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.702248Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.702271Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.702290Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.702312Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.702335Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.702357Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+UR-012 new path: replies to connect_seq 0: ["RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL"]; server session is_open=false is_closed=false; last RETRY_GLOBAL (global_seq sent, global_seq answered)=Some((11, 2))
+
+thread 'ur012_new_cancelled_first_accept_latches_peer' (2561711) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:343:5:
+UR-012: a timed-out first accept() latched the peer address; replies to connect_seq 0: ["RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL"]; server session is_open=false is_closed=false; last RETRY_GLOBAL (global_seq sent, global_seq answered)=Some((11, 2))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ur012_replace_cancelled_in_seq_read_latches_session ... [2m2026-11-29T07:13:10.702791Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:38633/3854003611
+[2m2026-11-29T07:13:10.702995Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.k [3mglobal_id[0m[2m=[0m4200 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-29T07:13:10.714162Z[0m [32m INFO[0m [2mmsgr::conn[0m[2m:[0m fault (read: i/o: unexpected end of file); server session in standby [3mconn[0m[2m=[0m1
+[2m2026-11-29T07:13:10.725403Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_SESSION"
+[2m2026-11-29T07:13:10.725436Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: reconnect to existing session [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mconn[0m[2m=[0m1
+[2m2026-11-29T07:13:10.725445Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.k [3mglobal_id[0m[2m=[0m4200 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m3
+[2m2026-11-29T07:13:10.725470Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m accept handshake timed out [3mpeer[0m[2m=[0m127.0.0.1:38982
+[2m2026-11-29T07:13:10.725590Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.725617Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.725637Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.725660Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.725682Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.725705Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.725727Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.725749Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.725826Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m accept handshake failed: i/o: early eof [3mpeer[0m[2m=[0m127.0.0.1:38996
+[2m2026-11-29T07:13:10.725893Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.725929Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m accept handshake failed: i/o: early eof [3mpeer[0m[2m=[0m127.0.0.1:39000
+[2m2026-11-29T07:13:10.726023Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.726049Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.726072Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.726095Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.726117Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.726139Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.726162Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+[2m2026-11-29T07:13:10.726181Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_GLOBAL"
+UR-012 replace path: replies to connect_seq 3: ["RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL"]; to connect_seq 0: ["RETRY_GLOBAL"]; to connect_seq 3 ten minutes later: ["RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL"]; server session is_open=false is_closed=false, send() accepted=true, (out_seq, in_seq, unacked, queued)=(0, 0, 0, 1); last RETRY_GLOBAL (global_seq sent, global_seq answered)=Some((25, 5))
+
+thread 'ur012_replace_cancelled_in_seq_read_latches_session' (2561712) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:299:5:
+UR-012: a timed-out accept() left the session latched; replies to connect_seq 3: ["RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL"]; to connect_seq 0: ["RETRY_GLOBAL"]; to connect_seq 3 ten minutes later: ["RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL", "RETRY_GLOBAL"]; server session is_open=false is_closed=false, send() accepted=true, (out_seq, in_seq, unacked, queued)=(0, 0, 0, 1); last RETRY_GLOBAL (global_seq sent, global_seq answered)=Some((25, 5))
+FAILED
+
+failures:
+
+failures:
+    ur012_new_cancelled_first_accept_latches_peer
+    ur012_replace_cancelled_in_seq_read_latches_session
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+error: test failed, to rerun pass `-p msgr --test ultra_probe_ur_012`

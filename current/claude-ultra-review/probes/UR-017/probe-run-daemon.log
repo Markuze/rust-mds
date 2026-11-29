@@ -1,0 +1,26 @@
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-017/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 29.62s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 2 tests
+UR-017 daemon probe: SETXATTR ceph.dir.subvolume=1 on /v (300 files) -> fatal_error Some("engine failure: RecordTooLarge"), reply None
+
+thread 'ultra_probe_ur_017::ur017_daemon_subvolume_adoption_of_300_files_must_reply_not_fail_stop' (2502338) panicked at crates/mds/src/ultra_probe_ur_017.rs:117:5:
+UR-017 defect (daemon): SETXATTR ceph.dir.subvolume=1 on /v (300 files) sets fatal_error Some("engine failure: RecordTooLarge") and the client gets reply None. daemon.rs check_failure turns a fatal_error into "metadata service fail-stop: ..."; expected a reply and a serving rank
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ultra_probe_ur_017::ur017_daemon_subvolume_adoption_of_300_files_must_reply_not_fail_stop ... FAILED
+UR-017 daemon probe: MKDIR at depth 254 -> fatal_error Some("engine failure: RecordTooLarge"), reply None
+
+thread 'ultra_probe_ur_017::ur017_daemon_mkdir_at_depth_254_must_reply_not_fail_stop' (2502337) panicked at crates/mds/src/ultra_probe_ur_017.rs:117:5:
+UR-017 defect (daemon): MKDIR at depth 254 sets fatal_error Some("engine failure: RecordTooLarge") and the client gets reply None. daemon.rs check_failure turns a fatal_error into "metadata service fail-stop: ..."; expected a reply and a serving rank
+test ultra_probe_ur_017::ur017_daemon_mkdir_at_depth_254_must_reply_not_fail_stop ... FAILED
+
+failures:
+
+failures:
+    ultra_probe_ur_017::ur017_daemon_mkdir_at_depth_254_must_reply_not_fail_stop
+    ultra_probe_ur_017::ur017_daemon_subvolume_adoption_of_300_files_must_reply_not_fail_stop
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.24s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

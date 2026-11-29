@@ -1,0 +1,71 @@
+   Compiling libc v0.2.190
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling getrandom v0.3.4
+   Compiling zerocopy v0.8.62
+   Compiling semver v1.0.28
+   Compiling parking_lot_core v0.9.12
+   Compiling subtle v2.6.1
+   Compiling cpufeatures v0.2.17
+   Compiling smallvec v1.16.3
+   Compiling scopeguard v1.2.0
+   Compiling pin-project-lite v0.2.17
+   Compiling once_cell v1.21.4
+   Compiling base64 v0.22.1
+   Compiling hex v0.4.3
+   Compiling syn v3.0.8
+   Compiling syn v2.0.119
+   Compiling lock_api v0.4.14
+   Compiling tracing-core v0.1.36
+   Compiling rustc_version v0.4.1
+   Compiling generic-array v0.14.7
+   Compiling crc32c v0.6.8
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling inout v0.1.4
+   Compiling cipher v0.4.4
+   Compiling digest v0.10.7
+   Compiling errno v0.3.14
+   Compiling mio v1.2.4
+   Compiling socket2 v0.6.5
+   Compiling signal-hook-registry v1.4.8
+   Compiling sha2 v0.10.9
+   Compiling hmac v0.12.1
+   Compiling rand_core v0.9.5
+   Compiling parking_lot v0.12.5
+   Compiling aes v0.8.4
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling tokio v1.53.2
+   Compiling thiserror v2.0.21
+   Compiling denc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-004/crates/denc)
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-004/crates/engine)
+   Compiling tracing-attributes v0.1.31
+   Compiling ppv-lite86 v0.2.21
+   Compiling tracing v0.1.44
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.5
+   Compiling auth v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-004/crates/auth)
+   Compiling msgr v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-004/crates/msgr)
+   Compiling osdc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-004/crates/osdc)
+   Compiling store v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-004/crates/store)
+    Finished `test` profile [optimized + debuginfo] target(s) in 26.37s
+     Running tests/ultra_probe_ur_004.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ultra_probe_ur_004-80efabd37e4b9331)
+
+running 1 test
+test ur004_store_round_trip_of_near_max_reconnect_checkpoint_loads ... store checkpoint: 1442 bytes, covered_seq = 3, last_cap_id = 0xffffffffffffffff
+
+thread 'ur004_store_round_trip_of_near_max_reconnect_checkpoint_loads' (2477819) panicked at crates/store/tests/ultra_probe_ur_004.rs:111:9:
+UR-004: the decoded durable checkpoint does not load: Invalid("exhausted counter")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    ur004_store_round_trip_of_near_max_reconnect_checkpoint_loads
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p store --test ultra_probe_ur_004`

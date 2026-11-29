@@ -1,0 +1,161 @@
+[
+ {
+  "key": "auth-denc",
+  "title": "Encoding (denc) and cephx (auth)",
+  "units": [
+   "U01",
+   "X06"
+  ]
+ },
+ {
+  "key": "msgr",
+  "title": "Messenger (msgr1)",
+  "units": [
+   "U02",
+   "X02",
+   "X04"
+  ]
+ },
+ {
+  "key": "monc",
+  "title": "Monitor client, MDSMap and beacons (monc)",
+  "units": [
+   "U03"
+  ]
+ },
+ {
+  "key": "proto",
+  "title": "Client wire protocol (proto)",
+  "units": [
+   "U04",
+   "U05",
+   "X01",
+   "X02"
+  ]
+ },
+ {
+  "key": "engine-durability",
+  "title": "Engine: records, durable lifecycle jobs, replay and restore",
+  "units": [
+   "U06",
+   "U11",
+   "X03",
+   "G03"
+  ]
+ },
+ {
+  "key": "engine-caps-locks",
+  "title": "Engine: caps, cap flushes, file locks and reconnect",
+  "units": [
+   "U07",
+   "U10"
+  ]
+ },
+ {
+  "key": "engine-namespace",
+  "title": "Engine: namespace operations, xattrs, vxattrs and quotas",
+  "units": [
+   "U08",
+   "U10",
+   "G02"
+  ]
+ },
+ {
+  "key": "engine-retry-shards",
+  "title": "Engine: completed-request table, retry charge and shards",
+  "units": [
+   "U09",
+   "U11"
+  ]
+ },
+ {
+  "key": "osdc",
+  "title": "OSD client (osdc)",
+  "units": [
+   "U12",
+   "U13"
+  ]
+ },
+ {
+  "key": "store",
+  "title": "Store: WAL, checkpoints, session repository, bootstrap",
+  "units": [
+   "U14",
+   "U15",
+   "X03"
+  ]
+ },
+ {
+  "key": "mds-daemon",
+  "title": "MDS daemon: lifecycle, signals and inbound message policy",
+  "units": [
+   "U16",
+   "X04",
+   "X05",
+   "G02"
+  ]
+ },
+ {
+  "key": "mds-security",
+  "title": "MDS authorization and tenant isolation",
+  "units": [
+   "U17",
+   "X06",
+   "G02"
+  ]
+ },
+ {
+  "key": "mds-session-output",
+  "title": "MDS sessions and client output",
+  "units": [
+   "U18",
+   "X01"
+  ]
+ },
+ {
+  "key": "mds-runtime-recovery",
+  "title": "MDS runtime: admission, timers, recovery, persistence worker, data work",
+  "units": [
+   "U19",
+   "U20",
+   "X03",
+   "G01"
+  ]
+ },
+ {
+  "key": "tests-ci",
+  "title": "Test suites and CI",
+  "units": [
+   "X07",
+   "U10",
+   "U11",
+   "U21",
+   "U22"
+  ]
+ },
+ {
+  "key": "deploy-devcluster",
+  "title": "Deployment and the dev cluster",
+  "units": [
+   "U23"
+  ]
+ },
+ {
+  "key": "qa-tooling",
+  "title": "QA tooling (Python) and test-data generators",
+  "units": [
+   "U24",
+   "U25",
+   "U26",
+   "U27"
+  ]
+ },
+ {
+  "key": "untracked",
+  "title": "Untracked in-progress work (advisory)",
+  "units": [
+   "U28",
+   "U29"
+  ]
+ }
+]

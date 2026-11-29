@@ -1,0 +1,12 @@
+v3 caps=1024 realms=1: ok caps=1024 realms=1 bytes=71708
+v3 caps=1025 realms=1: WireError ObserverCapacity: field count/aggregate limit bytes=71778
+v5 caps=1024 realms=1: ok caps=1024 realms=1 bytes=71719
+v5 caps=1025 realms=1: WireError ObserverCapacity: field count/aggregate limit bytes=71789
+v3 caps=1024 realms=3073: WireError WireCephFields: v3 realm array bytes=145436
+v5 caps=1024 realms=3072: WireError ObserverCapacity: field count/aggregate limit bytes=163849
+v5 caps=1024 realms=3073: WireError ObserverCapacity: field count/aggregate limit bytes=163879
+v3 caps=1024 realms=1 one fcntl lock per cap: ok caps=1024 realms=1 bytes=113692
+v3 caps=2049 realms=1 (bytes only): WireError ObserverCapacity: field count/aggregate limit bytes=143458
+v3 caps=1023 fcntl locks per cap=3 (aggregate 1023+3069+1=4093): ok caps=1023 locks=3069
+v3 caps=1024 fcntl locks per cap=3 (aggregate 1024+3072+1=4097): WireError ObserverCapacity: field count/aggregate limit
+v3 caps=600 fcntl locks per cap=6 (aggregate 600+3600+1=4201): WireError ObserverCapacity: field count/aggregate limit

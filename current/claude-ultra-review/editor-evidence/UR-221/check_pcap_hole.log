@@ -1,0 +1,3 @@
+control-no-loss: exit=0 stdout='1 connections, 3 messages -> /tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur221/control-no-loss.msgs' stderr=''
+hole-inside-frame: exit=0 stdout='1 connections, 0 messages -> /tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur221/hole-inside-frame.msgs' stderr=''
+hole-at-frame-boundary: exit=0 stdout='1 connections, 1 messages -> /tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur221/hole-at-frame-boundary.msgs' stderr=''

@@ -1,6 +1,8 @@
 # Ultra fix proposal: rust-mds at HEAD 57c30b3
 
-> **Status: final, 2026-11-29. No fix is applied yet.** Base: `57c30b3d7f5683cbe26915815d35db5dc0b43062` (2026-11-16). Companion document: [`ultra_review.md`](ultra_review.md), with the verified issues. Task ledger: [`current/claude-ultra-review.md`](current/claude-ultra-review.md). Evidence and tools: [`current/claude-ultra-review/`](current/claude-ultra-review/README.md), in this working tree only (not in git): the probes, `show.py` and the JSON evidence exist only on this host.
+> **Status: final, 2026-11-29. No fix is applied yet.** Base: `57c30b3d7f5683cbe26915815d35db5dc0b43062` (2026-11-16). Companion document: [`ultra_review.md`](ultra_review.md), with the verified issues. Task ledger: [`current/claude-ultra-review.md`](current/claude-ultra-review.md). Evidence and tools: [`current/claude-ultra-review/`](current/claude-ultra-review/README.md).
+>
+> **Main moved after the review.** `57c30b3..a7a5c23` adds 13 commits (123 files, +17,542/−318 lines): a new `cephfs` crate, directory-object checkpoints, per-shard store streams, and changes in `engine`, `mds` and `monc`. All citations stay 57c30b3 lines. Some issues can have moved, changed or closed. Check each defect at your base commit (`ultra_fix_proposal.md` section 2.3, step 2). The 27 probe patches apply to both 57c30b3 and a7a5c23.
 
 This document lets other agents continue the work on the 247 issues of `ultra_review.md`. Section 1 gives the order of work. Section 2 gives the procedure for an agent that takes a fix. Section 3 lists the decisions that the owner must make. Section 4 is the tracker: one row per fix, in patch-series order, with a Status cell. Section 5 holds the fix entries. Section 6 is the verification plan.
 
@@ -115,7 +117,7 @@ Status values:
 
 1. Read the fix entry, the Order paragraph at the start of its area in section 5, the review entry and the entries of the fixes in Depends on. Check the order notes of section 4.
 2. Check the defect at your base commit. The line numbers are HEAD 57c30b3 lines. If the code changed, find the same mechanism. If the defect is gone, set `invalid` and record the evidence.
-3. Add the reproduction test. If the fix entry names a probe, run `git apply current/claude-ultra-review/probes/UR-NNN/probe.patch` and then the probe command. The patches apply to HEAD 57c30b3. 14 of them add a `mod` line or a test module at the same place as another patch, so a patch can fail after an earlier fix landed. Then copy the test file from the probe folder and add its `mod` line by hand. Otherwise write the test that the Reproduction test paragraph describes. The test must fail before the change. Record the failure output in your ledger.
+3. Add the reproduction test. If the fix entry names a probe, run `git apply current/claude-ultra-review/probes/UR-NNN/probe.patch` and then the probe command. The patches apply to 57c30b3 and to a7a5c23 (main after the review). 14 of them add a `mod` line or a test module at the same place as another patch, so a patch can fail after an earlier fix landed. Then copy the test file from the probe folder and add its `mod` line by hand. Otherwise write the test that the Reproduction test paragraph describes. The test must fail before the change. Record the failure output in your ledger.
 4. Make the change that the Change paragraph describes. Change only the lines that the fix needs (`AGENTS.md` section 5). If you choose a different design, record the reason in your ledger and in the fix entry.
 5. Run the reproduction test, which must now pass, and the tests of the Regression tests paragraph.
 6. Run the gates of section 2.4.
@@ -134,7 +136,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -O -m unittest discover -s scripts/tests
 cargo doc --workspace --no-deps --locked --offline
 ```
 
-At HEAD, `scripts/ci-offline.sh` fails on strict Clippy and on the Python discovery run. Until [UR-094](#fix-ur-094) and [UR-095](#fix-ur-095) land, compare the failures with the baseline in `current/claude-ultra-review/baseline/` and make sure that your change adds no new failure. `scripts/ci-offline.sh` needs `ceph-dencoder` (package `ceph-common`).
+At HEAD, `scripts/ci-offline.sh` fails on strict Clippy and on the Python discovery run. Until [UR-094](#fix-ur-094) and [UR-095](#fix-ur-095) land, compare the failures with the baseline in `current/claude-ultra-review/baseline/` and make sure that your change adds no new failure. The baseline is of 57c30b3, so later commits change the counts. `scripts/ci-offline.sh` needs `ceph-dencoder` (package `ceph-common`).
 
 ### 2.5 Rules for every fix
 

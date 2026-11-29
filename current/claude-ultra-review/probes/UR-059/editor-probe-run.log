@@ -1,0 +1,23 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.01s
+     Running tests/ur059_measure.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur020-target/debug/deps/ur059_measure-aa889f5cc1cb9cef)
+
+running 1 test
+UR-059 after one unlock: C2 reply Some(0), C3 reply None, final state WaitingInput
+UR-059 after one Tick: C3 reply Some(0), final state Idle
+
+thread 'ur059_one_unlock_wakes_every_grantable_waiter' (2580495) panicked at crates/engine/tests/ur059_measure.rs:94:5:
+assertion `left == right` failed: C++ wakes every WAIT_FLOCK waiter on unlock (Server.cc:5491)
+  left: (Some(0), None)
+ right: (Some(0), Some(0))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ur059_one_unlock_wakes_every_grantable_waiter ... FAILED
+
+failures:
+
+failures:
+    ur059_one_unlock_wakes_every_grantable_waiter
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ur059_measure`
+exit=101

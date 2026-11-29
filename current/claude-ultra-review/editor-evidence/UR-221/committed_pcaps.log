@@ -1,0 +1,3 @@
+kernel-v1.pcap: streams=6 conns=2 msgs=97 streams_with_pending=0 unparsed_tails=[]
+fuse-v1.pcap: streams=6 conns=2 msgs=88 streams_with_pending=0 unparsed_tails=[]
+mds-v1-boot.pcap: streams=4 conns=2 msgs=113 streams_with_pending=0 unparsed_tails=[]

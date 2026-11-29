@@ -1,0 +1,1368 @@
+   Compiling hex v0.4.3
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine)
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/mds)
+   Compiling osdc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/osdc)
+   Compiling proto v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/proto)
+   Compiling auth v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/auth)
+   Compiling monc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/monc)
+   Compiling msgr v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/msgr)
+   Compiling store v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/store)
+   Compiling denc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/denc)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1m 23s
+     Running unittests src/lib.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/auth-45475d7167b5feee)
+
+running 21 tests
+test client::tests::challenge_proof_aes256krb5_is_hmac_sha256 ... ok
+test client::tests::handshake_against_issuer ... ok
+test client::tests::challenge_proof_folds_length_prefix ... ok
+test crypto::tests::aes_round_trip_all_lengths ... ok
+test crypto::tests::aes_cbc_matches_openssl ... ok
+test crypto::tests::envelope_round_trip_and_magic ... ok
+test crypto::tests::aes256krb5_key_derivation_rfc8009 ... ok
+test client::tests::handshake_against_issuer_aes256krb5 ... ok
+test keyring::tests::parses_ceph_authtool_output ... ok
+test crypto::tests::key_encoding_and_base64 ... ok
+test name::tests::parse_display_encode ... ok
+test keyring::tests::rejects_garbage ... ok
+test service::tests::challenge_round_then_accept ... ok
+test session::tests::legacy_signature_uses_first_word ... ok
+test service::tests::rejects_wrong_challenge_and_foreign_service ... ok
+test session::tests::v2_signature_matches_openssl ... ok
+test session::tests::v2_signature_aes256krb5_is_hmac_sha256 ... ok
+test types::tests::golden_decodes ... ok
+test crypto::tests::aes256krb5_encryption_rfc8009 ... ok
+test types::tests::golden_encodings ... ok
+test types::tests::ticket_round_trip ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/denc-f8cfbf6e38002af2)
+
+running 8 tests
+test addr::tests::addrvec_with_and_without_addr2 ... ok
+test addr::tests::addr2_form_round_trips ... ok
+test addr::tests::legacy_form_is_136_bytes_with_big_endian_family ... ok
+test tests::ints_are_little_endian ... ok
+test tests::short_buffer_is_an_error ... ok
+test tests::newer_compat_is_rejected ... ok
+test tests::versioned_frame_skips_unknown_tail ... ok
+test tests::string_and_containers ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/engine-eee7a4bd1b01f29c)
+
+running 79 tests
+test caps::tests::clean_revoke_from_release ... ok
+test caps::tests::conflict_relation_matches_lock_tables ... ok
+test caps::tests::cxx_worked_example ... ok
+test caps::tests::force_revoke ... ok
+test caps::tests::grant_after_revoke_trims_history ... ok
+test caps::tests::engine_invariant_checker_rejects_pending_bits_not_issued ... ok
+test caps::tests::modes_and_wanted ... ok
+test caps::tests::read_only_receipt_projection_matches_actual_history_updates ... ok
+test caps::tests::stale_ack_does_not_shrink_pending ... ok
+test engine::caps_eval::tests::invariant_checker_rejects_conflicting_caps_and_directory_write_caps ... ok
+test engine::client_caps::compat_close_r4_tests::r4_failed_cap_application_does_not_flush_after_the_latch ... ok
+test engine::client_caps::compat_close_r4_tests::r4_ordinary_capacity_stops_close_and_release_before_later_state ... ok
+test engine::client_caps::compat_close_r4_tests::r4_successful_close_keeps_graceful_and_kill_cleanup ... ok
+test engine::client_caps::compat_close_r4_tests::r4_counter_callback_capacity_keeps_later_state_and_uncertain_commit ... ok
+test engine::ownership_r3_tests::r3_immediate_compatibility_reply_failure_retains_both_owned_inputs ... ok
+test engine::ownership_r3_tests::r3_terminal_new_kill_close_returns_exact_control_and_preserves_captured_work ... ok
+test engine::ownership_r3_tests::r3_callback_capacity_retains_commit_requests_and_remaining_control_cursor ... ok
+test engine::ownership_r3_tests::r3_nonjournaled_finish_failure_retains_the_unacknowledged_request ... ok
+test engine::ownership_r3_tests::r3_terminal_owned_graceful_close_returns_exact_control_and_linear_permit ... ok
+test engine::ownership_r3_tests::r3_terminal_batch_failure_retains_all_captures_and_other_clients_input ... ok
+test engine::retry::wake_tests::epoch_overflow_precedes_captured_reply_and_target_pin_release ... ok
+test engine::ownership_r3_tests::r3_noncapacity_failure_keeps_the_existing_cleanup_behavior ... ok
+test engine::retry::wake_tests::epoch_overflow_precedes_commit_materialization_and_never_wraps ... ok
+test engine::retry::wake_tests::epoch_overflow_preserves_invalid_owned_input_and_unused_permit_before_output ... ok
+test engine::retry::wake_tests::epoch_overflow_preserves_new_protected_input_and_linear_permit ... ok
+test engine::retry::wake_tests::identity_only_pass_skips_valid_and_captured_pressure_waiters_in_fifo_order ... ok
+test engine::retry::wake_tests::pressure_resume_and_completion_and_replay_floor_sites_schedule_identity_only_returns ... ok
+test engine::retry::wake_tests::simultaneous_capacity_and_identity_wakes_keep_first_eligible_fifo ... ok
+test engine::retry_charge::tests::distinct_completions_share_one_derived_target_charge ... ok
+test engine::retry_charge::tests::e1x_2_active_range_commit_keeps_one_context_until_callback_materialization ... ok
+test engine::tests::max_size_rounding ... ok
+test engine::retry_charge::tests::scalar_projection_preserves_existing_xattr_key_capacity ... ok
+test engine::vxattr::tests::formats ... ok
+test engine::vxattr::tests::keys_and_values ... ok
+test engine::vxattr::tests::names ... ok
+test engine::vxattr::tests::layout_fields ... ok
+test engine::retry_charge::tests::scalar_projection_matches_layout_history_namespace_and_creators ... ok
+test engine::vxattr::tests::numbers_and_bools ... ok
+test engine::vxattr::tests::parser_buffer_estimates_use_checked_arithmetic ... ok
+test engine::retry_charge::tests::scalar_projection_matches_remote_rename_promotion_and_retained_directory ... ok
+test errno::tests::linux_values ... ok
+test filelock::tests::getlk_reports_first_conflict ... ok
+test filelock::tests::pid_matters_only_for_old_owners ... ok
+test filelock::tests::same_owner_replace_split_and_merge ... ok
+test filelock::tests::shared_locks_coexist_exclusive_conflicts ... ok
+test filelock::tests::unlock_punches_holes ... ok
+test filelock::tests::waiting_and_cleanup ... ok
+test hash::tests::dispatch_and_frag_helpers ... ok
+test hash::tests::rjenkins_matches_ceph ... ok
+test ino::tests::delegation_never_overlaps_alloc ... ok
+test ino::tests::leases_are_validated ... ok
+test hash::tests::linux_matches_ceph ... ok
+test ino::tests::rank0_starts_at_cxx_range ... ok
+test inode::tests::new_inode_defaults ... ok
+test ino::tests::state_roundtrip ... ok
+test journal::tests::auto_and_manual_commit ... ok
+test ino::tests::take_splits_ranges ... ok
+test shard::tests::a_down_or_full_shard_does_not_journal_the_copy ... ok
+test session::tests::trimming ... ok
+test inode::tests::hold_exclusions ... ok
+test shard::tests::a_stopped_shard_does_not_stop_another ... ok
+test shard::tests::an_incoming_copy_stays_out_of_lookup_until_commit ... ok
+test engine::retry_charge::tests::e1x_1_fitting_nested_array_extensions_keep_existing_layout_semantics ... ok
+test shard::tests::budgets_are_independent_and_a_forward_is_one_hop ... ok
+test shard::tests::cache_budget_load_and_a_remote_link_are_per_shard ... ok
+test shard::tests::an_uncommitted_prepare_is_discarded_and_one_commit_finishes_the_move ... ok
+test shard::tests::one_commit_finishes_a_move_the_source_only_prepared ... ok
+test shard::tests::rename_and_link_across_shards_keep_the_inode_number ... ok
+test types::tests::filepath_parse ... ok
+test shard::tests::rstat_lags_by_one_unpublished_delta ... ok
+test types::tests::layout_validity ... ok
+test shard::tests::boundary_copy_and_same_subvolume_commit_keep_the_inode ... ok
+test types::tests::timestamp_order ... ok
+test shard::tests::journaled_move_keeps_the_inode_and_hides_the_uncommitted_copy ... ok
+test engine::vxattr::tests::parser_peak_bounds_nested_containers_strings_duplicates_and_array_growth ... ok
+test engine::retry_charge::tests::e1x_1_composite_layout_and_quota_maps_are_bounded_before_allocation ... ok
+parser threshold scratch=false bytes=8387582 margin=1026
+test engine::retry_charge::tests::e1x_1_wide_json_is_rejected_before_projection_or_execution_allocates_a_tree ... ok
+parser threshold scratch=true bytes=8388473 margin=135
+test engine::retry_charge::tests::e1x_1_parser_threshold_accounts_for_coexisting_projection_map_before_parse ... ok
+test engine::vxattr::tests::parser_peak_rejects_wide_map_and_depth_before_any_allocating_parse ... ok
+
+test result: ok. 79 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/test_g0_caps.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_caps-d8a4132bbec9e1f2)
+
+running 27 tests
+test creator_gets_exclusive_caps ... ok
+test deferred_reply_does_not_read_a_later_cap_flush ... ok
+test closing_session_purges_its_strays ... ok
+test directories_never_get_async_dirop_bits ... ok
+test flushed_fields_follow_cxx_rules ... ok
+test getattr_by_another_client_collects_dirty_size ... ok
+test flush_acks_only_after_commit_and_in_order ... ok
+test directory_fs_revoked_before_namespace_change ... ok
+test mix_and_exclusive_transitions_keep_invariants ... ok
+test exclusive_flush_does_not_restore_the_pre_truncate_size ... ok
+test max_size_grants_after_commit ... ok
+test partial_commit_range_grant_uses_only_durable_image ... ok
+test pending_child_and_ancestor_attributes_do_not_escape ... ok
+test readers_share_without_revocation ... ok
+test readdir_from_second_client_revokes_dir_fx ... ok
+test recall_hint_for_large_sessions ... ok
+test release_with_old_issue_seq_keeps_cap ... ok
+test revocation_ack_progresses_while_another_record_is_pending ... ok
+test second_opener_turns_exclusive_writer_into_sync_io ... ok
+test session_close_drops_caps_and_unblocks ... ok
+test seqs_increase_and_cap_id_is_stable ... ok
+test setattr_waits_for_writer_flush ... ok
+test stale_reader_caps_are_revoked_silently ... ok
+test stale_ack_does_not_complete_revocation ... ok
+test stale_writer_is_evicted_and_size_recovered ... ok
+test wanted_from_stale_issue_seq_only_grows ... ok
+test unlink_of_file_open_elsewhere_keeps_stray_until_release ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g0_locks.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_locks-bfee0d5915e33dee)
+
+running 9 tests
+test a_blocking_file_lock_still_allows_a_checkpoint ... ok
+test cap_release_drops_that_clients_locks ... ok
+test blocking_wait_is_woken_by_unlock ... ok
+test conflicts_and_getlk ... ok
+test deadlock_is_detected ... ok
+test session_close_drops_locks_and_wakes_waiters ... ok
+test interrupted_wait_returns_eintr ... ok
+test shared_waiters_wake_together ... ok
+test upgrade_downgrade_and_owner_identity ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g0_misc.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_misc-1737d8d9fcc39a26)
+
+running 7 tests
+test flushsnap_is_acknowledged ... ok
+test inode_numbers_run_out_cleanly ... ok
+test tick_flushes_and_releases ... ok
+test directory_nlink_and_size_contract ... ok
+test pools_paths_and_dot_names ... ok
+test mknod_of_a_directory_makes_a_directory ... ok
+test pjd_time_updates ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g0_posix.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_posix-be066007f9608f68)
+
+running 27 tests
+test completed_requests_answer_retries ... ok
+test create_excl_and_existing ... ok
+test create_gates ... ok
+test create_in_removed_directory_fails ... ok
+test lookupino_parent_name ... ok
+test hard_links ... ok
+test lookup_positive_and_negative ... ok
+test mkdir_sets_times_counts_and_owner ... ok
+test new_inode_fields_and_initial_xattrs ... ok
+test mknod_types ... ok
+test read_only_and_snapshot_ops ... ok
+test open_flags ... ok
+test rename_directory_rules ... ok
+test requests_without_session_are_dropped ... ok
+test rename_noops ... ok
+test root_inode ... ok
+test rename_file_basic_and_over_existing ... ok
+test rename_hardlink_name_and_overwrite_primary ... ok
+test setattr_times_and_ctime_only ... ok
+test setattr_mode_owner_and_kill_bits ... ok
+test symlink_target_and_size ... ok
+test setgid_directory_inheritance ... ok
+test timestamps_from_client_clock_only_move_dir_mtime_forward ... ok
+test truncate_semantics ... ok
+test unlink_and_rmdir_errors ... ok
+test unlink_primary_moves_primary_to_remaining_link ... ok
+test inode_numbers_never_reused ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g0_readdir.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_readdir-d4cf9f361edaff04)
+
+running 7 tests
+test entries_in_another_realm_get_no_caps ... ok
+test byte_budget_and_empty_dirs ... ok
+test paging_survives_concurrent_changes ... ok
+test resume_by_offset_hash ... ok
+test paging_by_last_name ... ok
+test equal_hashes_are_ordered_by_name ... ok
+test full_listing_is_in_hash_order ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/test_g0_stress.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_stress-104cec683da98b46)
+
+running 3 tests
+test random_workload_with_stale_sessions ... ok
+test random_workload_auto_commit ... ok
+test random_workload_delayed_commit ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/test_g0_xattrs.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_xattrs-773fab45b7129fd2)
+
+running 11 tests
+test file_layouts_only_on_empty_files ... ok
+test dir_layouts_set_inherit_remove ... ok
+test pins_are_accepted ... ok
+test quotas_open_realms_and_split ... ok
+test quota_push_follows_a_durable_file_count ... ok
+test posix_acls_are_opaque ... ok
+test xattr_changes_revoke_shared_caps_of_others ... ok
+test subvolume_flag_and_exdev ... ok
+test getvxattr_names_and_enodata ... ok
+test set_get_remove_with_flags ... ok
+test size_limit_and_reserved_names ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g1_corrections.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g1_corrections-0942d52bfbe9310f)
+
+running 12 tests
+test state_1_continuation_rechecks_observed_floor_without_its_own_identity_exemption ... ok
+test state_1_parked_request_rechecks_floor_before_another_execution_attempt ... ok
+test e1x_3_owned_fitting_watermark_bypasses_nonfitting_front_waiter ... ok
+test e1x_2_small_limit_counts_preempted_context_before_cloning_another ... ok
+test state_1_and_e1x_3_owned_watermark_returns_an_older_invalid_waiter_without_unreplayable_wal ... ok
+test state_3_exhausted_incarnation_fails_before_insert_from_either_highwater_source ... ok
+test state_1_pressure_resume_rejects_retired_input_and_every_acknowledged_record_replays ... ok
+test state_4_semantic_validation_runs_after_terminal_retirement_on_the_final_candidate ... ok
+test state_4_preserves_positive_results_node_kinds_and_legacy_load_only_histories ... ok
+test state_2_replayed_terminal_receipt_advances_active_and_receipt_highwater ... ok
+test state_4_checked_restore_and_replay_reject_completion_contradictions_atomically ... ok
+test e1x_2_default_limit_counts_preempted_context_before_cloning_another ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/test_g1_journal.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g1_journal-5a806b5becc102e5)
+
+running 8 tests
+test pending_path_errors_wait_for_commit ... ok
+test other_requests_wait_for_uncommitted_changes ... ok
+test root_is_not_visible_before_mkfs_commit ... ok
+test replies_only_after_commit ... ok
+test one_self_contained_record_per_mutation ... ok
+test replayed_engine_answers_retries_from_the_table ... ok
+test restart_replay_then_reconnect_caps_and_locks ... ok
+test replay_rebuilds_the_namespace ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g1_ownership.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g1_ownership-a5fffa0db4c153a9)
+
+running 1 test
+replay_between=false: actual stale-return release delta=1
+replay_between=true: actual stale-return release delta=1
+test r3_compatibility_replay_preserves_another_continuations_reservation_and_own_credit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g1_recovery.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g1_recovery-be857c10b6ab2c9e)
+
+running 10 tests
+test failure_keeps_marker_output_and_job_permissions_closed ... ok
+test empty_checked_load_requires_both_boundaries_without_tick_or_commit ... ok
+test malformed_and_stale_inputs_cannot_release_or_replace_the_seal ... ok
+test missing_cleanup_before_structural_finish_never_grants ... ok
+test marker_waits_for_cleanup_and_release_cursors_without_losing_progress ... ok
+test structural_finish_defers_competitor_grants_and_sequence_changes ... ok
+test zero_survivors_can_complete_retained_work_before_new_stray_purge ... ok
+test stale_resume_defers_reissue_until_the_release_marker ... ok
+test range_only_grant_waits_for_release_even_if_cap_mask_does_not_change ... ok
+test retained_probe_and_truncate_drain_a_blocked_dirty_control_before_release ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g1_retry_targets.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g1_retry_targets-c7e1a5f30a4ccefa)
+
+running 27 tests
+test a_directory_stat_completes_while_a_client_waits_for_a_file_lock ... ok
+test a_file_stat_completes_while_the_writer_waits_for_a_lock ... ok
+test a_waiting_file_lock_does_not_block_another_client ... ok
+test a_full_completion_count_does_not_block_fitting_byte_only_control_growth ... ok
+test captured_retry_survives_canonical_retirement_and_a_separate_range_commit ... ok
+test checked_state_rejects_missing_targets_and_purge_before_reference_retirement ... ok
+test in_flight_setfilelock_stays_owned_when_a_later_request_raises_the_floor ... ok
+test full_count_returns_owned_retry_pressure_but_accepts_a_fitting_watermark ... ok
+test invalid_retry_identities_preserve_inputs_permits_caps_and_watermarks ... ok
+test legacy_clean_export_preserves_every_logical_field_and_cannot_enable_service ... ok
+test legacy_histories_load_without_new_target_rules_but_cannot_serve ... ok
+test killed_retained_stray_journals_recovery_before_terminal_history_retirement ... ok
+test moved_creator_retry_returns_capless_original_target_error ... ok
+test owned_pressure_releases_reservations_and_allows_fitting_durable_retirement ... ok
+test protected_xattr_capacity_failure_is_sticky_and_preserves_control_ownership ... ok
+test range_only_open_records_the_original_target_without_creation ... ok
+test read_only_watermark_does_not_retire_canonical_history ... ok
+test same_tid_wrong_opcode_returns_identity_error_without_mutation ... ok
+test zero_counter_retry_preserves_creator_identity_before_releases ... ok
+test retained_stray_survives_read_floor_checkpoint_callback_loss_and_second_error_loss ... ok
+test wire_replay_uses_the_recorded_result_and_never_reconstructs_a_trace ... ok
+test every_creator_reconstructs_requested_identity_or_capless_original_metadata ... ok
+test existing_create_and_open_complete_each_actual_mutation_exactly_once ... ok
+test fixed_transient_allowance_is_independent_of_base_and_guarded_job_retirement ... ok
+test owned_release_cursor_returns_its_unexecuted_suffix_on_terminal_capacity ... ok
+test default_completion_limit_keeps_the_extra_slot_transient_until_watermark_commit ... ok
+test default_byte_boundary_fails_protected_control_without_using_a_held_watermark ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/test_g1_retry_wakes.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g1_retry_wakes-0b97988657d5c4f9)
+
+running 11 tests
+test canonical_retirement_referenced_metadata_shrink_and_terminal_commit_publish_release ... ok
+test owned_identity_return_releases_reservation_with_no_permit_or_pressure_queue ... ok
+test nonjournaled_ordinary_completion_releases_its_admitted_reservation ... ok
+test captured_range_transaction_transfers_until_materialization_and_duplicate_callback_is_not_release ... ok
+test captured_transfer_is_not_release_but_terminal_drop_and_immediate_reply_are ... ok
+test protected_revocation_observes_nonzero_continuation_reservation_without_other_waiters ... ok
+test zero_instance_baseline_getter_and_checkpoint_export_do_not_create_credit ... ok
+test read_only_pressure_invalidation_returns_without_permit_and_changes_no_durable_or_cap_state ... ok
+test rejected_preflight_permits_ticks_read_only_floor_busy_and_getters_do_not_supply_credit ... ok
+parent_bytes=1024, empty_wait=(WaitingInput, 0, 0, Some(16777216)), release_delta=Some(0)
+test bounded_external_consumer_attempts_each_waiter_once_per_observed_epoch ... ok
+parent_bytes=1572864, empty_wait=(WaitingInput, 0, 0, Some(16777216)), release_delta=Some(1)
+test empty_revalidation_epoch_distinguishes_release_without_another_pressure_waiter ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/test_g2_durability.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g2_durability-8982ab91e99ee056)
+
+running 21 tests
+test asynchronous_failure_discards_pending_reply_and_data_work ... ok
+test auto_commit_still_stops_at_each_record_boundary ... ok
+test cap_ack_resumes_parked_request_without_hidden_submission ... ok
+test checkpoint_then_unlink_replay_preserves_path_and_stable_identity ... ok
+test cleanup_wal_receipt_replays_without_resurrecting_old_incarnation ... ok
+test malformed_restore_and_replay_are_atomic ... ok
+test close_is_one_record_per_permit_and_terminal_receipt_survives_restart ... ok
+test permit_precedes_mutation_and_completion_never_submits ... ok
+test materialized_checkpoint_survives_all_history_removal ... ok
+test nonempty_subvolume_adoption_keeps_the_same_inodes ... ok
+test reconnect_chunk_validates_all_then_replaces_authenticated_locks ... ok
+test failure_after_mutation_is_terminal_and_late_commit_is_silent ... ok
+test lost_writer_range_and_job_survive_crash_until_completion_commit ... ok
+test purge_intent_retains_all_pools_after_inode_retirement ... ok
+test recovery_recalls_remaining_writer_and_accepts_its_dirty_ack ... ok
+test release_cursor_never_submits_two_records_from_one_permit ... ok
+test stale_probe_result_cannot_retire_or_change_metadata ... ok
+test rename_over_target_wal_retains_binary_authorization_path ... ok
+test truncate_output_uses_its_own_durable_image ... ok
+test undersized_permit_fails_closed_and_invalid_prefix_fences ... ok
+test production_readdir_limits_child_materialization_per_step ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/test_g2_regressions.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g2_regressions-8f4468c8721ae5ed)
+
+running 22 tests
+test allocator_provenance_accepts_split_retirement_and_new_reservations ... ok
+test completed_gather_schedules_unclaimed_strays_but_preserves_reconnected_ones ... ok
+test last_resumed_release_item_wakes_a_directory_reader ... ok
+test closed_writer_recovery_to_purge_replays_atomically ... ok
+test gather_discovers_range_free_strays_and_replays_purge_before_callback ... ok
+test linked_primary_chain_must_reach_root_in_restore_and_replay ... ok
+test checkpoint_only_cleanup_records_recovery_before_its_receipt ... ok
+test newer_live_incarnation_preserves_ranges_across_restore_and_replay ... ok
+test replay_rejects_bare_recovery_retirement_without_state_change ... ok
+test replacement_recovery_intent_preserves_closed_writer_coverage ... ok
+test replay_rejects_cleanup_receipt_without_a_durable_writer_decision ... ok
+test replay_rejects_delegation_owner_transfer_without_mutation ... ok
+test primary_cycles_are_rejected_and_hardlink_promotion_stays_valid ... ok
+test replay_rejects_delegation_of_a_retired_inode_without_mutation ... ok
+test restore_rejects_remote_only_linked_files_and_directories ... ok
+test restored_missing_writer_cleanup_preserves_a_remaining_live_writer ... ok
+test replay_rejects_remote_only_primary_replacement_transactionally ... ok
+test restore_rejects_abandoned_closed_or_orphan_writer_range ... ok
+test restored_stray_waits_for_truncate_before_replacing_recovery_with_purge ... ok
+test resumed_pure_ack_preserves_the_immediate_admission_wakeup ... ok
+test terminal_cleanup_retires_eviction_suppression_for_client_reuse ... ok
+test resumed_unlock_wakes_its_parked_lock_request ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g4_subvolume.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g4_subvolume-675d0ef2c00e2b71)
+
+running 5 tests
+test a_cleared_child_id_blocks_adopting_the_parent ... ok
+test the_mds_answers_success_when_the_client_must_apply_edquot ... ok
+test a_remote_link_is_not_stamped_by_adoption ... ok
+test quota_far_from_the_limit_does_not_push_and_clearing_pushes_once ... ok
+test an_unlinked_file_keeps_its_auth_path ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g4_volumes.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g4_volumes-d1aad09ad3576f1b)
+
+running 1 test
+test volumes_can_mark_rename_and_refuse_a_nonempty_subvolume ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/monc-7bf1c4b7814ea110)
+
+running 15 tests
+test config::tests::conf_lookup ... ok
+test config::tests::mon_host_forms ... ok
+test mdsmap::tests::compat_set_golden ... ok
+test mdsmap::tests::mdsmap_golden ... ok
+test mdsmap::tests::mds_info_golden ... ok
+test mdsmap::tests::rust_compat_bits ... ok
+test mdsmap::tests::transitions ... ok
+test messages::tests::mauth_layout ... ok
+test messages::tests::beacon_round_trip ... ok
+test messages::tests::subscribe_encoding ... ok
+test messages::tests::mon_command_round_trip ... ok
+test monclient::tests::monsub_semantics ... ok
+test monmap::tests::decodes_dencoder_test_instance ... ok
+test monclient::tests::pre_auth_queries_retain_no_waiters_or_payloads ... ok
+test messages::tests::beacon_decodes_with_ceph_dencoder ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/test_g0_boot.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_boot-0aa69874d7b4f1e2)
+
+running 7 tests
+test mdsmap_standby_view ... ok
+test mdsmap_for_unknown_daemon ... ok
+test mdsmap_rank_assigned ... ok
+test cpp_auth_and_subscribe_round_trip ... ok
+test cpp_boot_beacon_round_trips_byte_for_byte ... ok
+test monmap_and_config ... ok
+test cpp_cephx_exchange_replays_through_our_client ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/test_g0_monitor.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_monitor-83ff3266dcf5814c)
+
+running 1 test
+[2m2026-11-28T22:14:48.221999Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmon.0 [3maddr[0m[2m=[0mv1:127.0.0.1:33241/0
+[2m2026-11-28T22:14:48.222091Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.-1 [3maddr[0m[2m=[0mv1:127.0.0.1:36405/301360255
+[2m2026-11-28T22:14:48.222185Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m hunting: connecting to monitor [3mmon[0m[2m=[0mv1:127.0.0.1:33241/0
+[2m2026-11-28T22:14:48.222389Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:36405/301360255 [3mpeer[0m[2m=[0m"mds" [3mname[0m[2m=[0m- [3mglobal_id[0m[2m=[0m0 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-28T22:14:48.222413Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m connected [3mconn[0m[2m=[0m1 [3mpeer[0m[2m=[0mv1:127.0.0.1:33241/0 [3mpeer_type[0m[2m=[0m"mon" [3mtag[0m[2m=[0m"SEQ" [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.224892Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m authenticated with monitor [3mmon[0m[2m=[0mv1:127.0.0.1:33241/0 [3mglobal_id[0m[2m=[0m4242
+[2m2026-11-28T22:14:48.224967Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m got monmap [3mepoch[0m[2m=[0m1 [3mmons[0m[2m=[0m4 [3mfsid[0m[2m=[0mUuid([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+[2m2026-11-28T22:14:48.224993Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m got rotating secrets [3mn[0m[2m=[0m3 [3mmax_ver[0m[2m=[0m3
+[2m2026-11-28T22:14:48.246337Z[0m [32m INFO[0m [2mmsgr::conn[0m[2m:[0m connection reset: read: i/o: unexpected end of file [3mconn[0m[2m=[0m1
+[2m2026-11-28T22:14:48.246382Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m monitor connection lost; re-hunting [3mconn[0m[2m=[0m1
+[2m2026-11-28T22:14:48.246391Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m hunting: connecting to monitor [3mmon[0m[2m=[0mv1:127.0.0.1:33241/0
+[2m2026-11-28T22:14:48.246506Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m2 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:36405/301360255 [3mpeer[0m[2m=[0m"mds" [3mname[0m[2m=[0m- [3mglobal_id[0m[2m=[0m0 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-28T22:14:48.246523Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m connected [3mconn[0m[2m=[0m2 [3mpeer[0m[2m=[0mv1:127.0.0.1:33241/0 [3mpeer_type[0m[2m=[0m"mon" [3mtag[0m[2m=[0m"SEQ" [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.246720Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m authenticated with monitor [3mmon[0m[2m=[0mv1:127.0.0.1:33241/0 [3mglobal_id[0m[2m=[0m4242
+[2m2026-11-28T22:14:48.246778Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m got monmap [3mepoch[0m[2m=[0m1 [3mmons[0m[2m=[0m4 [3mfsid[0m[2m=[0mUuid([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+[2m2026-11-28T22:14:48.246833Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m got monmap [3mepoch[0m[2m=[0m1 [3mmons[0m[2m=[0m4 [3mfsid[0m[2m=[0mUuid([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+[2m2026-11-28T22:14:48.748731Z[0m [32m INFO[0m [2mmsgr::conn[0m[2m:[0m connection reset: read: i/o: unexpected end of file [3mconn[0m[2m=[0m2
+[2m2026-11-28T22:14:48.748836Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m monitor connection lost; re-hunting [3mconn[0m[2m=[0m2
+[2m2026-11-28T22:14:48.748857Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m hunting: connecting to monitor [3mmon[0m[2m=[0mv1:127.0.0.1:33241/0
+[2m2026-11-28T22:14:48.749041Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m3 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:36405/301360255 [3mpeer[0m[2m=[0m"mds" [3mname[0m[2m=[0m- [3mglobal_id[0m[2m=[0m0 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-28T22:14:48.749066Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m connected [3mconn[0m[2m=[0m3 [3mpeer[0m[2m=[0mv1:127.0.0.1:33241/0 [3mpeer_type[0m[2m=[0m"mon" [3mtag[0m[2m=[0m"SEQ" [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.749212Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m authenticated with monitor [3mmon[0m[2m=[0mv1:127.0.0.1:33241/0 [3mglobal_id[0m[2m=[0m4242
+[2m2026-11-28T22:14:48.749270Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m got monmap [3mepoch[0m[2m=[0m1 [3mmons[0m[2m=[0m4 [3mfsid[0m[2m=[0mUuid([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+[2m2026-11-28T22:14:48.871001Z[0m [32m INFO[0m [2mmonc::monclient[0m[2m:[0m monclient stopped
+test monclient_and_beacon_against_fake_monitor ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+     Running tests/test_g0_version.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_version-f72c20e37327ee5d)
+
+running 1 test
+test version_payload_layouts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/msgr-7f2a917a5750f712)
+
+running 10 tests
+[2m2026-11-28T22:14:48.906593Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:45137/4138887168
+[2m2026-11-28T22:14:48.906633Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:35681/4188777996
+[2m2026-11-28T22:14:48.906640Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:46353/3192654223
+test conn::tests::out_queue_priority_order ... ok
+test wire::tests::ceph_crc32c_matches_ceph_test_vectors ... ok
+test v1::tests::encoded_message_layout ... ok
+[2m2026-11-28T22:14:48.906666Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:33563/418026464
+[2m2026-11-28T22:14:48.906700Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:40979/3150598839
+test wire::tests::protocol_versions ... ok
+[2m2026-11-28T22:14:48.906778Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mclient.4500 [3maddr[0m[2m=[0mv1:127.0.0.1:42433/3951398786
+test wire::tests::struct_sizes_and_round_trips ... ok
+[2m2026-11-28T22:14:48.906823Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mclient.4100 [3maddr[0m[2m=[0mv1:127.0.0.1:40183/1669776820
+[2m2026-11-28T22:14:48.906914Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/90 [3msock_peer[0m[2m=[0m127.0.0.1:60374
+[2m2026-11-28T22:14:48.906928Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3msock_peer[0m[2m=[0m127.0.0.1:54180
+[2m2026-11-28T22:14:48.906941Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/90 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.906963Z[0m [33m WARN[0m [2mmsgr::v1[0m[2m:[0m accept: bad authorizer: no authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/90 [3mpeer[0m[2m=[0m"client"
+[2m2026-11-28T22:14:48.906965Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:40183/1669776820 [3msock_peer[0m[2m=[0m127.0.0.1:42298
+[2m2026-11-28T22:14:48.906967Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.906981Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/90 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.906986Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: protocol version mismatch [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/90 [3mtheirs[0m[2m=[0m99 [3mours[0m[2m=[0m32
+[2m2026-11-28T22:14:48.906973Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:42433/3951398786 [3msock_peer[0m[2m=[0m127.0.0.1:55898
+[2m2026-11-28T22:14:48.906996Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77
+[2m2026-11-28T22:14:48.907003Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/90 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x1f17fffffffdffff
+[2m2026-11-28T22:14:48.907008Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: peer lacks required features [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/90 [3mmissing[0m[2m=[0m0x2000000000000000
+[2m2026-11-28T22:14:48.906977Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:40183/1669776820 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907012Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/91 [3msock_peer[0m[2m=[0m127.0.0.1:51448
+[2m2026-11-28T22:14:48.907013Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:42433/3951398786 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907030Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:40183/1669776820
+[2m2026-11-28T22:14:48.907023Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/90 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907040Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:42433/3951398786
+[2m2026-11-28T22:14:48.907018Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907046Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m connect: reply [3mpeer[0m[2m=[0mv1:127.0.0.1:40979/3150598839 [3mtag[0m[2m=[0m"CHALLENGE_AUTHORIZER" [3mcseq[0m[2m=[0m0 [3mgseq[0m[2m=[0m0
+[2m2026-11-28T22:14:48.907049Z[0m [33m WARN[0m [2mmsgr::v1[0m[2m:[0m accept: bad authorizer: rejected: could not decrypt authorize request: decode: short buffer decoding u64: need 8 bytes, have 6 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/90 [3mpeer[0m[2m=[0m"client"
+[2m2026-11-28T22:14:48.907049Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/91 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907054Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m connect: reply [3mpeer[0m[2m=[0mv1:127.0.0.1:46353/3192654223 [3mtag[0m[2m=[0m"CHALLENGE_AUTHORIZER" [3mcseq[0m[2m=[0m0 [3mgseq[0m[2m=[0m0
+[2m2026-11-28T22:14:48.907062Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:40183/1669776820 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907062Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.k [3mglobal_id[0m[2m=[0m4200 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-28T22:14:48.907064Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/91
+[2m2026-11-28T22:14:48.907093Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:40183/1669776820 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.admin [3mglobal_id[0m[2m=[0m4100 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-28T22:14:48.907106Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m connect: reply [3mpeer[0m[2m=[0mv1:127.0.0.1:40979/3150598839 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1 [3mgseq[0m[2m=[0m1
+[2m2026-11-28T22:14:48.907070Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:42433/3951398786 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907116Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m connected [3mconn[0m[2m=[0m1 [3mpeer[0m[2m=[0mv1:127.0.0.1:40979/3150598839 [3mpeer_type[0m[2m=[0m"mds" [3mtag[0m[2m=[0m"SEQ" [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907125Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/91 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907123Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: seq exchanged [3mconn[0m[2m=[0m1 [3macked[0m[2m=[0m0 [3min_seq[0m[2m=[0m0 [3mreplay[0m[2m=[0m0
+[2m2026-11-28T22:14:48.907139Z[0m [33m WARN[0m [2mmsgr::v1[0m[2m:[0m accept: caps refused [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/91 [3mname[0m[2m=[0mclient.evil
+[2m2026-11-28T22:14:48.907139Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:42433/3951398786 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.replay [3mglobal_id[0m[2m=[0m4500 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-28T22:14:48.907152Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m connect: reply [3mpeer[0m[2m=[0mv1:127.0.0.1:46353/3192654223 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1 [3mgseq[0m[2m=[0m1
+[2m2026-11-28T22:14:48.907165Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m connected [3mconn[0m[2m=[0m1 [3mpeer[0m[2m=[0mv1:127.0.0.1:46353/3192654223 [3mpeer_type[0m[2m=[0m"mds" [3mtag[0m[2m=[0m"SEQ" [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+test tests::connect_errors_are_answered_with_tags ... ok
+[2m2026-11-28T22:14:48.907213Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: seq exchanged [3mconn[0m[2m=[0m1 [3macked[0m[2m=[0m0 [3min_seq[0m[2m=[0m0 [3mreplay[0m[2m=[0m0
+[2m2026-11-28T22:14:48.907228Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: seq exchanged [3mconn[0m[2m=[0m1 [3macked[0m[2m=[0m0 [3min_seq[0m[2m=[0m0 [3mreplay[0m[2m=[0m0
+[2m2026-11-28T22:14:48.907272Z[0m [32m INFO[0m [2mmsgr::conn[0m[2m:[0m fault (injected socket failure); server session in standby [3mconn[0m[2m=[0m1
+test tests::caps_validator_rejects ... ok
+[2m2026-11-28T22:14:48.907331Z[0m [32m INFO[0m [2mmsgr::conn[0m[2m:[0m fault (read: i/o: unexpected end of file); reconnecting [3mconn[0m[2m=[0m1
+[2m2026-11-28T22:14:48.907454Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:42433/3951398786 [3msock_peer[0m[2m=[0m127.0.0.1:55900
+[2m2026-11-28T22:14:48.907466Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:42433/3951398786 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m2 [3mcseq[0m[2m=[0m2 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907487Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:42433/3951398786
+[2m2026-11-28T22:14:48.907499Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m connect: reply [3mpeer[0m[2m=[0mv1:127.0.0.1:46353/3192654223 [3mtag[0m[2m=[0m"CHALLENGE_AUTHORIZER" [3mcseq[0m[2m=[0m0 [3mgseq[0m[2m=[0m0
+[2m2026-11-28T22:14:48.907512Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:42433/3951398786 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m2 [3mcseq[0m[2m=[0m2 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907521Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: reconnect to existing session [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:42433/3951398786 [3mconn[0m[2m=[0m1
+[2m2026-11-28T22:14:48.907530Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:42433/3951398786 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.replay [3mglobal_id[0m[2m=[0m4500 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m3
+[2m2026-11-28T22:14:48.907541Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m connect: reply [3mpeer[0m[2m=[0mv1:127.0.0.1:46353/3192654223 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m3 [3mgseq[0m[2m=[0m2
+[2m2026-11-28T22:14:48.907550Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m connected [3mconn[0m[2m=[0m1 [3mpeer[0m[2m=[0mv1:127.0.0.1:46353/3192654223 [3mpeer_type[0m[2m=[0m"mds" [3mtag[0m[2m=[0m"SEQ" [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:48.907605Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: seq exchanged [3mconn[0m[2m=[0m1 [3macked[0m[2m=[0m0 [3min_seq[0m[2m=[0m3 [3mreplay[0m[2m=[0m0
+[2m2026-11-28T22:14:49.049587Z[0m [32m INFO[0m [2mmsgr::conn[0m[2m:[0m fault (read: i/o: unexpected end of file); server session in standby [3mconn[0m[2m=[0m1
+test tests::messenger_to_messenger_with_challenge_and_signatures ... ok
+test tests::lossless_client_reconnects_and_replays ... ok
+[2m2026-11-28T22:14:49.251227Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3msock_peer[0m[2m=[0m127.0.0.1:54188
+[2m2026-11-28T22:14:49.251291Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m1 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:49.251312Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77
+[2m2026-11-28T22:14:49.251332Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m1 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:49.251347Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mtag[0m[2m=[0m"RETRY_SESSION"
+[2m2026-11-28T22:14:49.251366Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m2 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:49.251374Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: reconnect to existing session [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mconn[0m[2m=[0m1
+[2m2026-11-28T22:14:49.251385Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.k [3mglobal_id[0m[2m=[0m4200 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m3
+[2m2026-11-28T22:14:49.251456Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: seq exchanged [3mconn[0m[2m=[0m1 [3macked[0m[2m=[0m1 [3min_seq[0m[2m=[0m1 [3mreplay[0m[2m=[0m1
+[2m2026-11-28T22:14:49.251622Z[0m [32m INFO[0m [2mmsgr::conn[0m[2m:[0m fault (read: i/o: unexpected end of file); server session in standby [3mconn[0m[2m=[0m1
+[2m2026-11-28T22:14:49.251686Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3msock_peer[0m[2m=[0m127.0.0.1:54192
+[2m2026-11-28T22:14:49.251709Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:49.251720Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77
+[2m2026-11-28T22:14:49.251739Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:49.251748Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: peer reset its session; resetting ours [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mold[0m[2m=[0m1
+[2m2026-11-28T22:14:49.251753Z[0m [32m INFO[0m [2mmsgr::conn[0m[2m:[0m connection reset: peer reset [3mconn[0m[2m=[0m1
+[2m2026-11-28T22:14:49.251764Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m2 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.k [3mglobal_id[0m[2m=[0m4200 [3mtag[0m[2m=[0m"READY" [3mcseq[0m[2m=[0m1
+[2m2026-11-28T22:14:49.251855Z[0m [34mDEBUG[0m [2mmsgr::conn[0m[2m:[0m send on closed connection, dropped [3mconn[0m[2m=[0m1 [3mmsg_type[0m[2m=[0m1
+[2m2026-11-28T22:14:49.251921Z[0m [32m INFO[0m [2mmsgr::conn[0m[2m:[0m fault (read: i/o: unexpected end of file); server session in standby [3mconn[0m[2m=[0m2
+[2m2026-11-28T22:14:49.252013Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/78 [3msock_peer[0m[2m=[0m127.0.0.1:54194
+[2m2026-11-28T22:14:49.252038Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/78 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m5 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:49.252050Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/78
+[2m2026-11-28T22:14:49.252068Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/78 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m5 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-28T22:14:49.252077Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: session reply [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/78 [3mtag[0m[2m=[0m"RESETSESSION"
+test tests::kernel_like_client_session_lifecycle ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/test_g0_kernel.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_kernel-b9457bfb4a9e9b0c)
+
+running 2 tests
+test kernel_authorizer_and_cpp_challenge ... ok
+test kernel_and_cpp_signatures_verify ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running unittests src/lib.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/osdc-9def40f68dbbb436)
+
+running 24 tests
+test hash::tests::cbits_values ... ok
+test listing::tests::non_power_of_two_pg_ranges_cover_hash_space_once ... ok
+test crush::mapper::tests::crush_ln_reference_vectors ... ok
+test listing::tests::pg_nls_op_layout ... ok
+test listing::tests::real_ceph_namespace_listing_fixture_and_bounds ... ok
+test hash::tests::crush_hash_reference_vectors ... ok
+test ops::tests::xattr_indata_is_name_then_value ... ok
+test hash::tests::string_hash_reference_vectors ... ok
+test ops::tests::op_codes ... ok
+test pool::tests::masks ... ok
+test types::tests::hobject_order_is_bitwise ... ok
+test osdmap::tests::interval_set_ops ... ok
+test ops::tests::raw_op_is_38_bytes ... ok
+test types::tests::file_object_names ... ok
+test types::tests::locator_compat_follows_hash ... ok
+test osdmap::tests::range_blocklist_matching ... ok
+test types::tests::pg_t_wire ... ok
+test hash::tests::stable_mod ... ok
+test types::tests::release_ordering ... ok
+test types::tests::reqid_wire ... ok
+test types::tests::spg_t_wire ... ok
+test types::tests::split_and_merge ... ok
+test util::tests::crc32c_matches_ceph_convention ... ok
+test util::tests::varint_round_trip ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g0_crush.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_crush-9012a98ea1a92fb5)
+
+running 2 tests
+test crush_maps_reencode_identically ... ok
+test crush_mappings_match_crushtool ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.84s
+
+     Running tests/test_g0_dencoder_tool.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_dencoder_tool-eb8486628813b3e7)
+
+running 2 tests
+test ceph_dencoder_accepts_our_mosdopreply ... ok
+test ceph_dencoder_accepts_our_mosdop ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/test_g0_maps.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_maps-ea97b1135dd8ac28)
+
+running 8 tests
+test live_blocklist_lookup ... ok
+test live_object_placement_matches_monitor ... ok
+test captured_mosdmap_messages ... ok
+test live_placement_matches_osdmaptool ... ok
+test privmon_history_covers_features ... ok
+test live_incrementals_reproduce_full_maps ... ok
+test privmon_placement_matches_osdmaptool ... ok
+test privmon_incrementals_reproduce_full_maps ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.99s
+
+     Running tests/test_g0_objecter.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_objecter-ad50b0c54ccf42a4)
+
+running 29 tests
+test full_flags_do_not_stop_mds_writes ... ok
+test connection_reset_resends_in_tid_order ... ok
+test snap_context_and_namespace_and_status ... ok
+test pool_listing_fencing_and_unsupported_sort_order_are_errors ... ok
+test eagain_and_redirect_resubmit ... ok
+test osd_errors_are_returned_in_the_reply ... ok
+test pool_listing_continuation_is_inclusive_and_count_bounded ... ok
+test pg_split_and_forced_resend ... ok
+test checked_compounds_reject_guard_and_per_op_failures ... ok
+test pool_listing_rejects_oversize_count_and_malformed_responses ... ok
+test pool_listing_map_change_and_split_require_restart ... ok
+test pool_listing_finds_foreign_namespace_in_later_pg_and_exhausts_every_pg ... ok
+test checked_compounds_require_exact_reply_cardinality ... ok
+test pool_listing_failures_never_mean_empty_pool_and_cancellation_cleans_up ... ok
+test incrementals_and_blocklist_events_via_mosdmap ... ok
+test checked_map_waits_report_timeout_and_shutdown ... ok
+test blocklisted_reply_fences_the_daemon ... ok
+test unchanged_mapping_is_not_resent ... ok
+test primary_change_resends_with_retry_flag_and_ignores_stale_replies ... ok
+test encoding_follows_osd_features ... ok
+test latest_map_answer_does_not_cover_ops_submitted_after_query_start ... ok
+test missing_pool_requires_fresh_latest_map_confirmation ... ok
+test pause_flags_hold_writes_and_reads_separately ... ok
+test backoff_holds_ops_until_unblocked ... ok
+test op_waits_for_first_map_then_goes_to_the_primary ... ok
+test missing_and_eio_pools ... ok
+test epoch_barrier_pauses_until_the_map_arrives ... ok
+test laggy_ops_ping_and_time_out ... ok
+test pool_listing_has_its_own_deadline_and_prunes_the_timed_out_op ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.01s
+
+     Running tests/test_g0_ops.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_ops-cf3467ab6e6a48da)
+
+running 4 tests
+test mosdopreply_decodes_and_reencodes_identically ... ok
+test mosdop_contents ... ok
+test mosdopreply_outputs ... ok
+test mosdop_decodes_and_reencodes_identically ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.79s
+
+     Running tests/test_g0_osd_dencoder.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_osd_dencoder-2ba5cf836bc9feb3)
+
+running 1 test
+test decoded_fields_match_ceph_dencoder ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/proto-82888222e27fb5c3)
+
+running 64 tests
+test cap_release::tests::round_trip_and_bytes ... ok
+test caps::tests::acks ... ok
+test caps::tests::decode_kernel_v12_update ... ok
+test caps::tests::export_and_import ... ok
+test features::tests::bitset_ops ... ok
+test caps::tests::layout_offsets ... ok
+test caps::tests::v12_is_a_prefix_of_v14 ... ok
+test features::tests::mds_bitmap_matches_design_table ... ok
+test features::tests::metric_spec_wire_format ... ok
+test features::tests::kernel_bits ... ok
+test forward::tests::bytes ... ok
+test frag::tests::dentry_order ... ok
+test frag::tests::frag_order_is_value_then_bits ... ok
+test features::tests::bitset_wire_format ... ok
+test frag::tests::fragtree_wire_and_lookup ... ok
+test frag::tests::make_and_contains ... ok
+test hash::tests::matches_ceph_reference ... ok
+test lease::tests::kernel_renew_with_slack ... ok
+test lease::tests::revoke_bytes_and_round_trip ... ok
+test metrics::tests::round_trip_and_item_bytes ... ok
+test metrics::tests::unknown_and_broken_items_are_skipped ... ok
+test reclaim::tests::reclaim_round_trip ... ok
+test quota::tests::fixed_layout ... ok
+test reclaim::tests::reply_round_trip ... ok
+test reconnect::tests::v3_kernel_layout ... ok
+test reconnect::tests::malformed ... ok
+test reconnect::tests::v5_parts ... ok
+test reply::tests::create_filelock_getvxattr_extras ... ok
+test reply::tests::dirstat_lease_openc_bytes ... ok
+test reply::tests::inode_invariants ... ok
+test reply::tests::errors_and_null_dentry ... ok
+test reply::tests::inodestat_future_version_is_skipped ... ok
+test reply::tests::inodestat_layout_and_round_trip ... ok
+test reply::tests::inodestat_tail_bytes ... ok
+test reply::tests::reply_round_trip_and_head ... ok
+test reply::tests::readdir_extra_and_order ... ok
+test reply::tests::readdir_fill_budgets ... ok
+test request::tests::args_views ... ok
+test request::tests::head_struct_len_rules ... ok
+test request::tests::initial_xattrs_payload ... ok
+test request::tests::head_v3_layout ... ok
+test request::tests::op_table ... ok
+test session::tests::decode_kernel_request_open ... ok
+test request::tests::older_heads_and_versions ... ok
+test session::tests::decode_old_versions_and_version_zero ... ok
+test session::tests::head_only_ops_are_v1 ... ok
+test session::tests::op_sets ... ok
+test session::tests::open_is_v7_with_kernel_readable_layout ... ok
+test session::tests::reject_carries_reason_and_flag ... ok
+test snap::tests::malformed_traces ... ok
+test snap::tests::mclientsnap_round_trip ... ok
+test snap::tests::new_format_round_trip ... ok
+test tests::dispatch ... ok
+test types::tests::filepath_wire_and_components ... ok
+test snap::tests::old_format_bytes ... ok
+test types::tests::layout_legacy_round_trip ... ok
+test types::tests::quota_and_filelock ... ok
+test types::tests::xattr_blob ... ok
+test types::tests::cap_strings_match_cpp ... ok
+test util::tests::lossy_strings_do_not_fail ... ok
+test util::tests::u64s_nohead_bounds ... ok
+test wire::tests::dencoder_container_round_trip ... ok
+test wire::tests::synthetic_conversation ... ok
+test util::tests::ctx_renames_short_errors ... ok
+
+test result: ok. 64 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g0_captures.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_captures-45aad3cecf1aa4f5)
+
+running 7 tests
+test dump ... ignored
+test extract_corpus ... ignored
+/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/proto/../../testdata/captures/kernel-v1-mdsv1.pcap and /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/proto/tests/data/kernel-v1-mdsv1.msgs missing; skipping
+test kernel_v1_mdsv1_capture ... ok
+kernel-v1: Seen {
+    request_ops: {
+        lookup(0x100): 3,
+        getattr(0x101): 3,
+        readdir(0x305): 1,
+        unlink(0x1203): 2,
+        rename(0x1204): 1,
+        mkdir(0x1220): 1,
+        rmdir(0x1221): 1,
+        create(0x1301): 2,
+    },
+    reply_ops: {
+        lookup(0x100): 3,
+        getattr(0x101): 3,
+        readdir(0x305): 1,
+        unlink(0x1203): 4,
+        rename(0x1204): 2,
+        mkdir(0x1220): 1,
+        rmdir(0x1221): 2,
+        create(0x1301): 4,
+    },
+    session_ops: {
+        "c:request_close": 1,
+        "c:request_flush_mdlog": 2,
+        "c:request_open": 1,
+        "c:request_renewcaps": 1,
+        "m:close": 1,
+        "m:open": 1,
+        "m:renewcaps": 1,
+    },
+    caps_from_client: {
+        (
+            "flush",
+            12,
+        ): 1,
+        (
+            "update",
+            12,
+        ): 5,
+    },
+    caps_from_mds: {
+        (
+            "flush_ack",
+            12,
+        ): 3,
+        (
+            "grant",
+            12,
+        ): 7,
+        (
+            "revoke",
+            12,
+        ): 3,
+    },
+    other: {
+        29: 20,
+        787: 2,
+    },
+}
+test kernel_v1_capture ... ok
+fuse-v1: Seen {
+    request_ops: {
+        getattr(0x101): 4,
+        readdir(0x305): 1,
+        unlink(0x1203): 2,
+        rename(0x1204): 1,
+        mkdir(0x1220): 1,
+        rmdir(0x1221): 1,
+        create(0x1301): 2,
+    },
+    reply_ops: {
+        getattr(0x101): 4,
+        readdir(0x305): 1,
+        unlink(0x1203): 4,
+        rename(0x1204): 2,
+        mkdir(0x1220): 1,
+        rmdir(0x1221): 2,
+        create(0x1301): 4,
+    },
+    session_ops: {
+        "c:request_close": 1,
+        "c:request_flush_mdlog": 1,
+        "c:request_open": 1,
+        "c:request_renewcaps": 2,
+        "m:close": 1,
+        "m:open": 1,
+        "m:renewcaps": 2,
+    },
+    caps_from_client: {
+        (
+            "update",
+            12,
+        ): 10,
+    },
+    caps_from_mds: {
+        (
+            "flush_ack",
+            12,
+        ): 3,
+        (
+            "grant",
+            12,
+        ): 9,
+        (
+            "revoke",
+            12,
+        ): 7,
+    },
+    other: {
+        29: 13,
+        787: 2,
+    },
+}
+test fuse_v1_capture ... ok
+fuse-v2: Seen {
+    request_ops: {
+        lookup(0x100): 1,
+        getattr(0x101): 4,
+        readdir(0x305): 1,
+        unlink(0x1203): 2,
+        rename(0x1204): 1,
+        mkdir(0x1220): 1,
+        rmdir(0x1221): 1,
+        create(0x1301): 2,
+    },
+    reply_ops: {
+        lookup(0x100): 1,
+        getattr(0x101): 4,
+        readdir(0x305): 1,
+        unlink(0x1203): 4,
+        rename(0x1204): 2,
+        mkdir(0x1220): 1,
+        rmdir(0x1221): 2,
+        create(0x1301): 4,
+    },
+    session_ops: {
+        "c:request_close": 1,
+        "c:request_flush_mdlog": 1,
+        "c:request_open": 1,
+        "c:request_renewcaps": 2,
+        "m:close": 1,
+        "m:open": 1,
+        "m:renewcaps": 2,
+    },
+    caps_from_client: {
+        (
+            "update",
+            12,
+        ): 10,
+    },
+    caps_from_mds: {
+        (
+            "flush_ack",
+            12,
+        ): 3,
+        (
+            "grant",
+            12,
+        ): 6,
+        (
+            "revoke",
+            12,
+        ): 7,
+    },
+    other: {
+        29: 12,
+        787: 1,
+    },
+}
+test fuse_v2_capture ... ok
+test corpus_matches_captures ... ok
+
+test result: ok. 5 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/test_g0_dencoder.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_dencoder-501b83f04085ee43)
+
+running 8 tests
+test reconnect_v3_and_v5_through_cpp ... ok
+test reply_decoded_by_cpp ... ok
+test request_decoded_by_cpp ... ok
+test caps_decoded_by_cpp ... ok
+test cpp_decodes_our_types ... ok
+test small_messages_decoded_by_cpp ... ok
+test session_messages ... ok
+test cpp_test_instances ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.70s
+
+     Running tests/test_g0_robustness.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g0_robustness-909c37245c8a1433)
+
+running 2 tests
+test random_bytes_never_panic ... ok
+test mutated_corpus_never_panics ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 190 tests
+test auth_caps::tests::path_uid_squash_and_vxattr_are_the_tenant_boundary ... ok
+test auth_caps::tests::network_limits_the_grant ... ok
+test auth_caps::tests::ipv6_network_and_a_bad_string_deny ... ok
+test config::tests::bind_address_forms ... ok
+test auth_caps::tests::parses_tenant_grants_and_refuses_a_bad_string ... ok
+test config::tests::conf_lookup_order_and_key_normalization ... ok
+test auth_caps::tests::quoted_paths_fsname_and_grant_separators ... ok
+test config::tests::cephadm_style_command_line ... ok
+test config::tests::e1_retry_limits_strict_defaults_and_precedence ... ok
+test config::tests::e1_upgrade_option_is_explicit_and_limits_are_startup_only ... ok
+test config::tests::g3_reconnect_timeout_requires_positive_finite_representable_window ... ok
+test daemon::tests::g3_permissions_reject_loaded_owner_from_another_rank_incarnation ... ok
+test journal::tests::reservation_recovered_sequence_and_completion_are_not_submission ... ok
+test daemon::tests::applied_external_blocklist_queues_fencing_and_self_blocklist_stops_service ... ok
+test daemon::tests::failed_or_stale_fence_completion_retains_rights_and_laggy_gate_holds_cleanup ... ok
+test daemon::tests::truncated_cap_packets_fail_stop_but_metrics_remain_tolerant ... ok
+test daemon::tests::g2_r1_reattachment_requires_both_addresses_fenced_before_cleanup ... ok
+test daemon::tests::blocklisted_reopen_after_eviction_is_rejected_without_another_map_event ... ok
+test persistence::e1_tests::e1_worker_invalid_limits_precede_every_native_write ... ok
+test persistence::e1_tests::e1_worker_loaded_publication_rechecks_after_channel_capacity_wait ... ok
+test persistence::tests::g3_real_worker_persists_attachment_union_before_production_reconnect_dispatch ... ok
+test persistence::tests::missing_foreign_corrupt_and_failed_fence_never_create_namespace ... ok
+test persistence::tests::native_fsmap_identity_matches_real_capture ... ok
+test persistence::fault_tests::g2_fault_recovery_join_rejects_mismatches ... ok
+test persistence::tests::partial_shard_acquisition_resumes_with_next_owner ... ok
+test fencing::tests::e1_watched_fence_stops_after_each_await ... ok
+test fencing::tests::fencing_requires_fresh_verified_entry_and_successful_wait ... ok
+test rados::tests::file_end_reference_vectors ... ok
+test daemon::tests::g3_cold_follower_never_acquires_or_reports_damage_and_promotion_uses_load ... ok
+test daemon::tests::g3_requested_active_never_unblocks_nonempty_ordinary_admission ... ok
+test rados::tests::lifecycle_preflight_bounds_aggregate_objects_before_execution ... ok
+test rados::tests::names_match_file_object_t ... ok
+test rados::tests::num_objects_covers_ceil_and_stripes ... ok
+test rados::tests::large_ranges_do_not_allocate_object_vectors ... ok
+test rados::tests::overlapping_objects_span_the_range ... ok
+test persistence::tests::paused_normal_queue_does_not_spin_and_nonempty_restart_holds_gather ... ok
+test rados::tests::preserves_job_pool_and_namespace ... ok
+test rados::tests::rejects_invalid_layouts ... ok
+test rados::tests::striped_overlap_reference_vector ... ok
+test rados::tests::striped_truncate_reference_vector ... ok
+test rados::tests::truncate_rejects_both_osd_error_layers ... ok
+test rados::tests::truncate_size_follows_striper ... ok
+test daemon::tests::faults::d5_nonempty_required_job_progresses_in_confirmed_clientreplay_without_active ... ok
+test rados::tests::sparse_probe_uses_maximum_end_and_all_mtimes ... ok
+test daemon::tests::laggy_admission_is_bounded_before_session_or_engine_mutation ... ok
+test send_fault::tests::parse_accepts_one_reply_or_flush_and_rejects_the_rest ... ok
+test server::runtime::tests::d5::d5_external_capacity_waiters_get_one_finite_pass_per_real_epoch ... ok
+test daemon::tests::faults::g3_d6_healthy_active_timer_accounts_received_activity_and_stays_closed_on_loss ... ok
+test server::runtime::tests::d5::d5_nonempty_marker_precedes_final_open_and_transport_readiness ... ok
+test server::runtime::tests::d5::d5_committed_retry_keeps_original_wire_identity_and_precedes_fresh_mutation ... ok
+test persistence::tests::failed_real_append_discards_reply_and_stops_engine_service ... ok
+test server::runtime::tests::d5::d5_owned_identity_return_without_permit_uses_the_original_origin ... ok
+test server::runtime::tests::d5::d5_post_final_replacement_rebuilds_unsent_open_after_stale_discard ... ok
+test persistence::tests::bootstrap_restart_preserves_identity_and_fences_before_acquisition ... ok
+test server::runtime::tests::d5::d5_raw_control_cut_and_held_permit_do_not_release_the_marker ... ok
+test server::runtime::tests::d6::g3_d6_closing_target_and_duplicate_reclaims_join_one_cleanup ... ok
+test server::runtime::tests::d5::d5_terminal_stop_retains_unknown_commands_protected_inputs_and_queued_write ... ok
+test server::runtime::tests::d6::g3_d6_map_timer_minimum_and_autoclose_precedence ... ok
+test server::runtime::tests::d5::d5_terminal_control_capacity_preserves_input_charge_write_commands_and_latch ... ok
+test rados::tests::small_layouts_match_independent_byte_mapping ... ok
+test persistence::e1_tests::e1_worker_preparing_completion_stops_at_u1_even_with_option ... ok
+test server::runtime::tests::d6::g3_d6_pending_target_attachment_and_requester_replacement_do_not_inherit_reply ... ok
+test server::runtime::tests::d6::g3_d6_r1_obsolete_completion_cannot_consume_a_valid_new_reclaim ... ok
+test server::runtime::tests::d6::g3_d6_r1_queued_completion_is_suppressed_on_requester_closing_or_fencing ... ok
+test server::runtime::tests::d6::g3_d6_r1_queued_completion_must_not_follow_replacement_requester_link ... ok
+test server::runtime::tests::d6::g3_d6_active_timeout_thresholds_preserve_rights_until_fencing ... ok
+test server::runtime::tests::d6::g3_d6_r1_same_connection_durable_open_also_invalidates_queued_completion ... ok
+test server::runtime::tests::d6::g3_d6_r1_retired_requester_keeps_close_funnel_but_not_old_reclaim ... ok
+test server::runtime::tests::d6::g3_d6_r1_stale_current_requester_can_still_receive_queued_completion ... ok
+test server::runtime::tests::d6::g3_d6_r1_unchanged_requester_keeps_fifo_bytes_and_push_sequence ... ok
+test daemon::tests::faults::g3_d6_held_authenticated_renewal_precedes_active_expiry ... ok
+test server::runtime::tests::d6::g3_d6_reclaim_flag_errors_finish_silence_and_absent_uuid ... ok
+test server::runtime::tests::d6::g3_d6_uuid_old_and_new_reservations_remain_until_durable_update ... ok
+test server::runtime::tests::d6::g3_d6_uuid_uniqueness_includes_pending_open_and_live_closing_rows ... ok
+test server::runtime::tests::d6::g3_d6_r1_immediate_absent_and_error_replies_keep_queued_requester_ownership ... ok
+test server::runtime::tests::d6::g3_d6_valid_current_traffic_advances_monotonically_but_invalid_input_does_not ... ok
+test persistence::fault_tests::g3_d6_checked_restore_rejects_duplicate_live_uuid ... ok
+test server::runtime::tests::d6::g3_d6_reset_waits_for_full_union_fence_and_closed_before_ordered_reply ... ok
+test persistence::tests::commit_completion_wakes_queued_work_without_new_client_input ... ok
+test server::runtime::tests::g2_r1_stale_attachment_generation_cannot_publish_or_keep_reservation ... ok
+test server::runtime::tests::d6::g3_d6_wrong_auth_and_obsolete_requester_cannot_reclaim_or_renew ... ok
+test server::runtime::tests::d6::g3_d6_r1_refused_durable_attachment_also_invalidates_older_reclaim_output ... ok
+test server::runtime::tests::g2_r1_same_address_reset_is_allowed_but_changed_credentials_wait ... ok
+test server::runtime::tests::g2_r2_noncounted_terminal_backlog_keeps_order_after_durable_close ... ok
+test server::runtime::tests::g2_r2_paused_counted_output_prevents_close_publication ... ok
+test server::runtime::tests::g2_r1_changed_peer_cannot_mutate_before_durable_attachment ... ok
+test server::runtime::tests::g2_r3_open_reservation_survives_stale_owner_but_releases_on_failure_or_cancel ... ok
+test server::runtime::tests::g2_r2_verified_fencing_can_finish_a_close_waiting_for_sequence_retry ... ok
+test server::runtime::tests::g3_e2_delayed_marker_permit_keeps_the_obligation_without_a_storage_wakeup ... ok
+test server::runtime::tests::d6::g3_d6_timeout_parsing_exact_thresholds_renewal_and_retained_locks ... ok
+test server::runtime::tests::g3_e2_clientless_retained_size_job_runs_before_marker_and_service_readiness ... ok
+test server::runtime::tests::g3_e2_empty_checked_restore_needs_fresh_admitted_marker_without_commit_callback ... ok
+test server::runtime::tests::g2_r2_delayed_flush_invalidates_close_until_current_sequence_retry ... ok
+test server::runtime::tests::d6::g3_d6_completion_rechecks_requester_features_and_current_blocklist ... ok
+test server::runtime::tests::g2_r4_busy_cap_does_not_hide_queued_lifecycle_completion ... ok
+test server::runtime::tests::recovery::g3_applied_budget_remains_after_raw_release_and_same_inode_replaces_charge ... ok
+test server::runtime::tests::g3_early_retry_starts_silent_durable_attachment_before_reconnect ... ok
+test server::runtime::tests::recovery::g3_c2_first_final_activity_still_has_the_ninety_second_hard_bound ... ok
+test persistence::e1_tests::e1_worker_u1_seed_same_owner_optin_and_genuine_successor ... ok
+test server::runtime::tests::recovery::g3_deadline_waits_for_pending_attachment_union_without_publishing_it ... ok
+test server::runtime::tests::recovery::g3_c2_first_final_extends_remaining_gather_but_duplicate_does_not ... ok
+test server::runtime::tests::recovery::g3_feature_change_at_attachment_completion_denies_reconstruction_and_keeps_union ... ok
+test server::runtime::tests::recovery::g3_c1_late_current_active_reconnect_waits_for_verified_fence_and_closed ... ok
+test persistence::e1_tests::e1_worker_ready3_nonempty_restart_needs_no_optin_and_uses_current_pointer ... ok
+test server::runtime::tests::recovery::g3_early_flush_retained_and_chunk_read_not_blocked_by_retry_lane ... ok
+test server::runtime::tests::g3_reconnect_reconstructs_without_open_or_nonempty_finalization ... ok
+test server::runtime::tests::recovery::g3_eviction_effect_uses_detached_runtime_and_never_active_only_fence_queue ... ok
+test server::runtime::tests::d6::g3_d6_reclaim_waiter_bound_and_terminal_output_failure_fail_closed ... ok
+test daemon::tests::faults::g3_d6_real_worker_reclaim_failed_stale_partial_fences_then_closed_reply ... ok
+test server::runtime::tests::recovery::g3_late_unmatched_reconnect_uses_terminal_without_rebinding_current_attachment ... ok
+test server::runtime::tests::recovery::g3_c3_renewal_output_failure_stops_before_already_ready_cleanup_or_worker_transfer ... ok
+test server::runtime::tests::recovery::g3_map_change_after_attachment_rechecks_staged_reconstruction ... ok
+test persistence::e1_tests::e1_worker_each_native_await_rechecks_authority_before_next_operation ... ok
+test server::runtime::tests::recovery::g3_nonempty_grant_effect_fails_closed_without_retaining_stale_payload ... ok
+test server::runtime::tests::recovery::g3_late_current_reconnect_closes_only_after_closed_and_keeps_funnel_order ... ok
+test server::runtime::tests::recovery::g3_post_final_replacement_keeps_rights_but_second_stream_requires_fenced_close ... ok
+test server::runtime::tests::recovery::g3_missing_durable_key_failed_fence_retains_gather_until_closed_chain ... ok
+test server::runtime::tests::recovery::g3_mixed_chunks_empty_final_replace_locks_and_preserve_history ... ok
+test server::runtime::tests::recovery::g3_pending_replacement_updates_full_union_without_stale_publication ... ok
+test server::runtime::tests::recovery::g3_post_final_same_connection_new_credentials_cannot_start_second_stream ... ok
+test server::runtime::tests::recovery::g3_required_cephfs_bits_not_messenger_bits_and_wrong_name_denied ... ok
+test server::runtime::tests::recovery::g3_recovery_terminal_cannot_bypass_same_connection_output ... ok
+test server::tests::a_path_grant_refuses_lookup_outside_the_tenant ... ok
+test server::runtime::tests::recovery::g3_same_connection_credential_change_needs_another_durable_attachment ... ok
+test server::runtime::tests::recovery::g3_requested_window_does_not_apply_until_confirmed_and_deadline_is_bounded ... ok
+test server::runtime::tests::recovery::g3_reset_partial_and_stale_events_do_not_reset_replacement_generation ... ok
+test server::tests::cap_update_translation ... ok
+test server::runtime::tests::recovery::g3_v3_raw_realms_complete_once_without_path_hint_creation ... ok
+test server::tests::autoclose_queues_fence_and_retains_session_rights ... ok
+test server::runtime::tests::recovery::g3_malformed_last_lock_or_semantic_chunk_installs_nothing ... ok
+test server::tests::create_request_translation ... ok
+test server::tests::inode_stat_translation_invariants ... ok
+test server::tests::engine_failure_stops_replies_and_further_admission ... ok
+test server::runtime::tests::recovery::g3_unlinked_open_and_hardlinked_inodes_reconstruct_by_saved_identity ... ok
+test server::tests::kernel_create_pool_zero_is_inherit ... ok
+test server::tests::deferred_reply_keeps_context_and_retries_do_not_leak ... ok
+test server::tests::a_path_grant_refuses_a_handle_outside_the_tenant ... ok
+test server::tests::deferred_reply_wrong_parent_stops_before_send ... ok
+test server::tests::delayed_fence_cannot_remove_reopened_session ... ok
+test server::tests::incoming_barriers_reach_flush_acks_and_later_grants ... ok
+test server::tests::invalid_cap_opcodes_cannot_apply_dirty_payload ... ok
+test server::tests::legal_client_cap_opcodes_remain_admitted ... ok
+test server::tests::malformed_cap_xattrs_do_not_mutate_or_ack_flush ... ok
+test server::runtime::tests::recovery::g3_realm_split_and_updates_use_authoritative_nested_topology_and_funnel_sequence ... ok
+test daemon::tests::terminal_output_failure_keeps_daemon_failed_after_runtime_removal ... ok
+test server::tests::readdir_and_rename_translation ... ok
+test server::tests::kill_session_removes_the_session ... ok
+test daemon::tests::recovery_phase_requests_wait_for_monitor_confirmation ... ok
+test server::tests::reply_effect_becomes_wire_message ... ok
+test server::tests::send_fault_drops_one_committed_reply_and_the_retry_does_not_repeat ... ok
+test daemon::tests::laggy_tick_keeps_timers_paused_and_output_waits_for_health ... ok
+test server::tests::setattr_translation ... ok
+test server::tests::send_fault_drops_one_flush_ack_and_leaves_the_grant ... ok
+test server::tests::unknown_op_maps_to_other ... ok
+test server::tests::timer_stops_before_second_expired_session_after_invalid_reply ... ok
+test server::tests::zero_stamp_is_filled_owner_falls_back_to_caller ... ok
+test server::tests::malformed_create_xattrs_do_not_mutate_namespace_or_journal ... ok
+test session::tests::close_retains_funnel_until_older_output_and_close_are_transmitted ... ok
+test daemon::tests::held_open_rechecks_blocklist_when_released ... ok
+test session::tests::duplicate_open_requires_notify_and_preserves_push_seq ... ok
+test daemon::tests::latest_map_failures_and_stale_completions_do_not_feed_cached_versions ... ok
+test daemon::tests::g3_rejoin_output_requires_confirmed_clientreplay_and_healthy_permissions ... ok
+test session::tests::open_renew_close ... ok
+test session::tests::paused_funnel_preserves_order_and_counts_only_transmitted_pushes ... ok
+test session::tests::reclaim_handoff_checks_each_owner_field_and_retains_unrelated_output ... ok
+test session::tests::reclaim_transport_failure_is_sticky_for_immediate_and_queued_output ... ok
+test session::tests::duplicate_open_sequence_binds_to_partial_drain_position ... ok
+test session::tests::rejection_has_bounded_terminal_owner_but_does_not_install_or_reserve_session ... ok
+test daemon::tests::g3_e2_creating_starting_and_already_active_load_all_execute_the_marker ... ok
+test session::tests::sessionless_renewal_has_no_reply ... ok
+test session::tests::terminal_send_failure_survives_removal_and_blocks_new_admission ... ok
+test shard_table::tests::a_stopped_shard_does_not_stop_the_root_actor ... ok
+test session::tests::flush_request_has_no_ack_and_unknown_op_is_protocol_error ... ok
+test session::tests::output_budget_failure_retains_push_sequence_and_releases_budget_on_remove ... ok
+test daemon::tests::g3_missing_key_fence_failure_and_partial_map_do_not_complete_gather ... ok
+test session::tests::reclaim_discard_releases_one_slot_and_exact_bytes_without_send_acceptance ... ok
+test session::tests::reclaim_output_count_and_byte_limits_remain_sticky ... ok
+test daemon::tests::g3_c1_nonempty_early_map_race_waits_for_confirmed_collection ... ok
+test persistence::tests::retained_checkpoint_generation_capacity_pauses_without_retry_spin ... ok
+test persistence::fault_tests::g2_fault_closing_restart_cuts ... ok
+test session::tests::terminal_capacity_discard_is_explicit_fail_stop_with_no_admission ... ok
+test daemon::tests::g3_c1_all_closed_and_unknown_late_reconnect_never_stays_in_raw_hold ... ok
+test server::runtime::tests::recovery::g3_aggregate_applied_lock_limit_rejects_next_chunk_atomically ... ok
+test server::runtime::tests::recovery::g3_reconnect_message_and_retained_early_input_budgets_fail_closed ... ok
+test daemon::tests::faults::g2_fault_lifecycle_completion_cuts_and_late_events ... ok
+test daemon::tests::faults::g2_fault_lifecycle_partial_io_retry ... ok
+test server::runtime::tests::g2_r3_interleaved_open_completions_keep_live_plus_reserved_within_limit ... ok
+test persistence::tests::real_worker_delays_open_reply_and_cleanup_close_until_durable_completions ... ok
+test server::runtime::tests::d5::d5_actual_worker_default_budget_terminal_cut_and_larger_same_identity_restart ... ok
+test server::tests::parked_request_contexts_are_bounded_and_removed_on_close ... ok
+
+test result: ok. 190 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/test_g4_cluster.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g4_cluster-4ac0c0b9efcc69f5)
+
+running 1 test
+no local cluster env; skipping
+test local_cluster_script_keeps_filesystem_a_and_the_root_wal ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/store-7bc3beb6e79c4de9)
+
+running 66 tests
+test record::shard_move_codec::shard_commit_round_trips_and_a_normal_record_stays_unextended ... ok
+test backend::tests::compound_results_require_overall_per_op_and_complete_result_vector ... ok
+test stable::tests::acquisition_rejects_identity_substitution_and_missing_fence_evidence ... ok
+test stable::tests::batch_identity_rejects_different_same_length_payload_after_completion ... ok
+test stable::tests::acquisition_preserves_tail_and_reconciles_lost_response ... ok
+test stable::tests::bootstrap_late_foreign_namespace_after_map_restart_never_writes_format ... ok
+test stable::tests::bootstrap_completes_paginated_empty_pgs_before_format_creation ... ok
+test stable::tests::bootstrap_repeated_listing_cursor_is_not_scan_completion ... ok
+test stable::tests::bootstrap_map_change_restarts_the_complete_successful_scan_before_writing ... ok
+test stable::tests::caller_cancellation_after_durable_append_retains_the_uncertain_batch ... ok
+test stable::tests::allocator_unknown_reservation_never_reuses_numbers ... ok
+test stable::tests::bootstrap_pool_scan_rejects_foreign_namespace_and_prefix_lookalikes ... ok
+test stable::tests::checkpoint_publication_trim_and_checkpoint_only_load ... ok
+test stable::tests::descriptor_checksum_binds_content_instead_of_crc_residue ... ok
+test stable::tests::exact_old_new_codec_pairs_and_unknown_target_semantics ... ok
+test stable::tests::framing_protects_every_byte_and_rejects_other_identity ... ok
+test stable::tests::descriptor_substitution_and_missing_checkpoint_fail ... ok
+test stable::tests::frozen_original_bootstrap_bytes_are_identical ... ok
+test stable::tests::crash_before_publication_keeps_old_checkpoint_and_tail ... ok
+test stable::tests::archived_old_authority_decoder_rejects_all_three_promoted_empty_controls ... ok
+test stable::tests::missing_or_corrupt_required_records_never_shorten_replay ... ok
+test stable::tests::negative_guard_never_reports_commit_and_identical_retry_is_safe ... ok
+test stable::tests::orphan_checkpoint_objects_apply_backlog_pressure_across_owner_epochs ... ok
+test stable::tests::ownership_change_between_inspection_and_write_is_rejected_atomically ... ok
+test stable::tests::pages_and_admission_are_bounded ... ok
+test stable::tests::partial_checkpoint_write_and_uncertain_publication_trim_preserve_history ... ok
+test stable::tests::partial_shard_session_acquisition_preserves_each_independent_authority ... ok
+test stable::tests::format_intent_is_bounded_versioned_required_and_distinct_from_absence ... ok
+test stable::tests::old_prepared_operations_cannot_cross_new_owner_acquisition_on_any_object ... ok
+test stable::tests::unknown_bootstrap_semantic_version_preserves_unsupported_error ... ok
+test stable::tests::unknown_success_freezes_and_reconciles_identical_batch ... ok
+test stable::tests::legacy_fresh_seed_cannot_self_upgrade_but_later_assigned_owner_can ... ok
+test stable::tests::stale_owner_cannot_append_publish_or_trim ... ok
+test stable::tests::stale_wal_operations_compare_complete_authority_even_when_owner_is_unchanged ... ok
+test stable::tests::normal_publication_cannot_publish_an_unpublished_predecessor_candidate ... ok
+test stable::tests::rank_session_row_cannot_substitute_another_valid_identity ... ok
+test stable::tests::rank_open_close_unknown_outcomes_preserve_incarnations_and_tombstones ... ok
+test stable::tests::session_pages_include_all_rows_and_reject_corruption ... ok
+test stable::tests::uncertain_pending_store_or_repository_action_blocks_upgrade_before_io ... ok
+test stable::tests::preparing_takeover_requires_each_object_guard_and_rejects_old_preparer ... ok
+test stable::tests::reverse_partial_acquisition_fences_both_actual_writers_without_reset ... ok
+test stable::tests::wal_recovery_accepts_byte_short_native_pages ... ok
+test stable::tests::unknown_uncommitted_append_retries_exact_bytes_and_owner_loss_stays_fenced ... ok
+test stable::tests::unsupported_or_unencodable_body_never_receives_append_success ... ok
+test stable::tests::wal_recovery_accepts_count_short_native_pages ... ok
+test stable::tests::ready_marker_never_substitutes_for_missing_dependencies ... ok
+test stable::tests::valid_legacy_open_with_missing_original_target_is_upgrade_required_not_corrupt ... ok
+test stable::tests::wal_short_pages_preserve_total_key_byte_and_value_limits ... ok
+test stable::tests::native_store_shape_restores_materialized_engine_after_every_wal_key_is_removed ... ok
+test stable::tests::wal_pages_reject_nonprogress_and_contradictory_continuation ... ok
+test stable::tests::legacy_range_only_reused_keys_upgrade_every_logical_field_and_nonreuse ... ok
+test stable::tests::upgrade_candidate_capacity_failure_preserves_legacy_identity_without_deletion ... ok
+test stable::tests::bootstrap_crashes_resume_exact_plan_and_restore_without_old_wal ... ok
+test stable::tests::uncertain_format_create_and_acquire_reconcile_exact_plan_and_writer ... ok
+test stable::tests::wal_short_pages_reject_missing_required_keys_and_owner_change ... ok
+test stable::tests::ready_three_normal_restart_keeps_new_open_rows_and_uses_latest_checkpoint ... ok
+test stable::tests::normal_semantics_three_load_rejects_legacy_checkpoint_or_uncovered_wal ... ok
+test stable::tests::upg1_preparing_completion_rejects_fabricated_ready_reconciliation ... ok
+test stable::tests::upg1_ready_acquisition_reconciles_exact_arguments_after_lost_response ... ok
+test stable::tests::upg1_ready_proof_cannot_follow_another_genuine_public_snapshot ... ok
+test stable::tests::legacy_range_history_missing_expired_or_wrong_receipt_never_invents_a_key ... ok
+test stable::tests::upg1_ready_proof_rejects_changed_public_snapshots_before_any_io ... ok
+test stable::tests::crash_or_unknown_at_each_independent_acquisition_preserves_source_and_counter ... ok
+test stable::tests::uncertain_uncommitted_upgrade_steps_retry_identical_operation_with_original_handles ... ok
+test stable::tests::upgrade_replacement_resumes_every_candidate_promotion_trim_and_ready_cut ... ok
+test stable::tests::membership_loss_at_every_inner_read_write_page_and_reconciliation_stops_io ... ok
+
+test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+
+     Running tests/test_g2_checkpoint.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g2_checkpoint-228b14b89d1961f8)
+
+running 5 tests
+test materialized_checkpoint_roundtrip_preserves_all_fields ... ok
+test unsupported_semantics_are_not_silently_read_as_old_records ... ok
+test new_wal_semantics_roundtrip_in_nested_frames ... ok
+test production_encoder_rejects_capacity_before_allocating_output ... ok
+test checkpoint_then_unlink_codec_replay_preserves_authorization_path_and_identity ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g2_wal.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo/debug/deps/test_g2_wal-c2f943399179831e)
+
+running 4 tests
+test unknown_tail_fields_of_the_same_version_are_ignored ... ok
+test corrupt_body_ends_the_stream ... ok
+test torn_tail_ends_the_stream ... ok
+test records_roundtrip_and_replay_rebuilds_the_engine ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests auth
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+   Doc-tests denc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests engine
+
+running 1 test
+test crates/engine/src/lib.rs - (line 216) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+
+all doctests ran in 2.40s; merged doctests compilation took 1.61s
+   Doc-tests monc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests msgr
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests osdc
+
+running 1 test
+test crates/osdc/src/lib.rs - (line 24) - compile ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+all doctests ran in 1.28s; merged doctests compilation took 0.37s
+   Doc-tests proto
+
+running 1 test
+test crates/proto/src/lib.rs - (line 45) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 0.25s; merged doctests compilation took 0.25s
+   Doc-tests store
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

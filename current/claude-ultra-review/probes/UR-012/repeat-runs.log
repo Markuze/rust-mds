@@ -1,0 +1,20 @@
+== run 1
+thread 'ur012_new_cancelled_first_accept_latches_peer' (2561841) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:343:5:
+thread 'ur012_replace_cancelled_in_seq_read_latches_session' (2561842) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:299:5:
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+== run 2
+thread 'ur012_new_cancelled_first_accept_latches_peer' (2561859) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:343:5:
+thread 'ur012_replace_cancelled_in_seq_read_latches_session' (2561860) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:299:5:
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+== run 3
+thread 'ur012_new_cancelled_first_accept_latches_peer' (2561877) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:343:5:
+thread 'ur012_replace_cancelled_in_seq_read_latches_session' (2561878) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:299:5:
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+== run 4
+thread 'ur012_new_cancelled_first_accept_latches_peer' (2561895) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:343:5:
+thread 'ur012_replace_cancelled_in_seq_read_latches_session' (2561896) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:299:5:
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+== run 5
+thread 'ur012_new_cancelled_first_accept_latches_peer' (2561915) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:343:5:
+thread 'ur012_replace_cancelled_in_seq_read_latches_session' (2561916) panicked at crates/msgr/tests/ultra_probe_ur_012.rs:299:5:
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s

@@ -1,0 +1,4373 @@
+{
+ "clusters": [
+  {
+   "cid": "UR-001",
+   "title": "Size recovery writes the probe result over the recorded size and mtime; acknowledged size and mtime are lost",
+   "area": "engine-durability",
+   "severity": "critical",
+   "members": [
+    "U11-01",
+    "U06-02",
+    "U07-09",
+    "U10-04",
+    "U18-01",
+    "X03-03",
+    "G03-02"
+   ],
+   "primary": "U11-01",
+   "category": "correctness",
+   "known": "design/feature-triage.md 3.5 #1: still holds at HEAD (now durable.rs:917-918, cited as 914-915 at 9c5e316)",
+   "rationale": "All seven trace to complete_job assigning the RecoverSize result to size and mtime (durable.rs:917-918) without the C++ max rule, while the probe returns 0/0 for a file without data objects (rados.rs:284-299). One fix: keep max(size), max(mtime) and skip a zero probe. U10-04 also notes that G0 never completes jobs. Critical: acknowledged metadata is lost after a normal writer eviction.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate (test_g2_regressions pattern): file with committed size 8 MiB and a writer range; CloseSession{kill:true} creates RecoverSize; deliver EngineInput::LifecycleCompleted{result: LifecycleResult::Recovered{size:0, mtime:0}} through Engine::step; expect size and mtime unchanged (today both become 0).",
+   "k_id": "K009"
+  },
+  {
+   "cid": "UR-002",
+   "title": "Unchecked max_size and rstat math on client sizes panics the debug build; a zero writer range makes the FS unloadable",
+   "area": "engine-durability",
+   "severity": "critical",
+   "members": [
+    "G03-04",
+    "U06-03",
+    "U07-06",
+    "U08-06",
+    "U10-03",
+    "X05-02"
+   ],
+   "primary": "G03-04",
+   "category": "crash-consistency",
+   "known": "new (the panic census counts arithmetic_side_effects generically; this reachable path is not in the known lists)",
+   "rationale": "All six trace to client SETATTR and MClientCaps sizes reaching calc_new_max_size ((size+1)<<1, div_ceil*period) and update_file_rstat without a max_file_size bound. One fix (bound sizes, checked arithmetic) resolves all. Critical per G03-04: size 2^63-1 gives a zero writer range that validate_state rejects, so the FS cannot load; u64::MAX panics the debug serving binary.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate: in-crate unit test (calc_new_max_size is pub(crate)) that calc_new_max_size(default layout, 2^63-1, 1024) is not 0 (today 0) and that u64::MAX does not panic (today size + 1 overflows in debug); tests/common Fs (compatibility harness, not stepping mode): MKNOD /f, SETATTR size 2^63-1 while no writer holds a range, then OPEN O_WRONLY, then checkpoint() and Engine::restore (today Invalid('layout or writable range')).",
+   "k_id": "K010"
+  },
+  {
+   "cid": "UR-003",
+   "title": "An Fx-only flush back to the pre-truncate size is acknowledged but not applied; the acknowledged file size is lost",
+   "area": "engine-caps-locks",
+   "severity": "critical",
+   "members": [
+    "U07-01",
+    "U10-01"
+   ],
+   "primary": "U07-01",
+   "category": "correctness",
+   "known": "new (added in ea8e25c, after design/feature-triage.md was written at 9c5e316)",
+   "rationale": "Both describe update_cap_fields ignoring m.size when dirty is Fx only and m.size equals truncate_from, which is never cleared; test_g0_caps.rs:1184 codifies the drop. Critical: an unmodified kernel extend after a truncate loses an acknowledged size.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, Fs: file size S, SETATTR shrink to 0 (sets truncate_from S), then cap_update with dirty Fx only and size S; expect committed size S (today 0 while FLUSH_ACK is sent).",
+   "k_id": "K017"
+  },
+  {
+   "cid": "UR-004",
+   "title": "A reconnect cap_id near u64::MAX drives last_cap_id to the exhausted value; the next checkpoint cannot load",
+   "area": "engine-caps-locks",
+   "severity": "critical",
+   "members": [
+    "G03-03"
+   ],
+   "primary": "G03-03",
+   "category": "crash-consistency",
+   "known": "new",
+   "rationale": "Single finding. reconnect_cap raises last_cap_id to the client value and refuses only u64::MAX; ensure_cap then reaches u64::MAX, which validate_state rejects as 'exhausted counter' after the next checkpoint. Critical: one authenticated client makes the store unloadable.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate: restore an engine with one session, Engine::reconnect_chunk with one cap on inode 1 and cap_id u64::MAX-1, finish reconnect, issue one new cap through a LOOKUP reply, then checkpoint() and Engine::restore (today Invalid('exhausted counter')).",
+   "k_id": "K018"
+  },
+  {
+   "cid": "UR-005",
+   "title": "SETATTR SIZE on a directory commits a state that checked restore rejects; the rank fail-stops and the FS cannot load",
+   "area": "engine-namespace",
+   "severity": "critical",
+   "members": [
+    "U06-01",
+    "U04-01",
+    "U08-02",
+    "U10-02",
+    "G03-07"
+   ],
+   "primary": "U06-01",
+   "category": "crash-consistency",
+   "known": "new at HEAD (all members)",
+   "rationale": "All five trace to op_setattr applying CEPH_SETATTR_SIZE to a directory (ops_attr.rs:140). The reply check fail-stops the rank, and validate_state rejects the state ('directory fields', or 'truncate job' with FileLayout::none() per G03-07). One fix resolves all: refuse SIZE on non-regular inodes (EISDIR, EINVAL). Critical: one authenticated client leaves store state that the loader rejects.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate (tests/common Fs): mkdir /d; Fs::setattr on /d with CEPH_SETATTR_SIZE size 1, and a second case size 0 with old_size 1; then Engine::restore(config(), MemJournal::at_seq(cp.covered_seq,false), fs.e.checkpoint()) and replay_record of the Setattr record. Today Invalid('directory fields') or Invalid('truncate job'); expected EISDIR and no record.",
+   "k_id": "K001"
+  },
+  {
+   "cid": "UR-006",
+   "title": "Checkpoint preflight charges 4 KiB per inode; above about 15,600 inodes every checkpoint fails and admission latches",
+   "area": "store",
+   "severity": "critical",
+   "members": [
+    "U15-01"
+   ],
+   "primary": "U15-01",
+   "category": "resource-bounds",
+   "known": "new; it contradicts the about-10^5-inode estimates in design/feature-triage.md 3.4 #7 and A.8 and design/scale-bottleneck-review.md A3/B03",
+   "rationale": "Single finding. encode_checkpoint_bounded_version charges a fixed 4,096 bytes per inode against the 64 MiB bound, while the real encoding is about 367 bytes, and no config key changes the bound. Critical: a normal-size filesystem stops checkpointing, the WAL fills and all clients hang.",
+   "probe_candidate": true,
+   "probe_hint": "store crate unit test: build an EngineCheckpoint with 16,500 file inodes (clone one image with distinct inode numbers) and call encode_checkpoint_bounded with Limits::default().max_checkpoint_bytes minus the framing OVERHEAD; today Capacity while the unbounded encoding is about 6 MB.",
+   "k_id": "K106"
+  },
+  {
+   "cid": "UR-007",
+   "title": "Path grants authorize the request text, but the engine resolves '..'; a path-restricted tenant acts outside its grant",
+   "area": "mds-security",
+   "severity": "critical",
+   "members": [
+    "G02-01",
+    "U08-01",
+    "U17-01",
+    "X06-01",
+    "X07-01"
+   ],
+   "primary": "G02-01",
+   "category": "security",
+   "known": "new (design/feature-triage.md 3.4 #1 is partly fixed at HEAD by the a3d8655 auth caps; 3.5 #2 empty components still holds)",
+   "rationale": "All five describe intended_path keeping '..' as text, path_match accepting 'grant/..' as inside the grant, and path_step resolving '..' to the parent. One fix (authorize the resolved inode, or treat '..' as a literal name as C++ path_traverse does) resolves all. X07-01 also names the LINK gap, which is K039. Critical: cross-tenant security bypass.",
+   "probe_candidate": true,
+   "probe_hint": "rmds crate, server.rs tests next to the request_allowed test at server.rs:1871: build /t1 and /t2/data, GrantSet::parse('allow rw path=/t1'), call request_allowed for a request with path 't1/../t2/data'; today true; then show that the engine resolves it to /t2/data.",
+   "k_id": "K038"
+  },
+  {
+   "cid": "UR-008",
+   "title": "LINK authorizes only the new name; the target inode is never checked, so a tenant can reach foreign inodes",
+   "area": "mds-security",
+   "severity": "critical",
+   "members": [
+    "U17-02",
+    "U08-03",
+    "X06-02",
+    "G02-02"
+   ],
+   "primary": "U17-02",
+   "category": "security",
+   "known": "new (design/feature-triage.md 3.4 #1 partly fixed by a3d8655; LINK path2 left unchecked)",
+   "rationale": "All four trace to request_path returning only the new dentry for Op::Link (server.rs:1100), so path2 is never authorized, and later requests through the alias pass because intended_path checks text. One fix: authorize the target as C++ check_access(targeti) does. Critical: cross-tenant security bypass.",
+   "probe_candidate": true,
+   "probe_hint": "rmds crate, server.rs tests: grant 'allow rw path=/t1', Op::Link with path /t1/l and path2 /t2/secret (or by ino); expect request_allowed false (today true).",
+   "k_id": "K039"
+  },
+  {
+   "cid": "UR-009",
+   "title": "A full WAL with a non-quiescent engine leaves no permit for the work that restores quiescence; the rank wedges silently",
+   "area": "mds-runtime-recovery",
+   "severity": "critical",
+   "members": [
+    "X03-01",
+    "U14-02",
+    "U19-01"
+   ],
+   "primary": "X03-01",
+   "category": "resource-bounds",
+   "known": "partly known: design/scale-bottleneck-review.md B06 (parked-request variant) and the crates/mds/README.md checkpoint paragraph still hold at HEAD; the continuation and purge-queue triggers are new",
+   "rationale": "All three trace to one cycle: a checkpoint needs replay_quiescent(), the steps that restore quiescence need a RecordPermit, and DaemonJournal::reserve refuses permits at max_keys (64 by default) until a checkpoint trims. One fix (checkpoint at transaction boundaries, or reserved headroom for quiescence-restoring work, and clear pressure) resolves all. P0 constants only set the window. Critical: a normal multi-record continuation (large close, release or purge) hangs all clients while the beacon continues, so no failover happens.",
+   "probe_candidate": true,
+   "probe_hint": "rmds crate, server/runtime/tests.rs fixture (Server::from_loaded near tests.rs:128; test_runtime::launch takes no store::Limits): pass store::Limits { max_wal_keys: 8, ..Default::default() }; let one session hold 9 or more dirty caps or 9 unlinked open files, then send its CAP_RELEASE or REQUEST_CLOSE and complete each store command; expect the continuation to finish. Today pump latches pressure, has_work() returns false and replay_quiescent() stays false.",
+   "k_id": "K063"
+  },
+  {
+   "cid": "UR-010",
+   "title": "Data jobs above the 4,096-object cap fail with E2BIG forever; writer loss on a >12 GiB file stalls the rank for good",
+   "area": "mds-runtime-recovery",
+   "severity": "critical",
+   "members": [
+    "X03-02",
+    "U18-04",
+    "G03-01"
+   ],
+   "primary": "X03-02",
+   "category": "resource-bounds",
+   "known": "partly known: design/feature-triage.md 3.4 #3 and #7 and design/scale-bottleneck-review.md B18 (jobs above 4,096 objects stay pending; a required size recovery holds the recovery marker) still hold at HEAD; the permanent stall in healthy service, the 12 GiB writer threshold and the starvation of newer jobs are new",
+   "rationale": "P0 constant (4,096-object data-work cap); the defect is the misbehaviour at the limit. All three describe lifecycle_budget refusing jobs above 4,096 objects with E2BIG while the daemon retries forever, so a RecoverSize job for a writer range above 16 GiB never completes and blocks the recovery marker after restart. The fix is a bounded or backward probe (Filer::probe) and resumable data jobs; the rank-wide gate is K012. Critical: a normal-operation trigger hangs all clients across restarts.",
+   "probe_candidate": true,
+   "probe_hint": "rmds crate: rados.rs #[cfg(test)] unit test: lifecycle_budget for a RecoverSize LifecycleIntent with max_size 17 GiB on the default 4 MiB layout returns E2BIG, so the retry at daemon.rs:1223-1230 never succeeds; server/runtime/tests.rs fixture loaded from a checkpoint that holds that job and the dead writer's range: the job is in required_jobs and recovery_marker_ready() never becomes true.",
+   "k_id": "K064"
+  },
+  {
+   "cid": "UR-011",
+   "title": "Peer-chosen msgr1 sequence numbers overflow under the connection mutex; the debug daemon panics and poisons the lock",
+   "area": "msgr",
+   "severity": "high",
+   "members": [
+    "X02-01",
+    "U02-02",
+    "X05-01"
+   ],
+   "primary": "X02-01",
+   "category": "robustness-dos",
+   "known": "new",
+   "rationale": "All three trace to trim_sent and the SEQ handshake accepting a peer-chosen out_seq and in_seq, followed by an unchecked += under the ConnShared std mutex. One fix: validate acknowledged values and use checked arithmetic. High: a panic reachable from network input in the debug serving binary.",
+   "probe_candidate": true,
+   "probe_hint": "msgr crate test (crates/msgr/src/tests.rs harness): the peer sends ACK u64::MAX on an idle session, then the server queues one message; expect no panic (today out_seq += 1 overflows in the debug build under the ConnShared mutex).",
+   "k_id": "K114"
+  },
+  {
+   "cid": "UR-012",
+   "title": "A timed-out accept leaves the session in Connecting; every later reconnect from that peer gets RETRY_GLOBAL",
+   "area": "msgr",
+   "severity": "high",
+   "members": [
+    "U02-01",
+    "X04-06"
+   ],
+   "primary": "U02-01",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "Both describe Phase::Connecting set before three awaits inside the 30 s handshake timeout, with no cleanup on cancel. High: one abandoned handshake blocks that peer for the session lifetime.",
+   "probe_candidate": true,
+   "probe_hint": "msgr crate test with tokio paused time: the client passes decide() and bump_gen, then stops before it reads the final reply; after the 30 s handshake timeout, a new connect from the same address must succeed (today RETRY_GLOBAL in a loop).",
+   "k_id": "K115"
+  },
+  {
+   "cid": "UR-013",
+   "title": "The reader advances in_seq and ACKs before it queues the event; an aborted reader loses an acknowledged message",
+   "area": "msgr",
+   "severity": "high",
+   "members": [
+    "U02-05",
+    "X04-07"
+   ],
+   "primary": "U02-05",
+   "category": "concurrency",
+   "known": "new",
+   "rationale": "Both describe in_seq and the ACK committed before the bounded event send, which an abort can cancel. High: loss of an acknowledged lossless message.",
+   "probe_candidate": true,
+   "probe_hint": "msgr crate test: fill the event channel (the application does not drain), deliver one more lossless message, trigger a socket replace (bump_gen aborts the reader); expect the message to reach the application after the replace (today the peer has the ACK and the message is lost).",
+   "k_id": "K116"
+  },
+  {
+   "cid": "UR-014",
+   "title": "msgr1 trusts the claimed banner address; network grants and eviction blocklists use an address the peer chose",
+   "area": "msgr",
+   "severity": "high",
+   "members": [
+    "U02-03"
+   ],
+   "primary": "U02-03",
+   "category": "security",
+   "known": "new",
+   "rationale": "Single finding; C++ msgr1 shares the weakness, but the Rust accept holds the socket address. High: spoofed addresses defeat network grants and redirect blocklists.",
+   "probe_candidate": true,
+   "probe_hint": "msgr crate test: the client banner claims 10.9.9.9 with nonce 0 over a 127.0.0.1 socket; expect Connection::peer_addr() to be the socket address or the connect to be refused (today the claimed address).",
+   "k_id": "K117"
+  },
+  {
+   "cid": "UR-015",
+   "title": "msgr1 reconnect is not bound to the cephx identity; a peer that claims a client's address takes over its session",
+   "area": "msgr",
+   "severity": "high",
+   "members": [
+    "U02-06",
+    "X02-06"
+   ],
+   "primary": "U02-06",
+   "category": "security",
+   "known": "new (C++ msgr1 has the same gap; the absence of msgr2 is design/feature-triage.md 3.3 #1)",
+   "rationale": "Both describe decide() matching sessions by the claimed address only and installing the new peer_auth on Replace. One fix: require the same verified identity. High per U02-06; X02-06 rated medium because C++ msgr1 has the same gap.",
+   "probe_candidate": true,
+   "probe_hint": "msgr crate test: peer A (client.a) holds a session; peer B authenticates as client.b and claims the address and nonce of A with a higher connect_seq; expect BADAUTHORIZER (today Decision::Replace installs the peer_auth of B and replays the sent queue of A to B).",
+   "k_id": "K118"
+  },
+  {
+   "cid": "UR-016",
+   "title": "The MDSMap entry of the Rust MDS has only a v1 address; default new-syntax kernel mounts fail at once",
+   "area": "msgr",
+   "severity": "high",
+   "members": [
+    "G02-03"
+   ],
+   "primary": "G02-03",
+   "category": "protocol-compat",
+   "known": "design/feature-triage.md 3.3 #1 and design/minimum-feature-set.md section 7 (every MDSMap entry has a v2 address): still hold at HEAD; msgr2 is deferred (M0b)",
+   "rationale": "Single finding; a known design deferral. High: default kernel mounts fail.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K119"
+  },
+  {
+   "cid": "UR-017",
+   "title": "The record size is checked only after mutation; deep trees, large xattrs or subvolume adoption fail-stop the rank",
+   "area": "engine-durability",
+   "severity": "high",
+   "members": [
+    "U11-02",
+    "U06-04",
+    "U08-04",
+    "U09-04",
+    "U15-03",
+    "X03-04",
+    "G03-05"
+   ],
+   "primary": "U11-02",
+   "category": "robustness-dos",
+   "known": "new (design/scale-bottleneck-review.md B13 and design/feature-triage.md 3.4 #4 record ancestor images as a cost only; a3d8655 replaced the EOPNOTSUPP adoption guard of feature-triage 3.3 #3)",
+   "rationale": "All seven trace to submit comparing rec.size_bound() with the permit only after the in-memory mutation and then calling fail(RecordTooLarge). The triggers differ (about 254 ancestors, large ancestor xattrs, subvolume adoption of about 250 inodes), but a record-size preflight with an error reply removes the fail-stop for all; bounded adoption records are a follow-up. High: one authenticated client fail-stops the rank, and a resent request repeats it.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, stepping mode with a 1 MiB RecordPermit (the daemon bound): mkdir /v with 300 files, then SETXATTR ceph.dir.subvolume=1 on /v; today the engine fails with RecordTooLarge after mutation; expected an error reply and unchanged state.",
+   "k_id": "K011"
+  },
+  {
+   "cid": "UR-018",
+   "title": "Any pending RecoverSize job parks every request of the rank, not only requests that touch the recovering inode",
+   "area": "engine-durability",
+   "severity": "high",
+   "members": [
+    "U11-03",
+    "U06-06",
+    "U07-03"
+   ],
+   "primary": "U11-03",
+   "category": "robustness-dos",
+   "known": "design/feature-triage.md 3.4 #3 (global head-of-line blocking, size-recovery job included) and design/wal-sharding-reconciliation.md row j ('Every request waits while any size-recovery job is active'): still hold at HEAD (the gate is now mod.rs:823-830); design/scale-bottleneck-review.md B06 and B18 still hold",
+   "rationale": "All three point to execute() returning Exec::Wait for every request while any RecoverSize job exists (mod.rs:823-830). The fix is a per-inode gate. The 4,096-object cap that makes the stall permanent needs a different fix and is K064. High: every lost writer stalls all tenants during the probe, or until an unresponsive writer is evicted.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, stepping mode: create a RecoverSize job for /a (writer with a range, CloseSession{kill:true}); before LifecycleCompleted, send GETATTR on unrelated /b from another client; expect a reply (today Exec::Wait, then Busy for later inputs).",
+   "k_id": "K012"
+  },
+  {
+   "cid": "UR-019",
+   "title": "CloseSession loops forever when its lock index names a purged inode; all other input of the rank then starves",
+   "area": "engine-caps-locks",
+   "severity": "high",
+   "members": [
+    "U06-05",
+    "U07-05"
+   ],
+   "primary": "U06-05",
+   "category": "robustness-dos",
+   "known": "new",
+   "rationale": "Both describe drop_client_locks returning before note_lock_state for a missing inode, so Session::lock_inos never shrinks and close_step re-arms forever; purge_inode does not clean lock_inos. In the daemon, other inputs are not offered to the engine while the continuation re-arms, so they starve (Busy is only the engine-level result). The trigger is an authenticated client that sends SETFILELOCK without a cap and then closes or is evicted; unmodified clients hold the cap while they lock. High: one authenticated client wedges the rank with no fail-stop and no failover.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, stepping mode: client takes SETFILELOCK on /f without caps, another client unlinks /f until purge, then CloseSession for the lock holder; bound step() to 1,000 iterations and expect the continuation to end (today it re-arms forever).",
+   "k_id": "K019"
+  },
+  {
+   "cid": "UR-020",
+   "title": "Cap release and session close remove one cap per step with an O(I) charge; all other inputs wait during the drain",
+   "area": "engine-caps-locks",
+   "severity": "high",
+   "members": [
+    "U06-07"
+   ],
+   "primary": "U06-07",
+   "category": "performance",
+   "known": "partly known: design/scale-bottleneck-review.md B04 (per-step O(I) charge) still holds; the per-item continuation that blocks all inputs is new",
+   "rationale": "Single finding. It needs bounded batches of record-free removals per step, a different fix from the incremental charge of K033. High: a normal unmount or eviction of a large client stalls the rank for about C x O(I).",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K020"
+  },
+  {
+   "cid": "UR-021",
+   "title": "Caps of a client parked in SETFILELOCK do not block holds; truncate, chmod and stat commit against unflushed caps",
+   "area": "engine-caps-locks",
+   "severity": "high",
+   "members": [
+    "U07-02"
+   ],
+   "primary": "U07-02",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. hold_satisfied exempts all caps of a client with a parked SETFILELOCK, but unmodified clients still hold and flush dirty data. High: wrong metadata in plausible use.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, Fs: client A holds dirty Fw on /f and has a parked SETFILELOCK wait on /f; client B sends SETATTR truncate on /f; expect B to wait for the flush of A (today B commits at once).",
+   "k_id": "K021"
+  },
+  {
+   "cid": "UR-022",
+   "title": "One invalid reconnect element (unknown inode or realm, bad lock) fails the whole rank; each successor fails again",
+   "area": "engine-caps-locks",
+   "severity": "high",
+   "members": [
+    "U07-04"
+   ],
+   "primary": "U07-04",
+   "category": "robustness-dos",
+   "known": "design/feature-triage.md 3.4 #2 (reconnect cap on an unknown inode stops the rank): still holds at HEAD; the unknown-realm and lock-range triggers are new",
+   "rationale": "Single finding about engine reconnect_chunk validation; C++ tolerates unknown inodes and realms. The daemon mapping of every recovery error to fail_runtime is K070; both fixes are needed. High: recovery cannot finish.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate: Engine::reconnect_chunk with one cap on an unknown inode (or an unknown realm) returns Err for the whole chunk; an rmds recovery test (runtime/tests/recovery.rs) shows fail_runtime(Corrupt) for the same message.",
+   "k_id": "K022"
+  },
+  {
+   "cid": "UR-023",
+   "title": "A cap flush can store change_attr or xattr_version u64::MAX; the next MDS increment panics after every restart",
+   "area": "engine-caps-locks",
+   "severity": "high",
+   "members": [
+    "G03-06"
+   ],
+   "primary": "G03-06",
+   "category": "robustness-dos",
+   "known": "new",
+   "rationale": "Single finding; the fields and the fix differ from K010 (bound or wrap change_attr and xattr_version). High: a crafted client crash-loops the debug serving binary on later mutations of that inode.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, Fs: cap update with dirty AUTH_EXCL and change_attr u64::MAX on /, commit, then MKDIR in /; expect no panic (today an overflow panic in touch_parent under the debug profile).",
+   "k_id": "K023"
+  },
+  {
+   "cid": "UR-024",
+   "title": "Quota pushes skip other cap holders on a limit change and skip ancestor quota roots; clients enforce stale quotas",
+   "area": "engine-namespace",
+   "severity": "high",
+   "members": [
+    "U11-04",
+    "U06-08",
+    "U08-08"
+   ],
+   "primary": "U11-04",
+   "category": "protocol-compat",
+   "known": "partly fixed at HEAD: design/feature-triage.md 3.4 #8 (no quota pushes) predates a3d8655, which added pushes for touched or held inodes only",
+   "rationale": "U11-04 reports both gaps of push_quota against C++ broadcast_quota_to_client and predirty_journal_parents: no push to other holders on a limit change, and no evaluation of ancestor quota roots. U06-08 and U08-08 each report one gap. One rework of push_quota closes both. High: kernel clients enforce stale limits in plausible multi-client use.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, Fs with two clients: A holds caps on /q; B sets ceph.quota.max_bytes on /q; after commit expect an Effect::Quota for A (none today). Second case: B creates a file in /q/sub; expect a push for /q.",
+   "k_id": "K002"
+  },
+  {
+   "cid": "UR-025",
+   "title": "LOOKUPHASH replies carry op LOOKUPINO; the reply invariant check fails and the rank fail-stops",
+   "area": "engine-namespace",
+   "severity": "high",
+   "members": [
+    "U08-05"
+   ],
+   "primary": "U08-05",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. request_from_proto maps LOOKUPHASH to Op::LookupIno, so the reply op differs from the stored request and check_invariants_for latches fatal_error. High: one client request fail-stops the rank.",
+   "probe_candidate": true,
+   "probe_hint": "rmds crate test: send an MClientRequest with CEPH_MDS_OP_LOOKUPHASH for an existing inode through the cfg(test) Server path; expect reply op LOOKUPHASH and fatal_error() None (today check_invariants_for fails and fatal_error is set).",
+   "k_id": "K003"
+  },
+  {
+   "cid": "UR-026",
+   "title": "A malformed retry identity in one MClientRequest (oldest_client_tid above tid) fail-stops the rank",
+   "area": "engine-retry-shards",
+   "severity": "high",
+   "members": [
+    "U09-01"
+   ],
+   "primary": "U09-01",
+   "category": "robustness-dos",
+   "known": "new",
+   "rationale": "Single finding; the fix needs engine clamping of the floor and a per-session daemon action instead of fail_runtime(Corrupt). High: one malformed request fail-stops the rank, also during recovery.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate: Engine::step with a Request whose oldest_client_tid > tid returns StepError::InvalidRetryIdentity; an rmds runtime test shows fail_runtime(Corrupt) for the same MClientRequest.",
+   "k_id": "K030"
+  },
+  {
+   "cid": "UR-027",
+   "title": "RetryCapacity is a silent unbounded wait, also for a request that can never fit; that request never gets a reply",
+   "area": "engine-retry-shards",
+   "severity": "high",
+   "members": [
+    "U09-02"
+   ],
+   "primary": "U09-02",
+   "category": "robustness-dos",
+   "known": "partly known: design/scale-bottleneck-review.md B05 still holds; the never-fitting wait is new",
+   "rationale": "Single finding; the fix is a feasibility check with an error reply for requests that can never fit. High: the request hangs with no log, and waiters can fill the input queue.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate (retry_charge_tests pattern): with empty retry history, SETXATTR ceph.dir.layout with a value whose parser peak exceeds TRANSIENT_LIMIT returns RetryCapacity; expected EINVAL.",
+   "k_id": "K031"
+  },
+  {
+   "cid": "UR-028",
+   "title": "One session can fill the rank-wide retry budget; a retained MKDIR charges every entry of its directory",
+   "area": "engine-retry-shards",
+   "severity": "high",
+   "members": [
+    "U09-03"
+   ],
+   "primary": "U09-03",
+   "category": "resource-bounds",
+   "known": "partly known: design/scale-bottleneck-review.md B28 and design/minimum-feature-set.md item 7 still hold at HEAD",
+   "rationale": "Single finding about rank-wide retry budget fairness and the directory topology charge. High: one session causes silent waits for all sessions and then a fail-stop.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate with a small retry budget in EngineConfig: session A keeps a MKDIR completion of /d (floor pinned); session B adds entries to /d until the next request of B returns RetryCapacity.",
+   "k_id": "K032"
+  },
+  {
+   "cid": "UR-029",
+   "title": "Strict UTF-8 decoding of OSDMap, pool and CRUSH strings freezes the MDS OSDMap on any non-UTF-8 name",
+   "area": "osdc",
+   "severity": "high",
+   "members": [
+    "U12-01"
+   ],
+   "primary": "U12-01",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. High: one non-UTF-8 pool or CRUSH name freezes the OSDMap, so blocklists and FULL flags stop updating.",
+   "probe_candidate": true,
+   "probe_hint": "osdc crate unit test: encode a pg_pool_t or OSDMap whose pool name holds bytes 0xff 0xfe and decode it; expect success (today a denc String UTF-8 error).",
+   "k_id": "K141"
+  },
+  {
+   "cid": "UR-030",
+   "title": "Metadata-pool scans restart on any OSDMap change and share one page budget; checkpoints fail-stop or latch admission",
+   "area": "store",
+   "severity": "high",
+   "members": [
+    "U14-01",
+    "U15-05"
+   ],
+   "primary": "U14-01",
+   "category": "robustness-dos",
+   "known": "partly known: design/wal-sharding-reconciliation.md section 3 row c and design/scale-bottleneck-review.md B03 record the listing cost; the fail-stop, the latch and the shared page budget are new",
+   "rationale": "Both trace to one scan pattern that check_checkpoint_backlog (stable.rs:756-811) and BootstrapStore::scan (bootstrap.rs:872-887) each copy: a restart on every MapChanged, a 4,096-page budget shared across restarts, and exhaustion mapped to Io (fail-stop) or Capacity (latch). U15-05 describes both copies. One fix, applied to both copies or to one shared helper: a per-pass budget from pg_num, a restart only on a pool layout change, and a retryable result that names the cause. High: map churn or a slow PG fail-stops the rank.",
+   "probe_candidate": true,
+   "probe_hint": "store crate test with a backend whose pool listing returns MapChanged five times: check_checkpoint_backlog returns StoreError::Io today; a pool with 4,097 pages makes BootstrapStore::scan return Capacity.",
+   "k_id": "K107"
+  },
+  {
+   "cid": "UR-031",
+   "title": "At the 4,097th lifetime session incarnation the store returns Capacity; the rank fail-stops and every successor repeats",
+   "area": "store",
+   "severity": "high",
+   "members": [
+    "X03-06",
+    "U15-04",
+    "U19-05",
+    "U20-03"
+   ],
+   "primary": "X03-06",
+   "category": "resource-bounds",
+   "known": "design/scale-bottleneck-review.md B10: still holds at HEAD (P0 constant; W1 retirement proposed in design/wal-sharding-reconciliation.md)",
+   "rationale": "P0 constant (4,096 lifetime session incarnations); the defect is the misbehaviour at the limit. All four trace to open_session_record refusing next_incarnation above 4,096 with tombstones never retired, mapped to a rank fail-stop. One fix: retire tombstones or REJECT the OPEN. High: ordinary mount churn ends service.",
+   "probe_candidate": true,
+   "probe_hint": "store sessions unit test or rmds persistence test with MemoryBackend: open and close 4,096 incarnations, then one more REQUEST_OPEN; today StoreError::Capacity and fail_runtime.",
+   "k_id": "K108"
+  },
+  {
+   "cid": "UR-032",
+   "title": "One malformed, unexpected or oversize client message sets the rank-wide fatal error; C++ faults only that client",
+   "area": "mds-daemon",
+   "severity": "high",
+   "members": [
+    "X02-04",
+    "U05-01",
+    "X01-05",
+    "X06-03",
+    "X07-02",
+    "U17-05"
+   ],
+   "primary": "X02-04",
+   "category": "robustness-dos",
+   "known": "design/feature-triage.md 3.4 #2: still holds at HEAD; the cap-op, OPEN-budget, lossy-expansion and sessionless triggers are new",
+   "rationale": "All six trace to the client-input fail-stop policy: dispatch_client_raw_at, queue_message_at and queue_session_at call protocol_error (rank fatal_error) for undecodable SESSION, CAPS or CAPRELEASE, unknown session ops, non-client cap ops, bad xattr blobs and the OPEN budget, and on_client_raw fails the rank above 16 MiB. One policy fix (fault, REJECT or evict only that client) resolves all; the test at daemon.rs:3310 pins the current behaviour. X06-03 also lists reclaim and reset triggers that belong to K071 and K050. High.",
+   "probe_candidate": true,
+   "probe_hint": "rmds daemon test truncated_cap_packets_fail_stop_but_metrics_remain_tolerant (daemon.rs:3310) already reproduces it; invert it: one truncated CLIENT_CAPS from one client must leave fatal_error() None and other sessions served.",
+   "k_id": "K089"
+  },
+  {
+   "cid": "UR-033",
+   "title": "Held client input has no back-pressure; hold-queue overflow fail-stops the rank, also on a standby or during lag",
+   "area": "mds-daemon",
+   "severity": "high",
+   "members": [
+    "X08-02",
+    "U16-02",
+    "X02-05"
+   ],
+   "primary": "X08-02",
+   "category": "robustness-dos",
+   "known": "design/scale-bottleneck-review.md B05 and design/feature-triage.md 3.4 #2: still hold at HEAD; the standby case, unfiltered message types and metrics during lag are new",
+   "rationale": "All three trace to on_client_raw draining the msgr channel into 1,024-message, 16 MiB hold queues and setting fatal_error on overflow, with no per-connection read throttle. One fix: back-pressure (stop reading the connection) and dropping of rankless or advisory input. The oversize-message trigger in U16-02 belongs to K089. High.",
+   "probe_candidate": true,
+   "probe_hint": "rmds daemon test (daemon.rs:3055 pattern): set beacon lag and deliver 1,025 MClientMetrics; expect fatal_error() None (today the hold overflow sets it).",
+   "k_id": "K090"
+  },
+  {
+   "cid": "UR-034",
+   "title": "The engine pool-name map is always empty; layout pool by name fails and mgr/volumes subvolume creation fails",
+   "area": "mds-daemon",
+   "severity": "high",
+   "members": [
+    "U16-03",
+    "U08-07",
+    "U17-09"
+   ],
+   "primary": "U16-03",
+   "category": "correctness",
+   "known": "design/feature-triage.md 3.3 #2: still holds at HEAD (now daemon.rs:519 and server.rs:967-968; the triage cited server.rs:921)",
+   "rationale": "All three trace to daemon.rs:519 and Server::set_mdsmap passing an empty pool_names map. U17-09 rated it medium because numeric ids round-trip; the U16-03 verifier shows that libcephfs sends the pool name back, so the default mgr/volumes group create fails. High.",
+   "probe_candidate": true,
+   "probe_hint": "rmds server test: build the Server with data pool 2 and set_mdsmap; SETXATTR ceph.dir.layout.pool=cephfs.a.data on a directory; expect success (today EINVAL).",
+   "k_id": "K091"
+  },
+  {
+   "cid": "UR-035",
+   "title": "MDSMap max_xattr_size never reaches the engine; with a raised limit, buffered kernel xattrs are silently lost",
+   "area": "mds-daemon",
+   "severity": "high",
+   "members": [
+    "G02-05"
+   ],
+   "primary": "G02-05",
+   "category": "correctness",
+   "known": "design/feature-triage.md 3.5 #7: still holds at HEAD; the silent loss on the cap-flush path is new",
+   "rationale": "Single finding; the version rule for a dropped blob is K025. High: an acknowledged xattr disappears after a supported operator setting.",
+   "probe_candidate": true,
+   "probe_hint": "rmds server test: set_mdsmap with max_xattr_size 1 MiB, then a cap flush with dirty Xx and a 100 KiB blob; expect the blob to be stored (today the engine limit stays 65,536 and the blob is dropped with the client version).",
+   "k_id": "K092"
+  },
+  {
+   "cid": "UR-036",
+   "title": "An empty or blank MDS cap string grants unrestricted access; the C++ MDS refuses the connection",
+   "area": "mds-security",
+   "severity": "high",
+   "members": [
+    "X08-03",
+    "X06-04"
+   ],
+   "primary": "X08-03",
+   "category": "security",
+   "known": "new",
+   "rationale": "Both trace to grant_set and GrantSet::parse mapping an empty or blank string to Unrestricted, where C++ MDSAuthCaps::parse fails. High, not critical: an operator must store an empty mds cap (auth import or mon_auth_validate_all_caps=false); a key without mds caps gives an empty blob that Rust refuses.",
+   "probe_candidate": true,
+   "probe_hint": "rmds crate, auth_caps.rs unit test: GrantSet::parse with an empty string and with a blank string (two spaces) returns Ok(GrantSet::Unrestricted) today (auth_caps.rs:51-55); expect Err, as C++ MDSAuthCaps::parse fails. grant_set (server.rs:1203-1206) maps an empty caps string to Unrestricted in the same way, but it needs a msgr Connection, so the parse test is the simpler probe.",
+   "k_id": "K040"
+  },
+  {
+   "cid": "UR-037",
+   "title": "OPEN without 'root' metadata is checked as '/'; libcephfs reclaim sessions with path caps get REJECT",
+   "area": "mds-security",
+   "severity": "high",
+   "members": [
+    "U17-03"
+   ],
+   "primary": "U17-03",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding; C++ validates 'root' only when the key is present. High: Ganesha reclaim with path-restricted keys fails.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: REQUEST_OPEN without a 'root' metadata key from a key with 'allow rw path=/t'; expect OPEN (today REJECT).",
+   "k_id": "K041"
+  },
+  {
+   "cid": "UR-038",
+   "title": "A peer CLOSE or reset leaves the MDS session on a dead Connection; the next push latches rank-wide output failure",
+   "area": "mds-session-output",
+   "severity": "high",
+   "members": [
+    "X02-03",
+    "U02-04",
+    "U18-03",
+    "X01-04",
+    "X04-04",
+    "U20-08"
+   ],
+   "primary": "X02-03",
+   "category": "robustness-dos",
+   "known": "design/feature-triage.md 3.5 #5: still holds at HEAD (daemon.rs:1559-1567, session.rs:386), also on the recovery path; the one-byte CLOSE and self-reset triggers are new",
+   "rationale": "All six describe the daemon handling Event::Reset or Closed only for recovery members while the serving Session keeps the closed Connection; send() then returns false and Session::transmit latches rank_output_failed. One fix (detach the link per session and never latch rank-wide on one dead transport; optionally keep the Connection identity in msgr as C++ does) resolves all. High: one client's CLOSE tag or connect_seq 0 reconnect fail-stops the rank.",
+   "probe_candidate": true,
+   "probe_hint": "rmds crate session or runtime test: attach a session to a msgr Connection (or a test ClientLink whose send returns false after close), deliver Event::Reset, then emit one engine push; expect the rank output-failed latch to stay clear (today it is set).",
+   "k_id": "K050"
+  },
+  {
+   "cid": "UR-039",
+   "title": "Owned output to a Fencing or Opening session is discarded, and the reap path turns the discard into a rank fail-stop",
+   "area": "mds-session-output",
+   "severity": "high",
+   "members": [
+    "X01-01",
+    "U18-02",
+    "U20-01"
+   ],
+   "primary": "X01-01",
+   "category": "robustness-dos",
+   "known": "new",
+   "rationale": "All three trace to OutputOwner::matches rejecting Fencing and Opening, receipt status 2, and reap_recovery_output treating it as a replaced attachment that sets fatal_error. One fix: deliver, or drop without a fatal error, output for keys under fenced cleanup. High: an ordinary eviction with output in flight fail-stops the rank.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: a session with a pending engine reply (owned output); call request_eviction (state Fencing) and pump; expect fatal_error() None (today reap_recovery_output sets it).",
+   "k_id": "K051"
+  },
+  {
+   "cid": "UR-040",
+   "title": "REQUEST_OPEN on an open session runs a durable re-open; client input is dropped and in-flight output can fail the rank",
+   "area": "mds-session-output",
+   "severity": "high",
+   "members": [
+    "X01-03",
+    "U18-06"
+   ],
+   "primary": "X01-03",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Both describe queue_session_at running the durable OPEN path for an already open, attached session. One fix: answer like C++ and change nothing for an unchanged identity. High: dropped input and a possible fail-stop through K051.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: an Open attached session sends a second REQUEST_OPEN with the same identity; expect the state to stay Open and the next request to run (today Opening and the request is dropped).",
+   "k_id": "K052"
+  },
+  {
+   "cid": "UR-041",
+   "title": "OPEN metadata or an address union beyond the store session-row limits returns Capacity; the rank fail-stops",
+   "area": "mds-session-output",
+   "severity": "high",
+   "members": [
+    "X02-02",
+    "U15-02",
+    "U17-04"
+   ],
+   "primary": "X02-02",
+   "category": "robustness-dos",
+   "known": "new (same class as design/feature-triage.md 3.4 #2, not listed; scale-bottleneck-review B10 covers incarnations only)",
+   "rationale": "All three trace to row bounds that exist only in store::sessions::encode_row, while queue_session_at copies client metadata and the address union unbounded; Capacity then becomes fail_runtime, and the retry stops each successor. One fix: validate at OPEN and REJECT. High.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test with test_runtime and MemoryBackend: REQUEST_OPEN with 129 metadata entries (or a 5 KiB value); expect REJECT and fatal_error() None (today store Capacity, then fail_runtime).",
+   "k_id": "K053"
+  },
+  {
+   "cid": "UR-042",
+   "title": "A transport reconnect with changed cephx caps makes an open session deaf; it is then evicted or the rank fail-stops",
+   "area": "mds-session-output",
+   "severity": "high",
+   "members": [
+    "U18-05"
+   ],
+   "primary": "U18-05",
+   "category": "protocol-compat",
+   "known": "new (crates/mds/README.md states that unmatched input is dropped; the effect on unmodified clients is not recorded)",
+   "rationale": "Single finding. High: an ordinary caps change plus a transport reconnect makes the session deaf.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: an attached Open session; replace the link authorization context with new caps as a msgr Replace does; expect the next request to run (today is_attached is false and input is dropped).",
+   "k_id": "K054"
+  },
+  {
+   "cid": "UR-043",
+   "title": "Fenced kill and close never mark down the msgr connection; evicted clients resume the old session instead of resetting",
+   "area": "mds-session-output",
+   "severity": "high",
+   "members": [
+    "X04-02",
+    "U02-08"
+   ],
+   "primary": "X04-02",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Both describe no mark_down or mark_disposable for client connections after kill or close, so the msgr session stays registered with its queues. One fix: add a transport teardown to ClientLink and call it. High: evicted kernel clients hang.",
+   "probe_candidate": true,
+   "probe_hint": "msgr and rmds test: complete a fenced kill of a client; expect the msgr registry to drop its session and a reconnect with connect_seq > 0 to get RESETSESSION (today it is accepted and resumed).",
+   "k_id": "K055"
+  },
+  {
+   "cid": "UR-044",
+   "title": "D6 STALE skips the engine stale path: a dead client's caps stall requests until autoclose; renewal re-issues no caps",
+   "area": "mds-runtime-recovery",
+   "severity": "high",
+   "members": [
+    "U19-03",
+    "U07-07",
+    "X08-01",
+    "X01-02",
+    "U10-10"
+   ],
+   "primary": "U19-03",
+   "category": "correctness",
+   "known": "design/feature-triage.md 3.5 #4 and design/scale-bottleneck-review.md B06: still hold at HEAD; the missing cap re-issue on RENEWCAPS (clients collapse caps to PIN) is new",
+   "rationale": "All five trace to active_timers sending STALE without the engine session_stale and session_resume path, which runs only in the cfg(test) Server<MemJournal>. A stale control at session_timeout and a resume on RENEWCAPS (C++ revoke_stale_caps, resume_stale_caps) resolve both the stall and the cap collapse. U10-10 is the test side: the stale tests cover only the test-only path. High: one crashed client stalls all tenants for about 300 s.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime d6 tests (runtime/tests/d6.rs pattern): client A holds Fw under revoke and goes silent; advance past session_timeout; expect the waiting request of client B to run (today it stays parked until autoclose); second case: RENEWCAPS after STALE yields a cap GRANT.",
+   "k_id": "K065"
+  },
+  {
+   "cid": "UR-045",
+   "title": "Beacon lag turns an in-flight or queued store command into Fenced; a busy rank fail-stops on a transient monitor delay",
+   "area": "mds-runtime-recovery",
+   "severity": "high",
+   "members": [
+    "U16-01",
+    "U20-09",
+    "X04-08"
+   ],
+   "primary": "U16-01",
+   "category": "error-handling",
+   "known": "new (the worker rule follows design/recovery-contract.md:271)",
+   "rationale": "All three trace to check_authority returning Fenced for any unhealthy authority (healthy = control_allowed()) instead of waiting. One fix: separate lost membership from transient lag. High: a 15 s monitor delay under load fail-stops the rank.",
+   "probe_candidate": true,
+   "probe_hint": "rmds persistence test with test_runtime::launch: send a WAL append, set Authority.healthy=false through the watch channel before it completes; expect the worker to wait (today Failed(Fenced), then fail_runtime).",
+   "k_id": "K066"
+  },
+  {
+   "cid": "UR-046",
+   "title": "An unbounded client osd_epoch_barrier pauses all MDS RADOS I/O; one cap message stalls the rank and every client",
+   "area": "mds-runtime-recovery",
+   "severity": "high",
+   "members": [
+    "G01-03",
+    "X04-01"
+   ],
+   "primary": "G01-03",
+   "category": "robustness-dos",
+   "known": "new",
+   "rationale": "Both trace to queue_message_at passing the client osd_epoch_barrier to raise_epoch_barrier and the Objecter without a bound. One fix: clamp to the known OSDMap epoch. High: one authenticated client pauses all metadata I/O.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: an MClientCaps with osd_epoch_barrier 0xffffffff; expect the Server epoch barrier to stay at or below the current OSDMap epoch (today raise_epoch_barrier stores it and later cap messages carry it).",
+   "k_id": "K068"
+  },
+  {
+   "cid": "UR-047",
+   "title": "The MDS never reads the metadata-pool FULL flags; growth operations succeed on a full or over-quota metadata pool",
+   "area": "mds-runtime-recovery",
+   "severity": "high",
+   "members": [
+    "G01-01"
+   ],
+   "primary": "G01-01",
+   "category": "correctness",
+   "known": "design/feature-triage.md 3.3 #6: still holds at HEAD (a3d8655 added only the f grant check)",
+   "rationale": "Single finding. High: growth operations succeed on a full metadata pool; the failsafe-full path is K085.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K069"
+  },
+  {
+   "cid": "UR-048",
+   "title": "Recovery input bounds and errors fail-stop the whole rank; an ordinary large reconnect stops every successor",
+   "area": "mds-runtime-recovery",
+   "severity": "high",
+   "members": [
+    "U20-02",
+    "U05-02",
+    "U22-01"
+   ],
+   "primary": "U20-02",
+   "category": "robustness-dos",
+   "known": "design/feature-triage.md 3.4 #2 and design/scale-bottleneck-review.md B07: still hold at HEAD; the client split thresholds and the unknown-realm trigger are new",
+   "rationale": "All three trace to recovery_receive and recovery_turn mapping every Err to fail_runtime, with a 1 MiB per-message bound that unsplit kernel and libcephfs reconnects exceed; recovery tests pin the fail-stop. One fix: per-member denial and budgets that admit unsplit reconnects. Engine element tolerance is K022. P0 constants (B07) only set the threshold. High: recovery cannot finish.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime recovery test (runtime/tests/recovery.rs:1293 pattern): one MClientReconnect above 1 MiB from one client; expect only that client to be denied and fatal_error() None (today fail_runtime).",
+   "k_id": "K070"
+  },
+  {
+   "cid": "UR-049",
+   "title": "128 RESET reclaim waiters fail-stop the rank; one principal or a re-opened requester can reach the bound",
+   "area": "mds-runtime-recovery",
+   "severity": "high",
+   "members": [
+    "U21-01",
+    "U19-08"
+   ],
+   "primary": "U21-01",
+   "category": "robustness-dos",
+   "known": "partly known: crates/mds/README.md:331-337 documents the 128-waiter bound with fail-stop; class of design/feature-triage.md 3.4 #2",
+   "rationale": "Both describe the rank-wide MAX_RECLAIM_WAITERS bound with fail_runtime and per-target deduplication only. One fix: reply -EBUSY or deny per requester. High: one principal can reach the bound.",
+   "probe_candidate": true,
+   "probe_hint": "rmds d6 tests (runtime/tests/d6.rs:541 pattern): one principal adds 129 RESET reclaim waiters across targets; expect -EBUSY or a per-requester denial (today fail_runtime(Capacity)).",
+   "k_id": "K071"
+  },
+  {
+   "cid": "UR-050",
+   "title": "More than 256 evictions in one daemon turn overflow the eviction channel; the rank fail-stops instead of fencing",
+   "area": "mds-runtime-recovery",
+   "severity": "high",
+   "members": [
+    "X04-03",
+    "U16-04",
+    "U18-08",
+    "U19-07"
+   ],
+   "primary": "X04-03",
+   "category": "resource-bounds",
+   "known": "new (design/scale-bottleneck-review.md B20 covers eviction throughput only)",
+   "rationale": "All four trace to request_eviction calling try_send on the 256-entry channel and setting fatal_error on Full, while check_blocklists and active_timers evict in one synchronous pass. One fix: a fence queue sized for all sessions, without a fatal path. High per X04-03: a CIDR blocklist or a partition of more than 256 sessions fail-stops the rank; three verifiers rated the same mechanism medium because it needs more than 256 matching sessions.",
+   "probe_candidate": true,
+   "probe_hint": "rmds daemon test: 300 sessions whose addresses one OSDMap blocklist range covers; run check_blocklists; expect fatal_error() None (today the 257th try_send fails).",
+   "k_id": "K072"
+  },
+  {
+   "cid": "UR-051",
+   "title": "Held session controls with an older attachment token block the recovery marker forever; recovery cannot finish",
+   "area": "mds-runtime-recovery",
+   "severity": "high",
+   "members": [
+    "U20-07"
+   ],
+   "primary": "U20-07",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. High: recovery cannot finish, and one client can trigger it on purpose.",
+   "probe_candidate": true,
+   "probe_hint": "rmds recovery tests: an incomplete member holds an early REQUEST_RENEWCAPS; reconnect it on a new connection id before its attachment completes; expect recovery_marker_ready() to become true (today controls_pending() keeps it false).",
+   "k_id": "K073"
+  },
+  {
+   "cid": "UR-052",
+   "title": "input_capacity() and enqueue() count queue room differently; a burst that the daemon could hold fail-stops the rank",
+   "area": "mds-runtime-recovery",
+   "severity": "high",
+   "members": [
+    "U19-02",
+    "X04-05"
+   ],
+   "primary": "U19-02",
+   "category": "resource-bounds",
+   "known": "partly known: design/scale-bottleneck-review.md B05 still holds at HEAD; the input_capacity/enqueue mismatch is new",
+   "rationale": "Both trace to Server::input_capacity counting only queued entries and raw bytes while Runtime::enqueue also counts owned inputs, retry_wait and a different charge, so queue_message_at reaches fail_runtime(Capacity) before the hold queue is used. One fix: one shared predicate and a 'no capacity' result. X04-05 also restates the back-pressure gap of K090. High.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: queue 127 controls and keep one control owned while its record waits for commit; dispatch one more control; expect it to be held (today input_capacity() is true, enqueue fails and fail_runtime(Capacity) runs).",
+   "k_id": "K074"
+  },
+  {
+   "cid": "UR-053",
+   "title": "Counted-vector decoders reserve count x size_of::<T>() bytes; a hostile count reserves gigabytes and can abort the rank",
+   "area": "auth-denc",
+   "severity": "medium",
+   "members": [
+    "U01-01",
+    "U04-04",
+    "U05-03",
+    "X02-11"
+   ],
+   "primary": "U01-01",
+   "category": "robustness-dos",
+   "known": "new (design/feature-triage.md 3.4 #2 records the 16 MiB fail-stop, not this amplification)",
+   "rationale": "All four describe one bound, n.min(buf.remaining()), copied from denc Vec<T>::decode into proto decode_counted; it limits elements, not bytes. One fix: a shared denc helper that bounds the reservation in bytes. Medium: resource exhaustion by an authenticated client; an abort needs memory pressure or strict overcommit.",
+   "probe_candidate": true,
+   "probe_hint": "proto crate test: decode an MClientSession v6 front with cap_auths count 0xffffffff in a 1 MiB buffer; expect a failure without a reservation above the buffer size (today Vec::with_capacity reserves about remaining x size_of::<MdsCapAuth>()).",
+   "k_id": "K134"
+  },
+  {
+   "cid": "UR-054",
+   "title": "msgr1 reads up to 768 MiB per message with no aggregate byte budget; parallel connections can exhaust memory",
+   "area": "msgr",
+   "severity": "medium",
+   "members": [
+    "X02-07",
+    "U02-07"
+   ],
+   "primary": "X02-07",
+   "category": "resource-bounds",
+   "known": "partly known: design/feature-triage.md 3.4 #2 (16 MiB fail-stop) and design/scale-bottleneck-review.md B05 still hold; the msgr-level allocation is new",
+   "rationale": "Both describe 256 MiB segments allocated before any check and no aggregate byte throttle. Medium: memory exhaustion by authenticated peers.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K120"
+  },
+  {
+   "cid": "UR-055",
+   "title": "KEEPALIVE2 acks grow without bound while the peer does not read; the ack drain amplifies memory about 17x",
+   "area": "msgr",
+   "severity": "medium",
+   "members": [
+    "X02-08"
+   ],
+   "primary": "X02-08",
+   "category": "resource-bounds",
+   "known": "HANDOVER.md 5.3 (outbound backlog has no capacity feedback): still holds; the peer-driven keepalive path is new",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K121"
+  },
+  {
+   "cid": "UR-056",
+   "title": "Messenger out_q and sent queues have no bound; a client that stops reading grows MDS memory without limit",
+   "area": "msgr",
+   "severity": "medium",
+   "members": [
+    "X04-10"
+   ],
+   "primary": "X04-10",
+   "category": "resource-bounds",
+   "known": "HANDOVER.md 5.3 and crates/mds/README.md 'Bounds and missing-key cleanup': still hold at HEAD",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K122"
+  },
+  {
+   "cid": "UR-057",
+   "title": "parse_mon_host_v1 mis-parses IPv6 mon_host forms; the daemon finds no monitor or uses the wrong v1 port",
+   "area": "monc",
+   "severity": "medium",
+   "members": [
+    "U03-01"
+   ],
+   "primary": "U03-01",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "monc crate unit test: parse_mon_host_v1('[v2:[::1]:3300/0,v1:[::1]:6789/0]') must return [::1]:6789 (today a wrong port or no entry).",
+   "k_id": "K125"
+  },
+  {
+   "cid": "UR-058",
+   "title": "The beacon is not gated by a progress heartbeat; the monitor never fails over a wedged rank",
+   "area": "monc",
+   "severity": "medium",
+   "members": [
+    "U03-02"
+   ],
+   "primary": "U03-02",
+   "category": "robustness-dos",
+   "known": "design/feature-triage.md Appendix A.2 (F-CLU-024): still holds at HEAD",
+   "rationale": "Single finding. Medium: a wedged rank is never replaced, which also extends K063.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K126"
+  },
+  {
+   "cid": "UR-059",
+   "title": "Production wakes one parked request per event; lock waiters and EINTR replies wait for unrelated events or a tick",
+   "area": "engine-caps-locks",
+   "severity": "medium",
+   "members": [
+    "U07-08"
+   ],
+   "primary": "U07-08",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding; C++ wakes every flock waiter of the inode on each unlock. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, stepping mode: two SETFILELOCK waiters on one inode; the holder unlocks; expect both waiters to retry in the following steps (today one per wake).",
+   "k_id": "K024"
+  },
+  {
+   "cid": "UR-060",
+   "title": "An oversized Xx flush keeps the client's xattr_version; the client keeps xattrs that the MDS dropped",
+   "area": "engine-caps-locks",
+   "severity": "medium",
+   "members": [
+    "U10-06"
+   ],
+   "primary": "U10-06",
+   "category": "protocol-compat",
+   "known": "new (related: design/feature-triage.md 3.5 #7 still holds at HEAD)",
+   "rationale": "Single finding about the version rule for a dropped oversized blob (C++ uses client version + 1). It is separate from K092 (map limit not passed), although both appear in the same loss scenario. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate: cap flush with dirty Xx and a blob above max_xattr_size; expect xattr_version = client version + 1 (today the client version; test_g0_caps.rs:431 pins it).",
+   "k_id": "K025"
+  },
+  {
+   "cid": "UR-061",
+   "title": "Production READDIR can return an empty chunk without FRAG_END when the first entry does not fit",
+   "area": "engine-namespace",
+   "severity": "medium",
+   "members": [
+    "U04-02"
+   ],
+   "primary": "U04-02",
+   "category": "correctness",
+   "known": "new (HANDOVER.md 3.1 lists only the byte-budget estimate)",
+   "rationale": "Single finding. op_readdir breaks with end=false when the first candidate does not fit, and the proto progress rule in ReaddirReply::fill has no production caller. Medium: edge-case reply that gives the client no progress.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, Fs: a directory whose first entry needs more bytes than the READDIR max_bytes; expect at least one entry or FRAG_END (today zero entries and end false).",
+   "k_id": "K004"
+  },
+  {
+   "cid": "UR-062",
+   "title": "Removed directories report nlink 1 in replies and 0 in caps; libcephfs then reports a wrong st_nlink",
+   "area": "engine-namespace",
+   "severity": "medium",
+   "members": [
+    "U10-05"
+   ],
+   "primary": "U10-05",
+   "category": "posix-semantics",
+   "known": "new",
+   "rationale": "Single finding. inode_stat forces nlink 1 for every directory, also after rmdir, while caps carry 0 and C++ encodes 0. Medium: wrong client-visible attribute in an edge case.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, Fs: client A holds caps on /d, client B removes it with RMDIR; GETATTR by ino shows nlink 1 while the cap message carries 0.",
+   "k_id": "K005"
+  },
+  {
+   "cid": "UR-063",
+   "title": "The retry charge rescans every inode and session several times per step; each step costs O(inodes)",
+   "area": "engine-retry-shards",
+   "severity": "medium",
+   "members": [
+    "U09-05"
+   ],
+   "primary": "U09-05",
+   "category": "performance",
+   "known": "design/scale-bottleneck-review.md B04: still holds at HEAD",
+   "rationale": "Single finding. Medium: per-step O(I) cost on every input.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K033"
+  },
+  {
+   "cid": "UR-064",
+   "title": "Cross-shard rename and link are not crash-atomic: prepares carry no redo data and records apply before commit",
+   "area": "engine-retry-shards",
+   "severity": "medium",
+   "members": [
+    "U09-07",
+    "U09-08",
+    "X08-05",
+    "U06-11"
+   ],
+   "primary": "U09-07",
+   "category": "crash-consistency",
+   "known": "new (shard.rs and the shard record kinds arrived in a3d8655)",
+   "rationale": "All four describe shard.rs as an in-memory model that misses the store.md section 7 protocol: prepares without redo data, link_across without prepare and commit, append_applied publishing records before durability, and session cap refs that drop_old leaves behind (U09-07). One fix, the section 7 protocol driven through Engine::step, resolves them. The verifier of U06-11 refuted its discard_incoming session-ref claim, because incoming copies are unreachable. X08-05 also flags the G4 'passed' claim. Medium: latent, because Server does not use Actors.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate shard tests: link_across into shard 1, then UNLINK of the new name on the destination engine; today op_unlink indexes inodes[&t] and panics.",
+   "k_id": "K034"
+  },
+  {
+   "cid": "UR-065",
+   "title": "Cross-shard records and states fail checked replay and restore; the G4 tests use only the unchecked replay",
+   "area": "engine-retry-shards",
+   "severity": "medium",
+   "members": [
+    "U09-06",
+    "U11-07"
+   ],
+   "primary": "U09-06",
+   "category": "crash-consistency",
+   "known": "new",
+   "rationale": "U09-06 states the defect; U11-07 states that the G4 evidence uses the unchecked Engine::replay, which hides it. One fix: checked-replay rules for the shard kinds and tests through replay_record and restore. Medium: latent.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate shard tests: after rename_across, feed each participant's records to replay_record on an engine restored from its checkpoint; today Invalid('unallocated inode') or Invalid('directory statistics').",
+   "k_id": "K035"
+  },
+  {
+   "cid": "UR-066",
+   "title": "apply_incremental is not atomic; the Objecter keeps a half-applied map and never refetches the failed epoch",
+   "area": "osdc",
+   "severity": "medium",
+   "members": [
+    "U12-02"
+   ],
+   "primary": "U12-02",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "osdc crate unit test: apply_incremental with valid pool changes and an undecodable crush blob; expect Err with the epoch and pools unchanged (today the epoch advances with the old CRUSH map).",
+   "k_id": "K142"
+  },
+  {
+   "cid": "UR-067",
+   "title": "OSDs without a v1 address cause a silent endless connect loop and op timeouts, then a fail-stop that names no cause",
+   "area": "osdc",
+   "severity": "medium",
+   "members": [
+    "G02-04"
+   ],
+   "primary": "G02-04",
+   "category": "protocol-compat",
+   "known": "HANDOVER.md 3.1 and design/feature-triage.md 3.3 #1: still hold at HEAD",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K143"
+  },
+  {
+   "cid": "UR-068",
+   "title": "Checkpoint generations are a 64-per-filesystem lifetime budget; at exhaustion ordinary admission latches off for good",
+   "area": "store",
+   "severity": "medium",
+   "members": [
+    "U19-04"
+   ],
+   "primary": "U19-04",
+   "category": "resource-bounds",
+   "known": "design/feature-triage.md 3.3 #5 and design/scale-bottleneck-review.md B01: still hold at HEAD",
+   "rationale": "P0 constant (64 checkpoint generations); the defect is the permanent latch at the limit, because no collector retires generations. The fix is generation retirement (persistence-contract.md:246). The checkpoint retry loop that follows at a full WAL is K076. Medium keeps the verified severity: the trace verifier rated high (a default filesystem latches after about 1,008-1,024 records); the judge rated the documented latch itself info, because a restart with a larger rmds_max_checkpoint_generations recovers it, and rated the retry loop at the limit medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test with MemoryBackend and Limits.max_checkpoint_generations 2: run three checkpoint windows; today pressure latches and ordinary admission never resumes.",
+   "k_id": "K109"
+  },
+  {
+   "cid": "UR-069",
+   "title": "up:stopping never expires or closes client sessions; the rank never reaches STOPPED and fs down can hang",
+   "area": "mds-daemon",
+   "severity": "medium",
+   "members": [
+    "U22-05",
+    "U16-07"
+   ],
+   "primary": "U22-05",
+   "category": "correctness",
+   "known": "design/feature-triage.md Appendix A.11: still holds at HEAD; a fault test pins it",
+   "rationale": "Both describe STOPPING running no idle expiry and closing no sessions, while new OPENs are still served. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds daemon fault test (daemon/tests/faults.rs:889 pattern): in STOPPING with one idle session past autoclose, expect the session to close and STOPPED to be requested (today the test asserts that the session stays open).",
+   "k_id": "K093"
+  },
+  {
+   "cid": "UR-070",
+   "title": "Spawned tasks are unsupervised and panics unwind; a task panic leaves a silent stall instead of a fail-stop",
+   "area": "mds-daemon",
+   "severity": "medium",
+   "members": [
+    "X05-03",
+    "U16-08",
+    "X04-09"
+   ],
+   "primary": "X05-03",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "All three describe dropped JoinHandles, no panic hook and panic=unwind. One fix: supervise the tasks or abort on panic. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K094"
+  },
+  {
+   "cid": "UR-071",
+   "title": "join_fs from the monitor config DB is ignored; a vanilla Rust standby can take an upgradeable C++ filesystem",
+   "area": "mds-daemon",
+   "severity": "medium",
+   "members": [
+    "U16-09"
+   ],
+   "primary": "U16-09",
+   "category": "deploy-safety",
+   "known": "partly known: design/minimum-feature-set.md:517 (decision 2 option (a) risk)",
+   "rationale": "Single finding. Medium: deploy-safety risk under cephadm and Rook.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K095"
+  },
+  {
+   "cid": "UR-072",
+   "title": "SIGHUP has no handler; log rotation or a terminal hangup kills the daemon without a down:dne beacon",
+   "area": "mds-daemon",
+   "severity": "medium",
+   "members": [
+    "U16-11"
+   ],
+   "primary": "U16-11",
+   "category": "posix-semantics",
+   "known": "design/feature-triage.md 3.3 #7: still holds at HEAD",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K096"
+  },
+  {
+   "cid": "UR-073",
+   "title": "The daemon does not renew the onetime OSDMap subscription after each map; an idle rank misses new blocklists",
+   "area": "mds-daemon",
+   "severity": "medium",
+   "members": [
+    "U13-01"
+   ],
+   "primary": "U13-01",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding; C++ calls maybe_request_map after every map. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K097"
+  },
+  {
+   "cid": "UR-074",
+   "title": "Mutations and lookups authorize the target, not the parent directory; uid and mode checks differ from C++",
+   "area": "mds-security",
+   "severity": "medium",
+   "members": [
+    "X06-05",
+    "U17-06"
+   ],
+   "primary": "X06-05",
+   "category": "security",
+   "known": "new",
+   "rationale": "Both describe request_allowed checking the deepest existing inode instead of the C++ subjects (parent for namespace changes, child then parent for lookups by inode). Medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds server.rs tests (request_allowed): uid=1000 grant; UNLINK of a file owned by uid 2000 in a directory owned by 1000; C++ checks the parent, Rust checks the target mode.",
+   "k_id": "K042"
+  },
+  {
+   "cid": "UR-075",
+   "title": "CREATE layout and pool overrides skip the 'p' grant flag; a tenant without 'p' sets file layouts and pools",
+   "area": "mds-security",
+   "severity": "medium",
+   "members": [
+    "X06-06",
+    "U17-08"
+   ],
+   "primary": "X06-06",
+   "category": "security",
+   "known": "partly fixed at HEAD: design/feature-triage.md 3.4 #1 asked for the p gate; SETXATTR and RMXATTR are gated, CREATE layouts are not",
+   "rationale": "Both describe mask_of giving CREATE only MAY_WRITE while layout and pool overrides apply. Medium: a tenant changes layouts without 'p'.",
+   "probe_candidate": true,
+   "probe_hint": "rmds server.rs tests: grant 'allow rw path=/t' without p; CREATE with a stripe_unit or object_size override; expect denial (today allowed).",
+   "k_id": "K043"
+  },
+  {
+   "cid": "UR-076",
+   "title": "Auth caps are checked when a request is queued, not when it runs; a queued rename can move it out of the grant",
+   "area": "mds-security",
+   "severity": "medium",
+   "members": [
+    "X08-04"
+   ],
+   "primary": "X08-04",
+   "category": "security",
+   "known": "new",
+   "rationale": "Single finding; the grant is not rechecked at execution. Medium: a narrow race.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: with a commit in flight, queue an unrestricted RENAME of /home/alice/shared to /home/bob/shared, then a MKDIR of alice under the 'shared' inode; after the drain /home/bob/shared/n exists (C++ returns EACCES).",
+   "k_id": "K044"
+  },
+  {
+   "cid": "UR-077",
+   "title": "The auth check runs before the completed-request table; a committed retry gets EACCES and its releases drop",
+   "area": "mds-security",
+   "severity": "medium",
+   "members": [
+    "U17-13"
+   ],
+   "primary": "U17-13",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding; C++ answers completed retries before check_access and processes embedded releases first. The retry_keys bookkeeping is K083. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: commit a SETATTR, move its target out of the grant, resend the same tid as a retry; expect the committed reply (today EACCES).",
+   "k_id": "K045"
+  },
+  {
+   "cid": "UR-078",
+   "title": "At the 1,024-session limit, and during a close, REQUEST_OPEN is dropped without a reply; the client hangs",
+   "area": "mds-session-output",
+   "severity": "medium",
+   "members": [
+    "U21-05",
+    "U17-10",
+    "X01-07"
+   ],
+   "primary": "U21-05",
+   "category": "protocol-compat",
+   "known": "design/feature-triage.md 3.4 #7 and design/scale-bottleneck-review.md B09: still hold at HEAD; the drop during a close is new",
+   "rationale": "P0 constant (1,024 sessions per rank); the defect is the silent drop at the limit, not the limit. All three describe queue_session_at dropping REQUEST_OPEN with only a debug log; X01-07 adds the same drop while a previous incarnation closes. One fix: REJECT at the limit and defer the OPEN until the close completes. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: fill 1,024 sessions and send one more REQUEST_OPEN; expect a REJECT (today no reply; g2_r3_interleaved_open_completions_keep_live_plus_reserved_within_limit pins the drop).",
+   "k_id": "K056"
+  },
+  {
+   "cid": "UR-079",
+   "title": "A CLOSE parked in WaitSeq has no timer and D6 skips Closing sessions; a vanished client keeps its caps and locks",
+   "area": "mds-session-output",
+   "severity": "medium",
+   "members": [
+    "U19-09",
+    "U18-07"
+   ],
+   "primary": "U19-09",
+   "category": "correctness",
+   "known": "new (crates/mds/README.md documents WaitSeq without a timer or fence)",
+   "rationale": "Both describe CloseStage::WaitSeq without a timer while active_timers skips Closing sessions. One fix: a timeout or fence for WaitSeq. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: REQUEST_CLOSE, then counted output before close_ready; the client stops; advance past autoclose; expect fencing (today the session stays Closing).",
+   "k_id": "K057"
+  },
+  {
+   "cid": "UR-080",
+   "title": "request_owners entries of cancelled or unanswered requests are never removed; the map grows for the daemon lifetime",
+   "area": "mds-session-output",
+   "severity": "medium",
+   "members": [
+    "X01-06",
+    "U19-12"
+   ],
+   "primary": "X01-06",
+   "category": "resource-bounds",
+   "known": "new",
+   "rationale": "Both describe removal of request_owners entries only on a Reply effect. Medium: unbounded growth over the daemon lifetime.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K058"
+  },
+  {
+   "cid": "UR-081",
+   "title": "Raising required_client_features evicts nobody; noncompliant sessions keep caps until autoclose",
+   "area": "mds-session-output",
+   "severity": "medium",
+   "members": [
+    "U21-03"
+   ],
+   "primary": "U21-03",
+   "category": "protocol-compat",
+   "known": "partly known: design/feature-triage.md 5.2 lists required_client_features as partly built; the missing eviction is new",
+   "rationale": "Single finding; C++ evicts at once. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: an Open session without feature bit X; set_mdsmap with required_client_features including X; expect an eviction request (today none, and input is dropped).",
+   "k_id": "K059"
+  },
+  {
+   "cid": "UR-082",
+   "title": "Every startup trims WAL keys from sequence 0; failover time grows with the lifetime record count of the filesystem",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "X03-05",
+    "U14-04"
+   ],
+   "primary": "X03-05",
+   "category": "performance",
+   "known": "new",
+   "rationale": "Both trace to TrimInitial starting at 0 because OpenedShard does not expose the persisted TRIMMED value, and StableStore::trim writing even for an empty page. One fix: start at the persisted position and skip the no-op write. Medium, not high (X03-05 is high): at HEAD defaults the 64-generation P0 budget (no checkpoint GC) caps lifetime coverage near 1,000 records, so the startup trim costs about 128 operations; one X03-05 verifier rated it low for that reason. The cost reaches minutes of REPLAY only after an operator raises rmds_max_checkpoint_generations, the documented remedy for K109 (the U14-04 scenario, medium), or after checkpoint GC lands. Recovery still finishes.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K067"
+  },
+  {
+   "cid": "UR-083",
+   "title": "The SharedBackend uncertain-outcome list never drains; after 128 unknown outcomes every store mutation fails",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "G01-04",
+    "U20-11",
+    "U21-02",
+    "X03-07"
+   ],
+   "primary": "G01-04",
+   "category": "resource-bounds",
+   "known": "new",
+   "rationale": "All four trace to Attempts.uncertain gaining one entry per UnknownOutcome or lost-authority write and never shrinking, with a 128-entry Capacity gate. X03-07 also names slow listings that latch pressure, which is K107. Medium: transient faults accumulate into a permanent fail-stop.",
+   "probe_candidate": true,
+   "probe_hint": "rmds persistence test with MemoryBackend: 128 WAL appends that return UnknownOutcome and later reconcile; expect the next append to succeed (today StoreError::Capacity).",
+   "k_id": "K075"
+  },
+  {
+   "cid": "UR-084",
+   "title": "After a checkpoint Capacity latch, a full WAL starts another full checkpoint on every storage event (hot loop)",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "U19-06",
+    "U14-03"
+   ],
+   "primary": "U19-06",
+   "category": "robustness-dos",
+   "known": "partly known: the latch is design/feature-triage.md 3.3 #5 and design/scale-bottleneck-review.md B01 (still hold); the retry loop is new",
+   "rationale": "Both describe the WAL-full branch ignoring pressure after a checkpoint Capacity, so each storage event starts another full checkpoint. One fix: a sticky exhausted state with backoff. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: max_checkpoint_generations 0 so write_checkpoint returns Capacity; fill the WAL with control records and keep one Tick queued; count Checkpoint commands over 10 storage events (today one per event).",
+   "k_id": "K076"
+  },
+  {
+   "cid": "UR-085",
+   "title": "Session timers have no grace after beacon lag clears; clients go STALE or are evicted at the first healthy tick",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "U22-03",
+    "U16-05"
+   ],
+   "primary": "U22-03",
+   "category": "correctness",
+   "known": "new (design/recovery-contract.md section 4 cites find_idle_sessions but omits its last_cleared_laggy guard)",
+   "rationale": "Both describe active_timers running at the first healthy tick without the C++ last_cleared_laggy grace; a fault test pins the eviction. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds daemon fault test (daemon/tests/faults.rs:888 pattern): clear beacon_lag_override after a lag longer than autoclose; expect no eviction within session_timeout after the clear (today eviction at the next tick).",
+   "k_id": "K077"
+  },
+  {
+   "cid": "UR-086",
+   "title": "Reconnect expiry counts only applied reconnects and runs while reconnects are held; on-time clients are fenced",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "U20-05",
+    "U16-06"
+   ],
+   "primary": "U20-05",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Both describe expire_reconnect measuring activity only for applied chunks and running while reconnects are held for health. One fix: count receipt time and skip expiry while unhealthy. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds recovery test: a member's reconnect arrives before the deadline while the daemon holds it for health (or its attachment is pending); advance past the deadline; expect no fence (today fenced).",
+   "k_id": "K078"
+  },
+  {
+   "cid": "UR-087",
+   "title": "Renewals during recovery do not advance the D6 activity clock; sessions can go STALE at the first ACTIVE tick",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "U20-06"
+   ],
+   "primary": "U20-06",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds recovery test: a reconstructed session sends REQUEST_RENEWCAPS during RECONNECT; after ACTIVE expect last_renew at the renewal time and no STALE at the first tick.",
+   "k_id": "K079"
+  },
+  {
+   "cid": "UR-088",
+   "title": "The recovery drain does not check control-queue room; in-budget held input overfills the queue and fails the rank",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "U20-04"
+   ],
+   "primary": "U20-04",
+   "category": "resource-bounds",
+   "known": "new",
+   "rationale": "Single finding; the drain lacks the room check of the ordinary path. Medium.",
+   "probe_candidate": true,
+   "probe_hint": "rmds recovery test: hold 200 dirty CAPS messages, within the 896 early-input budget, and drive recovery_turn; expect no fail_runtime (today enqueue refuses at 128).",
+   "k_id": "K080"
+  },
+  {
+   "cid": "UR-089",
+   "title": "cancel_requests subtracts a control-charged UNLOCK from normal_bytes; the underflow panics the debug daemon",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "U19-10"
+   ],
+   "primary": "U19-10",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. Medium: a debug panic on a rare path (UNLOCK in retry_wait, then cancel).",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: a SETFILELOCK UNLOCK charged to control_bytes gets RetryCapacity, a later Busy moves it to normal, then REQUEST_CLOSE runs cancel_requests; expect no subtraction overflow panic in the debug build.",
+   "k_id": "K081"
+  },
+  {
+   "cid": "UR-090",
+   "title": "Controls always run before ordinary requests; a sustained control stream starves every ordinary request",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "U19-13"
+   ],
+   "primary": "U19-13",
+   "category": "performance",
+   "known": "related to design/scale-bottleneck-review.md B02/B05 (still hold); the starvation is not listed",
+   "rationale": "Single finding. Medium: starvation under sustained control load.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K082"
+  },
+  {
+   "cid": "UR-091",
+   "title": "A committed retry answered by a daemon-side error never leaves retry_keys; CLIENTREPLAY never ends",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "U20-10"
+   ],
+   "primary": "U20-10",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding about retry_keys bookkeeping; the auth-check order is K045. Medium, not high: recovery cannot finish, but the trigger needs an auth denial of a committed retry (verifier assessment).",
+   "probe_candidate": true,
+   "probe_hint": "rmds recovery test: a committed CREATE whose reply was lost; change the grant so request_allowed denies the retry; drain in CLIENTREPLAY; expect retry_keys to empty and ACTIVE to be requested.",
+   "k_id": "K083"
+  },
+  {
+   "cid": "UR-092",
+   "title": "Checkpoint export runs synchronously on the single daemon event loop; no other event drains during a checkpoint",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "X04-11"
+   ],
+   "primary": "X04-11",
+   "category": "performance",
+   "known": "design/scale-bottleneck-review.md B03: still holds at HEAD",
+   "rationale": "Single finding. The verifier removed the startup claim: restore runs in REPLAY, before the daemon requests RECONNECT, so it only lengthens replay. Each checkpoint export in pump still stops event draining on the daemon loop. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K084"
+  },
+  {
+   "cid": "UR-093",
+   "title": "At failsafe-full the OSD drops MDS writes without a reply; retries end in a fail-stop and every successor crash-loops",
+   "area": "mds-runtime-recovery",
+   "severity": "medium",
+   "members": [
+    "G01-02"
+   ],
+   "primary": "G01-02",
+   "category": "error-handling",
+   "known": "new (design/feature-triage.md 3.3 #6 did not trace a refused WAL write; 3.3 #4 no health metric still holds)",
+   "rationale": "Single finding. Medium: needs a near-full cluster.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K085"
+  },
+  {
+   "cid": "UR-094",
+   "title": "The offline CI lane fails at HEAD on strict clippy; engine errors hide rmds errors, and the docs claim the lane passes",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U23-06",
+    "U09-11",
+    "X07-04",
+    "X08-07"
+   ],
+   "primary": "U23-06",
+   "category": "ci",
+   "known": "new at HEAD (regression from a3d8655); the strict-Clippy pass claims in HANDOVER.md and the G0 closeout are stale",
+   "rationale": "All four describe ci-offline.sh:10 (cargo clippy -D warnings) exiting 101 on five engine lints from a3d8655, which hide latent rmds lints. One fix: clear the lints and correct the pass claims. X08-07 also reports the Python discovery failure, which is K149. Medium: the lane gates nothing.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K148"
+  },
+  {
+   "cid": "UR-095",
+   "title": "Import-time mock patches in test_g3_wire_tcp.py leak into every module; Python discovery in the offline lane fails",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "X07-03",
+    "U23-07",
+    "U24-04",
+    "U25-04",
+    "U26-01"
+   ],
+   "primary": "X07-03",
+   "category": "ci",
+   "known": "partly known: AGENTS.md ('Combined256 remains FAILED ... 246 Popen denials') and current/terra-ci-offline.md item 1 record the symptom; still holds at HEAD",
+   "rationale": "All five trace to test_g3_wire_tcp.py starting process-global unittest.mock patches at import without a stop, so unittest discovery runs every module under the guard. One fix: scope the guards to that module's tests. Medium: the lane is red and safety tests error.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K149"
+  },
+  {
+   "cid": "UR-096",
+   "title": "No randomized test drives Engine::step and journal_event and checks committed states with checked replay or restore",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U06-09",
+    "U08-09",
+    "G03-08",
+    "U10-07",
+    "X07-05"
+   ],
+   "primary": "U06-09",
+   "category": "test-gap",
+   "known": "partly known: HANDOVER.md 3.1 states that the legacy helpers are not the production path; the capability does not exist at HEAD",
+   "rationale": "All five ask for one capability: a seeded model test on the production step path (EngineInput, RecordPermit, journal_event) that passes each committed state through replay_record and Engine::restore. Medium: test gap on the crash-consistency invariant that K001, K009 and K010 break.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K150"
+  },
+  {
+   "cid": "UR-097",
+   "title": "Replay-equivalence checks compare only inodes and dentries; retry tables, allocator, floors and jobs are unchecked",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U11-05",
+    "U10-09"
+   ],
+   "primary": "U11-05",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Both ask for a full recovery-state comparison instead of namespace_eq. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K151"
+  },
+  {
+   "cid": "UR-098",
+   "title": "Crash cuts are hand-picked; no test replays every record-boundary prefix or a lost creator reply",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U11-06"
+   ],
+   "primary": "U11-06",
+   "category": "test-gap",
+   "known": "new; related to current/g3-follow-up.md item 1 for the mounted case",
+   "rationale": "Single finding; it asks for an exhaustive prefix-replay harness, a capability distinct from K150 and K151. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K152"
+  },
+  {
+   "cid": "UR-099",
+   "title": "The stress test and G0 harness check no section 7 reply invariants, cap sequence order or safe-reply order",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U10-08"
+   ],
+   "primary": "U10-08",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K153"
+  },
+  {
+   "cid": "UR-100",
+   "title": "Security and protocol checks have a cfg(test) copy; no test drives the production auth-cap request and OPEN paths",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "X08-06",
+    "U17-11",
+    "X06-07"
+   ],
+   "primary": "X08-06",
+   "category": "test-gap",
+   "known": "partly fixed at HEAD: design/feature-triage.md 3.7 said no test covers auth caps; tests now exist only on the cfg(test) path",
+   "rationale": "All three ask for tests on queue_message_at and queue_session_at with restricted grants instead of the cfg(test) Server<MemJournal>::handle copy. Medium: test gap on the tenant boundary, where K038 and K039 exist.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K154"
+  },
+  {
+   "cid": "UR-101",
+   "title": "Robustness tests cover only proto client decoders; msgr1, cephx, monc, osdc and store inputs get no adversarial tests",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "X07-07",
+    "X02-09"
+   ],
+   "primary": "X07-07",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Both ask for adversarial input beyond the proto decoders (msgr1 frames and handshake, cephx, monc, osdc, store). The note of X02-09 on the daemon fail-stop test belongs to K089. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K155"
+  },
+  {
+   "cid": "UR-102",
+   "title": "Five test bodies return early and count as passes, including all cephx interop tests and the absent mdsv1 capture",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "X07-09",
+    "U27-06"
+   ],
+   "primary": "X07-09",
+   "category": "test-gap",
+   "known": "design/feature-triage.md 3.7 (four early-return bodies count as passes): still holds at HEAD, now five with test_g4_cluster",
+   "rationale": "Both describe early-return bodies that report ok; X07-09 includes kernel_v1_mdsv1_capture, whose capture was never recorded. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K156"
+  },
+  {
+   "cid": "UR-103",
+   "title": "Golden captures hold no real reconnect, snap, quota, lease, forward or reclaim messages from unmodified clients",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U27-03",
+    "U05-06"
+   ],
+   "primary": "U27-03",
+   "category": "test-gap",
+   "known": "HANDOVER.md 3.2 (proto): still holds at HEAD",
+   "rationale": "Both ask for real-client captures of the same message families. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K157"
+  },
+  {
+   "cid": "UR-104",
+   "title": "No golden bytes pin the current WAL record v3, checkpoint, session-row and ShardCommit encodings",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "X07-06"
+   ],
+   "primary": "X07-06",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K158"
+  },
+  {
+   "cid": "UR-105",
+   "title": "No test reaches the cephx ticket tamper checks or the unanswered-challenge rejection",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U01-02"
+   ],
+   "primary": "U01-02",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Medium: these checks are the only defence for tickets sealed without a MAC.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K159"
+  },
+  {
+   "cid": "UR-106",
+   "title": "Ticket renewal, rotating-secret refresh, keepalive timeout and multi-monitor hunting have no offline test",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U03-03"
+   ],
+   "primary": "U03-03",
+   "category": "test-gap",
+   "known": "HANDOVER.md 3.2 (renewal and rotating refresh not observed live): still holds; no offline test",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K160"
+  },
+  {
+   "cid": "UR-107",
+   "title": "Beacon::is_laggy grace logic, the daemon self-fencing gate, has no test",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U03-04"
+   ],
+   "primary": "U03-04",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Medium: this gate keeps a deposed rank from serving.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K161"
+  },
+  {
+   "cid": "UR-108",
+   "title": "No negative test pins the trim bounds (sequence above coverage, stale descriptor, gap above trimmed)",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U14-06"
+   ],
+   "primary": "U14-06",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K162"
+  },
+  {
+   "cid": "UR-109",
+   "title": "No test drives run(), on_mon_event, on_mdsmap or shutdown; the rank state machine is untested",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U16-12"
+   ],
+   "primary": "U16-12",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K163"
+  },
+  {
+   "cid": "UR-110",
+   "title": "Worker unknown-outcome coverage is one applied WAL append; other commands and unapplied writes are untested",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U21-04"
+   ],
+   "primary": "U21-04",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K164"
+  },
+  {
+   "cid": "UR-111",
+   "title": "Commit-before-release checks run under paused output and cannot fail; the reply-before-Closed window is untested",
+   "area": "tests-ci",
+   "severity": "medium",
+   "members": [
+    "U22-04"
+   ],
+   "primary": "U22-04",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K165"
+  },
+  {
+   "cid": "UR-112",
+   "title": "newfs.sh deletes filesystem a with no cluster-identity guard; ci-live.sh and capture.sh run it on the shared cluster",
+   "area": "deploy-devcluster",
+   "severity": "medium",
+   "members": [
+    "X07-08",
+    "U23-01",
+    "U27-01"
+   ],
+   "primary": "X07-08",
+   "category": "deploy-safety",
+   "known": "partly known: scripts/VERIFICATION.md:14-16 documents that the lane deletes the filesystem; the missing cluster-identity guard and the capture.sh path are new",
+   "rationale": "All three reach the destructive newfs.sh on the fixed /mnt/workspace/devcluster-data cluster without identity proof: ci-live.sh behind an env var that the workflow always sets, and capture.sh mds-v1-boot without a guard. One fix, an fsid-bound guard in newfs.sh that both callers must satisfy, closes both paths. Medium: a plausible mistake destroys the preserved filesystem.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K184"
+  },
+  {
+   "cid": "UR-113",
+   "title": "Live-lane daemons inherit the flock fd and RUNNER_TRACKING_ID; the host lock leaks or the runner kills memstore OSDs",
+   "area": "deploy-devcluster",
+   "severity": "medium",
+   "members": [
+    "U23-02"
+   ],
+   "primary": "U23-02",
+   "category": "ci",
+   "known": "new",
+   "rationale": "Single finding. Medium: the runner can kill memstore OSDs, which loses their data.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K185"
+  },
+  {
+   "cid": "UR-114",
+   "title": "umount.sh escalates EBUSY to umount -f; on a healthy busy mount the kernel aborts I/O and drops dirty data",
+   "area": "deploy-devcluster",
+   "severity": "medium",
+   "members": [
+    "U23-03"
+   ],
+   "primary": "U23-03",
+   "category": "deploy-safety",
+   "known": "new",
+   "rationale": "Single finding. Medium: a plausible mistake drops dirty data.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K186"
+  },
+  {
+   "cid": "UR-115",
+   "title": "stop.sh SIGKILLs memstore OSDs after 60 s; a kill during the non-atomic save destroys the cluster data",
+   "area": "deploy-devcluster",
+   "severity": "medium",
+   "members": [
+    "U23-04"
+   ],
+   "primary": "U23-04",
+   "category": "crash-consistency",
+   "known": "new",
+   "rationale": "Single finding. Medium: a plausible stop destroys cluster data.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K187"
+  },
+  {
+   "cid": "UR-116",
+   "title": "mount_guard canonical() lstat()s mount roots; with a dead MDS, umount.sh and the FUSE identity fallback hang",
+   "area": "deploy-devcluster",
+   "severity": "medium",
+   "members": [
+    "U23-05",
+    "U24-02"
+   ],
+   "primary": "U23-05",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "Both trace to canonical() (Path.resolve) statting the final mount-root component (mount_guard.py:16). One fix: resolve without a stat of the final component. Medium: cleanup hangs on a dead-MDS mount.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K188"
+  },
+  {
+   "cid": "UR-117",
+   "title": "isolate_mount unmounts any same-path CephFS mount in another namespace, not only propagated copies",
+   "area": "deploy-devcluster",
+   "severity": "medium",
+   "members": [
+    "U24-01"
+   ],
+   "primary": "U24-01",
+   "category": "deploy-safety",
+   "known": "new",
+   "rationale": "Single finding. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K189"
+  },
+  {
+   "cid": "UR-118",
+   "title": "G3 round 1 can SIGKILL an unreviewed active binary and still count toward the two-round APPLICATION_PASS",
+   "area": "qa-tooling",
+   "severity": "medium",
+   "members": [
+    "U25-01"
+   ],
+   "primary": "U25-01",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. Medium: the gate result can include an unreviewed binary.",
+   "probe_candidate": true,
+   "probe_hint": "Python suite (scripts/tests/test_g3_application.py, run alone): make /proc/<pid>/exe of the original active hash differently from --binary; expect a refusal before SIGKILL (today round 1 proceeds).",
+   "k_id": "K197"
+  },
+  {
+   "cid": "UR-119",
+   "title": "compare() loss paths for data, size, mtime, nlink, xattrs and missing entries have no negative test",
+   "area": "qa-tooling",
+   "severity": "medium",
+   "members": [
+    "U25-03"
+   ],
+   "primary": "U25-03",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Medium: the oracle of seven native cases has no negative test.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K198"
+  },
+  {
+   "cid": "UR-120",
+   "title": "The wire connect-retry check models only C++; a kernel reconnect after RETRY_SESSION or RESETSESSION latches WireCeph1",
+   "area": "qa-tooling",
+   "severity": "medium",
+   "members": [
+    "U26-02"
+   ],
+   "primary": "U26-02",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. Medium: the reader latches on normal kernel behaviour and fails valid trials.",
+   "probe_candidate": true,
+   "probe_hint": "Python suite (scripts/tests/test_g3_wire_ceph.py, run alone): feed a kernel-style CONNECT with a new global_seq after RETRY_SESSION; expect no WireCeph1 latch.",
+   "k_id": "K199"
+  },
+  {
+   "cid": "UR-121",
+   "title": "TcpReader latches on a refused connect (SYN then RST|ACK) and fails finish on an unanswered SYN",
+   "area": "qa-tooling",
+   "severity": "medium",
+   "members": [
+    "U26-03"
+   ],
+   "primary": "U26-03",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. Medium: the reader latches on normal TCP behaviour and fails valid trials.",
+   "probe_candidate": true,
+   "probe_hint": "Python suite (scripts/tests/test_g3_wire_tcp.py, run alone): feed TcpReader a SYN, then RST|ACK with seq 0 and ack ISN+1; expect a refused stream, not a 'missing SYN-ACK/ACK' latch.",
+   "k_id": "K200"
+  },
+  {
+   "cid": "UR-122",
+   "title": "CephReader latches when a client abandons msgr1 negotiation, for example after a same-port restart",
+   "area": "qa-tooling",
+   "severity": "medium",
+   "members": [
+    "U26-04"
+   ],
+   "primary": "U26-04",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. Medium: the reader latches on normal client recovery behaviour.",
+   "probe_candidate": true,
+   "probe_hint": "Python suite (scripts/tests/test_g3_wire_ceph.py, run alone): feed CephReader a server banner, then a client FIN during negotiation; expect an abandoned stream, not 'transport ended inside required frame/negotiation'.",
+   "k_id": "K201"
+  },
+  {
+   "cid": "UR-123",
+   "title": "gen_live.sh, gen_privmon.sh and gen_ops.sh begin with rm -rf on the caller's workdir argument",
+   "area": "qa-tooling",
+   "severity": "medium",
+   "members": [
+    "U27-02"
+   ],
+   "primary": "U27-02",
+   "category": "deploy-safety",
+   "known": "new",
+   "rationale": "Single finding. Medium: a mistaken argument deletes a directory.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K202"
+  },
+  {
+   "cid": "UR-124",
+   "title": "[untracked] Fault cut guards suppress output before any checked commit; failed selections hang without a verdict",
+   "area": "untracked",
+   "severity": "medium",
+   "members": [
+    "U28-01"
+   ],
+   "primary": "U28-01",
+   "category": "correctness",
+   "known": "new (current/sol-g3-fault-hooks.md blockers do not list the bind-time suppression)",
+   "rationale": "Single finding in untracked draft code. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K229"
+  },
+  {
+   "cid": "UR-125",
+   "title": "[untracked] Seven untracked test modules depend on guard helpers absent from HEAD and cannot run",
+   "area": "untracked",
+   "severity": "medium",
+   "members": [
+    "U29-01"
+   ],
+   "primary": "U29-01",
+   "category": "ci",
+   "known": "partly known: current/terra-ci-offline-tests-r2.md keeps the P4 helper migration open",
+   "rationale": "Single finding in untracked code. Medium. Promoting the reviewed scoped helper (offline_guard, GuardedTestCase, no import-time patch.start) into the tracked test_g3_wire_tcp.py also removes the import-time patches of K149. K149 can also be fixed without these names, so the two clusters stay separate.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K237"
+  },
+  {
+   "cid": "UR-126",
+   "title": "[untracked] P4 B1/B2 report a wrong pre-resend snapshot as PREREQUISITE_MISSING (exit 2), not as a failure",
+   "area": "untracked",
+   "severity": "medium",
+   "members": [
+    "U29-02"
+   ],
+   "primary": "U29-02",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding in untracked code. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K238"
+  },
+  {
+   "cid": "UR-127",
+   "title": "[untracked] P4 A0-A3 expect the parent inode as reply target and skip the changed-target SAFE -EINTR check",
+   "area": "untracked",
+   "severity": "medium",
+   "members": [
+    "U29-03"
+   ],
+   "primary": "U29-03",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding in untracked code. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K239"
+  },
+  {
+   "cid": "UR-128",
+   "title": "[untracked] check_call_wire compares masked syscall flags with raw wire flags; genuine Open joins fail",
+   "area": "untracked",
+   "severity": "medium",
+   "members": [
+    "U29-04"
+   ],
+   "primary": "U29-04",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding in untracked code. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K240"
+  },
+  {
+   "cid": "UR-129",
+   "title": "[untracked] P4 N1 looks for the uuid in session op 1 (the MDS OPEN reply); msgr type and direction are unchecked",
+   "area": "untracked",
+   "severity": "medium",
+   "members": [
+    "U29-05"
+   ],
+   "primary": "U29-05",
+   "category": "protocol-compat",
+   "known": "new (current/terra-g3-native-p4-identity-r2.md covered only the header tid)",
+   "rationale": "Single finding in untracked code. Medium.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K241"
+  },
+  {
+   "cid": "UR-130",
+   "title": "Ticket names and cap strings must be UTF-8; clients with non-UTF-8 byte strings get BADAUTHORIZER",
+   "area": "auth-denc",
+   "severity": "low",
+   "members": [
+    "U01-04"
+   ],
+   "primary": "U01-04",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K136"
+  },
+  {
+   "cid": "UR-131",
+   "title": "The keyring parser rejects files that C++ KeyRing::decode accepts ([global], caps_<svc>, escaped quotes)",
+   "area": "auth-denc",
+   "severity": "low",
+   "members": [
+    "U01-05"
+   ],
+   "primary": "U01-05",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K137"
+  },
+  {
+   "cid": "UR-132",
+   "title": "gen_features.py parses a header comment and emits a false MON_METADATA constant on bit 2",
+   "area": "auth-denc",
+   "severity": "low",
+   "members": [
+    "U01-06",
+    "U23-14"
+   ],
+   "primary": "U01-06",
+   "category": "maintainability",
+   "known": "new",
+   "rationale": "Both describe the gen_features.py regex matching the deprecation example inside a comment. Low: no code uses the constant.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K138"
+  },
+  {
+   "cid": "UR-133",
+   "title": "The messenger has no connection cap and no idle timeout; idle and pre-auth connections keep descriptors and memory",
+   "area": "msgr",
+   "severity": "low",
+   "members": [
+    "X02-10"
+   ],
+   "primary": "X02-10",
+   "category": "robustness-dos",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K123"
+  },
+  {
+   "cid": "UR-134",
+   "title": "Client-side RESETSESSION drops queued and unacknowledged messages without an event to the application",
+   "area": "msgr",
+   "severity": "low",
+   "members": [
+    "U02-09"
+   ],
+   "primary": "U02-09",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding; the production MDS does not use this path. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K124"
+  },
+  {
+   "cid": "UR-135",
+   "title": "The hunt backoff multiplier never decays while connected; later hunts can wait up to 30 s per monitor",
+   "area": "monc",
+   "severity": "low",
+   "members": [
+    "U03-05"
+   ],
+   "primary": "U03-05",
+   "category": "robustness-dos",
+   "known": "new; related HANDOVER.md 3.2 (one monitor at a time) still holds",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K127"
+  },
+  {
+   "cid": "UR-136",
+   "title": "The bootstrap MonMap has auth_epoch 0; the first MonMap v10 wipes the new rotating secrets and tickets",
+   "area": "monc",
+   "severity": "low",
+   "members": [
+    "U03-06"
+   ],
+   "primary": "U03-06",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": true,
+   "probe_hint": "monc crate fake-monitor test (tests/test_g0_monitor.rs): after the first auth, send MonMap v10 with auth_epoch 1; expect the rotating secrets and tickets to stay (today they are wiped).",
+   "k_id": "K128"
+  },
+  {
+   "cid": "UR-137",
+   "title": "renew_subs re-sends every subscription; each new want makes the monitor resend the full FSMap",
+   "area": "monc",
+   "severity": "low",
+   "members": [
+    "U03-07"
+   ],
+   "primary": "U03-07",
+   "category": "performance",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K129"
+  },
+  {
+   "cid": "UR-138",
+   "title": "mon_host host names are dropped without resolution or an error; the daemon exits with no v1 monitor address",
+   "area": "monc",
+   "severity": "low",
+   "members": [
+    "G02-09",
+    "U03-08"
+   ],
+   "primary": "G02-09",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Both describe parse_one accepting only IP literals and dropping host names silently. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K130"
+  },
+  {
+   "cid": "UR-139",
+   "title": "mds_beacon_grace, mds_beacon_interval and mon_client timers are hard-coded and ignore ceph.conf",
+   "area": "monc",
+   "severity": "low",
+   "members": [
+    "U03-09"
+   ],
+   "primary": "U03-09",
+   "category": "correctness",
+   "known": "partly known: design/feature-triage.md Appendix A.1 (F-ADM-061) still holds; the ceph.conf values are new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K131"
+  },
+  {
+   "cid": "UR-140",
+   "title": "monc::CephConf expands $var references without a loop guard; a two-key cycle overflows the stack",
+   "area": "monc",
+   "severity": "low",
+   "members": [
+    "U03-10"
+   ],
+   "primary": "U03-10",
+   "category": "maintainability",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": true,
+   "probe_hint": "monc crate unit test: CephConf with a = $b and b = $a; get('a') must return without recursion (today stack overflow).",
+   "k_id": "K132"
+  },
+  {
+   "cid": "UR-141",
+   "title": "MonClient hunts one monitor at a time; dead monitors earlier in the rotation delay re-authentication",
+   "area": "monc",
+   "severity": "low",
+   "members": [
+    "G02-08"
+   ],
+   "primary": "G02-08",
+   "category": "robustness-dos",
+   "known": "HANDOVER.md 3.2: still holds at HEAD",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K133"
+  },
+  {
+   "cid": "UR-142",
+   "title": "check_invariants does not require the GETFILELOCK extra; a success reply without it can oops the kernel",
+   "area": "proto",
+   "severity": "low",
+   "members": [
+    "U04-03"
+   ],
+   "primary": "U04-03",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding; production replies carry the extra today. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K139"
+  },
+  {
+   "cid": "UR-143",
+   "title": "The temporary decode_capture example hard-codes absolute paths and is built by every workspace test and lint run",
+   "area": "proto",
+   "severity": "low",
+   "members": [
+    "U05-05"
+   ],
+   "primary": "U05-05",
+   "category": "maintainability",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K140"
+  },
+  {
+   "cid": "UR-144",
+   "title": "Checked replay copies and validates the whole engine state twice per record; startup replay is O(records x inodes)",
+   "area": "engine-durability",
+   "severity": "low",
+   "members": [
+    "G03-10",
+    "U06-12"
+   ],
+   "primary": "G03-10",
+   "category": "performance",
+   "known": "new",
+   "rationale": "Both describe replay_record restoring a full candidate engine and validating it before and after each record. One fix removes the redundant copy and validation. Low: the default tail is small.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K013"
+  },
+  {
+   "cid": "UR-145",
+   "title": "The engine exports prototype entry points and documents journal_committed as the async callback; only docs guard them",
+   "area": "engine-durability",
+   "severity": "low",
+   "members": [
+    "X08-11",
+    "U06-10"
+   ],
+   "primary": "X08-11",
+   "category": "maintainability",
+   "known": "new",
+   "rationale": "U06-10 (docs name journal_committed as the async callback) and X08-11 (prototype helpers stay pub) share one fix: gate the compatibility helpers behind cfg(test) or a compat feature and correct the docs. X08-09 item 3 repeats the docs point. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K014"
+  },
+  {
+   "cid": "UR-146",
+   "title": "truncate_seq wraps to 0 after 2^32-1 truncations; validate_state then rejects the Truncate job and the FS cannot load",
+   "area": "engine-durability",
+   "severity": "low",
+   "members": [
+    "G03-09"
+   ],
+   "primary": "G03-09",
+   "category": "crash-consistency",
+   "known": "new",
+   "rationale": "Single finding. Low: the trigger needs about 4.3e9 truncations of one file, although the result is an unloadable state.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate: Engine::restore of a crafted checkpoint whose file has truncate_seq u32::MAX, one shrinking SETATTR, then checkpoint() and Engine::restore; today Invalid('truncate sequence').",
+   "k_id": "K015"
+  },
+  {
+   "cid": "UR-147",
+   "title": "Stale-cap evaluation force-revokes an in-progress write revocation instead of evicting the client",
+   "area": "engine-caps-locks",
+   "severity": "low",
+   "members": [
+    "U07-10"
+   ],
+   "primary": "U07-10",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding; dormant until the engine stale path runs in production (K065). Low.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, Fs: cap with Fw in revocation, Engine::session_stale for that client, then a read-only loss; expect EvictClient (today force_revoke).",
+   "k_id": "K026"
+  },
+  {
+   "cid": "UR-148",
+   "title": "REPLAY requests still apply and charge embedded cap releases; C++ skips releases for replays",
+   "area": "engine-caps-locks",
+   "severity": "low",
+   "members": [
+    "U09-12",
+    "U07-11"
+   ],
+   "primary": "U09-12",
+   "category": "protocol-compat",
+   "known": "design/feature-triage.md 3.5 #3: still holds at HEAD",
+   "rationale": "Both describe dispatch_captured and the projection processing embedded releases without an is_replay() check. Low: unmodified clients strip releases from replays.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, Fs: a request with the REPLAY flag and an embedded release of a held cap; expect the cap to stay issued (today it is released).",
+   "k_id": "K027"
+  },
+  {
+   "cid": "UR-149",
+   "title": "FLUSHSNAP_ACK carries snap_follows 0; clients cannot match the ack and do not free the cap snap",
+   "area": "engine-caps-locks",
+   "severity": "low",
+   "members": [
+    "X01-08"
+   ],
+   "primary": "X01-08",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": true,
+   "probe_hint": "engine and rmds: a FLUSHSNAP cap update with follows N; the FLUSHSNAP_ACK CapMessage has no follows field and send_effects encodes snap_follows 0.",
+   "k_id": "K028"
+  },
+  {
+   "cid": "UR-150",
+   "title": "Regular-file MKNOD grants no RDWR caps and no client range; each new file needs one more round trip",
+   "area": "engine-caps-locks",
+   "severity": "low",
+   "members": [
+    "G02-07"
+   ],
+   "primary": "G02-07",
+   "category": "performance",
+   "known": "design/feature-triage.md 3.5 #6 and HANDOVER.md 3.1: still hold at HEAD",
+   "rationale": "Single finding about creator caps for MKNOD; performance only. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K029"
+  },
+  {
+   "cid": "UR-151",
+   "title": "ceph.mirror.info is stored as an opaque xattr on any inode; C++ parses it into two xattrs on the root only",
+   "area": "engine-namespace",
+   "severity": "low",
+   "members": [
+    "U08-10"
+   ],
+   "primary": "U08-10",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding about missing C++ parsing and root-only validation. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K006"
+  },
+  {
+   "cid": "UR-152",
+   "title": "Empty path components mean 'same directory'; snapdir paths are not refused and 'a//b' does not return EINVAL",
+   "area": "engine-namespace",
+   "severity": "low",
+   "members": [
+    "G02-06"
+   ],
+   "primary": "G02-06",
+   "category": "posix-semantics",
+   "known": "design/feature-triage.md 3.5 #2: still holds at HEAD",
+   "rationale": "Single finding (path_step treats '' as the current directory). It is separate from the '..' bypass (K038), because the fix is snapdir and EINVAL handling for empty components. Low.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate, Fs: LOOKUP or MKDIR with path 'a//b'; expect EINVAL (today it resolves as 'a/b').",
+   "k_id": "K007"
+  },
+  {
+   "cid": "UR-153",
+   "title": "A captured REPLAY or no-target retry that reaches retry_completed through a wait queue gets no reply",
+   "area": "engine-retry-shards",
+   "severity": "low",
+   "members": [
+    "U09-09"
+   ],
+   "primary": "U09-09",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": true,
+   "probe_hint": "engine crate (test_g1_retry_wakes pattern): a captured retry of a completed tid with the REPLAY flag first moves to pressure_wait; after the wake expect a traceless reply (today none).",
+   "k_id": "K036"
+  },
+  {
+   "cid": "UR-154",
+   "title": "Shard budgets are lifetime counters and routing uses linear lists; a shard returns Budget forever after its budget",
+   "area": "engine-retry-shards",
+   "severity": "low",
+   "members": [
+    "U09-10"
+   ],
+   "primary": "U09-10",
+   "category": "resource-bounds",
+   "known": "new",
+   "rationale": "Single finding. Low: latent, because Server does not use Actors.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K037"
+  },
+  {
+   "cid": "UR-155",
+   "title": "Inconsistent but decodable OSDMaps panic the debug daemon or hang CRUSH descent",
+   "area": "osdc",
+   "severity": "low",
+   "members": [
+    "U12-03"
+   ],
+   "primary": "U12-03",
+   "category": "robustness-dos",
+   "known": "new",
+   "rationale": "Single finding. Low: the maps must be inconsistent.",
+   "probe_candidate": true,
+   "probe_hint": "osdc crate unit test: an EC_OPTIMIZATIONS pool with more nonprimary bits than its size; pg_to_up_acting_osds must not panic (today a subtraction underflow in pgtemp_undo_primaryfirst).",
+   "k_id": "K144"
+  },
+  {
+   "cid": "UR-156",
+   "title": "An undecodable or unappliable MOSDMap freezes the OSDMap; the retry subscription is a MonClient no-op",
+   "area": "osdc",
+   "severity": "low",
+   "members": [
+    "U13-02"
+   ],
+   "primary": "U13-02",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K145"
+  },
+  {
+   "cid": "UR-157",
+   "title": "The EC primary shard comes from shard order, not primaryfirst order as the comment and C++ require",
+   "area": "osdc",
+   "severity": "low",
+   "members": [
+    "U13-03"
+   ],
+   "primary": "U13-03",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K146"
+  },
+  {
+   "cid": "UR-158",
+   "title": "Docs call an unbounded Objecter op timeout the MDS default, against the store deadline contract",
+   "area": "osdc",
+   "severity": "low",
+   "members": [
+    "U13-04"
+   ],
+   "primary": "U13-04",
+   "category": "docs-drift",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K147"
+  },
+  {
+   "cid": "UR-159",
+   "title": "Checkpoint publication and trim verify frame bytes, not restorability, before the covering WAL keys are deleted",
+   "area": "store",
+   "severity": "low",
+   "members": [
+    "U14-05"
+   ],
+   "primary": "U14-05",
+   "category": "crash-consistency",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K110"
+  },
+  {
+   "cid": "UR-160",
+   "title": "Legacy wal.rs documents valid-prefix truncation as WAL recovery, and test_g2_wal.rs enforces that forbidden rule",
+   "area": "store",
+   "severity": "low",
+   "members": [
+    "U14-07"
+   ],
+   "primary": "U14-07",
+   "category": "docs-drift",
+   "known": "new",
+   "rationale": "Single finding; X08-09 item 4 repeats it. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K111"
+  },
+  {
+   "cid": "UR-161",
+   "title": "WAL v3 gained record kinds 19-21 and a trailing ShardMove without a version bump; older readers report Corrupt",
+   "area": "store",
+   "severity": "low",
+   "members": [
+    "U15-06"
+   ],
+   "primary": "U15-06",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K112"
+  },
+  {
+   "cid": "UR-162",
+   "title": "Store errors keep only four errno values; other OSD errors become Io and the fail-stop log names no errno",
+   "area": "store",
+   "severity": "low",
+   "members": [
+    "G01-05"
+   ],
+   "primary": "G01-05",
+   "category": "error-handling",
+   "known": "new (design/feature-triage.md 3.3 #4 no cluster log still holds)",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K113"
+  },
+  {
+   "cid": "UR-163",
+   "title": "The send-fault seam ships in production builds; one datagram to an env-selected socket drops a committed reply",
+   "area": "mds-daemon",
+   "severity": "low",
+   "members": [
+    "X06-09",
+    "U18-09"
+   ],
+   "primary": "X06-09",
+   "category": "deploy-safety",
+   "known": "new (the seam is the planned tool in current/g3-follow-up.md; the production exposure is not recorded)",
+   "rationale": "Both describe the unconditionally compiled send-fault listener. Low: the socket mode limits who can arm it.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K098"
+  },
+  {
+   "cid": "UR-164",
+   "title": "Without public_addr the daemon binds the first monitor's IP and fails on other hosts; 0.0.0.0 fails late as Fenced",
+   "area": "mds-daemon",
+   "severity": "low",
+   "members": [
+    "G02-10",
+    "U16-10"
+   ],
+   "primary": "G02-10",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Both describe the bind fallback to the first monitor IP, with public_network ignored. The U16-10 verifier removed the claim that 0.0.0.0 is kept as the writer identity: the store rejects it, so the daemon gets a rank and then fails at storage start with a misleading StoreError::Fenced. One fix: reject an unspecified public_addr in config and support public_network. Low: startup fails closed.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K099"
+  },
+  {
+   "cid": "UR-165",
+   "title": "The SIGINT listener is recreated each loop turn; a SIGINT that arrives during the loop body is lost",
+   "area": "mds-daemon",
+   "severity": "low",
+   "members": [
+    "X04-12",
+    "U16-14"
+   ],
+   "primary": "X04-12",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "Both describe ctrl_c() created inside select!. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K100"
+  },
+  {
+   "cid": "UR-166",
+   "title": "--setuser and --setgroup are accepted and ignored; the daemon keeps root privileges under cephadm and Rook",
+   "area": "mds-daemon",
+   "severity": "low",
+   "members": [
+    "X06-10",
+    "U16-15"
+   ],
+   "primary": "X06-10",
+   "category": "deploy-safety",
+   "known": "new",
+   "rationale": "Both describe ignored --setuser and --setgroup. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K101"
+  },
+  {
+   "cid": "UR-167",
+   "title": "Fail-stop paths that return through ? skip shutdown() and the down:dne beacon; failover waits for the beacon grace",
+   "area": "mds-daemon",
+   "severity": "low",
+   "members": [
+    "U16-13"
+   ],
+   "primary": "U16-13",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K102"
+  },
+  {
+   "cid": "UR-168",
+   "title": "A missing explicit -c file silently gives an empty config; [mds.<id>] sections never match uppercase ids",
+   "area": "mds-daemon",
+   "severity": "low",
+   "members": [
+    "U16-16"
+   ],
+   "primary": "U16-16",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": true,
+   "probe_hint": "rmds config.rs unit test: from_args with -c /nonexistent must fail (today an empty config); a CephConf lookup for id 'A' must find [mds.A].",
+   "k_id": "K103"
+  },
+  {
+   "cid": "UR-169",
+   "title": "MCommand is dropped without a reply; ceph tell mds.<id> waits until its own timeout",
+   "area": "mds-daemon",
+   "severity": "low",
+   "members": [
+    "U16-17"
+   ],
+   "primary": "U16-17",
+   "category": "protocol-compat",
+   "known": "design/feature-triage.md 3.3 #4: still holds at HEAD",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K104"
+  },
+  {
+   "cid": "UR-170",
+   "title": "Logging writes synchronously to stderr on runtime threads; a slow journald stalls the daemon loop",
+   "area": "mds-daemon",
+   "severity": "low",
+   "members": [
+    "X04-13"
+   ],
+   "primary": "X04-13",
+   "category": "concurrency",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K105"
+  },
+  {
+   "cid": "UR-171",
+   "title": "CHGRP accepts any claimed gid or any grant gid; C++ requires the new gid in both sets",
+   "area": "mds-security",
+   "severity": "low",
+   "members": [
+    "X06-08",
+    "U17-07"
+   ],
+   "primary": "X06-08",
+   "category": "security",
+   "known": "new",
+   "rationale": "Both describe gid_ok as a union where C++ uses an intersection. Low.",
+   "probe_candidate": true,
+   "probe_hint": "rmds auth_caps unit test: gid_ok with grant gids [100], caller gids [200] and new gid 200; expect false (C++ intersection); today true.",
+   "k_id": "K046"
+  },
+  {
+   "cid": "UR-172",
+   "title": "client_grants keeps one parsed entry per global id for the daemon lifetime; no code removes entries",
+   "area": "mds-security",
+   "severity": "low",
+   "members": [
+    "X08-12",
+    "U17-17",
+    "X06-12"
+   ],
+   "primary": "X08-12",
+   "category": "resource-bounds",
+   "known": "new",
+   "rationale": "All three describe note_peer_grants inserting per global id with no removal. Low: slow growth.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K047"
+  },
+  {
+   "cid": "UR-173",
+   "title": "The MDS cap grammar differs from C++ MDSAuthCaps; valid specs such as 'rp' fail and every OPEN gets REJECT",
+   "area": "mds-security",
+   "severity": "low",
+   "members": [
+    "U17-12"
+   ],
+   "primary": "U17-12",
+   "category": "protocol-compat",
+   "known": "partly known: design/feature-triage.md 7.2 item 7 (DC-022, DC-023); the uid=0 divergence has no decision-log entry",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": true,
+   "probe_hint": "rmds auth_caps unit test: GrantSet::parse('allow rp') must succeed as in C++ (today Err, so every OPEN of the key gets REJECT).",
+   "k_id": "K048"
+  },
+  {
+   "cid": "UR-174",
+   "title": "No OPEN floor rejects clients without REPLY_ENCODING or DELEG_INO; admitted clients then hang or misparse replies",
+   "area": "mds-session-output",
+   "severity": "low",
+   "members": [
+    "X01-09",
+    "U04-05"
+   ],
+   "primary": "X01-09",
+   "category": "protocol-compat",
+   "known": "design/minimum-feature-set-catalog.md F-PROTO-021 (client floor question): still open at HEAD; decision D1 scopes legacy clients out",
+   "rationale": "Both describe the missing feature floor at OPEN for the reply encodings. One fix: REJECT at OPEN. U04-05's verifier shows that a client without bit 9 sends request headers of version 3 or lower, which the daemon drops, so its mount hangs without a reply; a client without DELEG_INO misreads the CREATE extra (X01-09). Low: decision D1 scopes legacy clients out.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K060"
+  },
+  {
+   "cid": "UR-175",
+   "title": "Snap traces set SNAPDIR_VISIBILITY only on subvolume realms; libcephfs can hide .snap in root and quota realms",
+   "area": "mds-session-output",
+   "severity": "low",
+   "members": [
+    "X01-10",
+    "U05-04",
+    "U17-14"
+   ],
+   "primary": "X01-10",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "All three describe snap_realm() setting SNAPDIR_VISIBILITY only for subvolume realms, while C++ sets it on every realm by default. Low.",
+   "probe_candidate": true,
+   "probe_hint": "rmds server.rs unit test: snap_realm() for the root realm returns flags 0; expect SNAPREALM_SNAPDIR_VISIBILITY.",
+   "k_id": "K061"
+  },
+  {
+   "cid": "UR-176",
+   "title": "OPEN ignores refuse_client_session, and no signal reports root_squash clients that lack client-side checks",
+   "area": "mds-session-output",
+   "severity": "low",
+   "members": [
+    "U17-15"
+   ],
+   "primary": "U17-15",
+   "category": "protocol-compat",
+   "known": "design/feature-triage.md A.3 F-PROTO-029: still holds at HEAD; the root_squash signal gap is new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K062"
+  },
+  {
+   "cid": "UR-177",
+   "title": "D6 STALE and timeout expiry ignore C++ mds_defer_session_stale; idle sessions without revokes go STALE",
+   "area": "mds-runtime-recovery",
+   "severity": "low",
+   "members": [
+    "U21-09"
+   ],
+   "primary": "U21-09",
+   "category": "protocol-compat",
+   "known": "partly known: design/feature-triage.md Appendix C DC-032 describes the C++ condition; the divergence is new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K086"
+  },
+  {
+   "cid": "UR-178",
+   "title": "SIGUSR1 forces a checkpoint with no new record; each signal consumes one of the 64 lifetime checkpoint generations",
+   "area": "mds-runtime-recovery",
+   "severity": "low",
+   "members": [
+    "U19-11"
+   ],
+   "primary": "U19-11",
+   "category": "resource-bounds",
+   "known": "new",
+   "rationale": "Single finding; it consumes the budget of K109. Low.",
+   "probe_candidate": true,
+   "probe_hint": "rmds runtime test: idle server with durable_seq equal to checkpoint_seq; call request_checkpoint(); expect no new checkpoint generation.",
+   "k_id": "K087"
+  },
+  {
+   "cid": "UR-179",
+   "title": "REQUEST_CLOSE during recovery blocklists the client and starts size recovery instead of waiting for ACTIVE",
+   "area": "mds-runtime-recovery",
+   "severity": "low",
+   "members": [
+    "U20-12"
+   ],
+   "primary": "U20-12",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": true,
+   "probe_hint": "rmds recovery test: a reconnecting member sends REQUEST_CLOSE; expect a deferred close without a blocklist fence or kill cleanup (today Fencing and recovery_fences).",
+   "k_id": "K088"
+  },
+  {
+   "cid": "UR-180",
+   "title": "test_g4_cluster runs live cluster commands from plain cargo test whenever the default env file exists",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U22-02",
+    "X07-10"
+   ],
+   "primary": "U22-02",
+   "category": "deploy-safety",
+   "known": "new",
+   "rationale": "Both describe cluster_env() falling back to /var/tmp/rust-mds-local/env.sh without an opt-in. One fix: an explicit opt-in. The timeouts are K192, the vacuous check K178 and the path trust K196; X08-10 also notes the opt-in. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K166"
+  },
+  {
+   "cid": "UR-181",
+   "title": "verification.yml uses floating action, image and ceph-common versions, default token permissions and no job timeout",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "X07-13",
+    "U23-13"
+   ],
+   "primary": "X07-13",
+   "category": "ci",
+   "known": "new",
+   "rationale": "Both describe unpinned inputs and missing limits in verification.yml. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K167"
+  },
+  {
+   "cid": "UR-182",
+   "title": "The DataIo TRIMTRUNC oracle diverges from the OSD (missing object, equal truncate_seq); truncate tests can pass wrongly",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U22-08",
+    "U21-07"
+   ],
+   "primary": "U22-08",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Both describe DataIo TRIMTRUNC semantics that differ from PrimaryLogPG. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K168"
+  },
+  {
+   "cid": "UR-183",
+   "title": "Stress failures do not name the seed or step, and one seed cannot be rerun alone",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U10-11"
+   ],
+   "primary": "U10-11",
+   "category": "maintainability",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K169"
+  },
+  {
+   "cid": "UR-184",
+   "title": "quota_push_follows_a_durable_file_count auto-commits, so it cannot detect a quota push before commit",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U10-12"
+   ],
+   "primary": "U10-12",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding; it asks for push-timing coverage, not for the push-scope fix of K002. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K170"
+  },
+  {
+   "cid": "UR-185",
+   "title": "Several negative and G4 assertions accept any error or a substring, so wrong errnos pass",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U11-08"
+   ],
+   "primary": "U11-08",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K171"
+  },
+  {
+   "cid": "UR-186",
+   "title": "Unbounded wait loops in engine durability tests turn an engine regression into a CI hang",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U11-09"
+   ],
+   "primary": "U11-09",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K172"
+  },
+  {
+   "cid": "UR-187",
+   "title": "Retry-capacity tests pin 64-bit size_of constants and exact epoch deltas, not the invariant",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U11-10"
+   ],
+   "primary": "U11-10",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K173"
+  },
+  {
+   "cid": "UR-188",
+   "title": "No Objecter test covers resend-all after a map gap, delayed reconnect, map decode failure or a newer PGNLS epoch",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U13-05"
+   ],
+   "primary": "U13-05",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K174"
+  },
+  {
+   "cid": "UR-189",
+   "title": "shard_table only feeds a log line; the G4 'opens rmds.wal.0.0 only' evidence cannot fail",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U17-16"
+   ],
+   "primary": "U17-16",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K175"
+  },
+  {
+   "cid": "UR-190",
+   "title": "MemoryBackend guarded-op semantics differ from PrimaryLogPG; store branches for missing objects are tested wrongly",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U21-06"
+   ],
+   "primary": "U21-06",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K176"
+  },
+  {
+   "cid": "UR-191",
+   "title": "Stale or vacuous assertions in g3_reconnect tests and the R1 retired-requester test pass whatever the code does",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U21-08"
+   ],
+   "primary": "U21-08",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K177"
+  },
+  {
+   "cid": "UR-192",
+   "title": "The G4 cluster status check is vacuous, may inspect another cluster and hides a WAL prerequisite",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U22-07"
+   ],
+   "primary": "U22-07",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K178"
+  },
+  {
+   "cid": "UR-193",
+   "title": "The persistence test harness awaits worker exit without a timeout; a worker that does not exit hangs the suite",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U22-09"
+   ],
+   "primary": "U22-09",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K179"
+  },
+  {
+   "cid": "UR-194",
+   "title": "The self-hosted live runner is reachable by PR-modified workflows; the only guard is in the PR's own workflow file",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U23-09"
+   ],
+   "primary": "U23-09",
+   "category": "security",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K180"
+  },
+  {
+   "cid": "UR-195",
+   "title": "test_g0_ops::load() treats every non-MOSDOp row as a reply; an index with other message types breaks the tests",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "U27-10"
+   ],
+   "primary": "U27-10",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K181"
+  },
+  {
+   "cid": "UR-196",
+   "title": "The --locked check in the offline lane cannot fail, because clippy without --locked rewrites Cargo.lock first",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "X07-11"
+   ],
+   "primary": "X07-11",
+   "category": "ci",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K182"
+  },
+  {
+   "cid": "UR-197",
+   "title": "Real-time sleeps with tight windows and one real 30 s wait in osdc and monc tests can flake or slow CI",
+   "area": "tests-ci",
+   "severity": "low",
+   "members": [
+    "X07-12"
+   ],
+   "primary": "X07-12",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. The verifier refuted the Instant-underflow claim: on Linux, std Instant holds a signed tv_sec, so Instant::now() - 301 s does not panic after boot. What remains: three osdc and monc tests with 150 ms, 1 s and 500 ms windows can flake on loaded runners, and one test waits the real 30 s POOL_LIST_TIMEOUT. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K183"
+  },
+  {
+   "cid": "UR-198",
+   "title": "stop.sh kills a ceph-rmds started with -c $CONF against its contract, and leaves recovery-mode Ganesha running",
+   "area": "deploy-devcluster",
+   "severity": "low",
+   "members": [
+    "U23-10"
+   ],
+   "primary": "U23-10",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K190"
+  },
+  {
+   "cid": "UR-199",
+   "title": "smoke.sh cleanup kills ceph-rmds while an unregistered or refused mount remains; the mount becomes stale",
+   "area": "deploy-devcluster",
+   "severity": "low",
+   "members": [
+    "U23-11"
+   ],
+   "primary": "U23-11",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K191"
+  },
+  {
+   "cid": "UR-200",
+   "title": "Cluster waits in scripts and the G4 test are unbounded or iteration-bounded; a stopped cluster stalls them for hours",
+   "area": "deploy-devcluster",
+   "severity": "low",
+   "members": [
+    "U23-12",
+    "U22-06"
+   ],
+   "primary": "U23-12",
+   "category": "resource-bounds",
+   "known": "new",
+   "rationale": "Both describe unbounded or iteration-bounded waits around ceph and rados calls; U23-12 also lists test_g4_cluster.rs:84. One fix: deadline-based waits and per-call timeouts. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K192"
+  },
+  {
+   "cid": "UR-201",
+   "title": "devcluster README, READY and the newfs.sh header still prescribe newfs between runs and describe stale state",
+   "area": "deploy-devcluster",
+   "severity": "low",
+   "members": [
+    "U23-15"
+   ],
+   "primary": "U23-15",
+   "category": "docs-drift",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K193"
+  },
+  {
+   "cid": "UR-202",
+   "title": "The cold-client audit sees only namespaces with a live process; lazily detached CephFS superblocks stay invisible",
+   "area": "deploy-devcluster",
+   "severity": "low",
+   "members": [
+    "U24-05"
+   ],
+   "primary": "U24-05",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K195"
+  },
+  {
+   "cid": "UR-203",
+   "title": "An offline test and dev scripts trust fixed paths under world-writable /var/tmp and /tmp",
+   "area": "deploy-devcluster",
+   "severity": "low",
+   "members": [
+    "X06-11"
+   ],
+   "primary": "X06-11",
+   "category": "security",
+   "known": "new",
+   "rationale": "Single finding; the opt-in of test_g4_cluster is K166. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K196"
+  },
+  {
+   "cid": "UR-204",
+   "title": "--inflight snapshots a pending intent about 1 s before SIGKILL; the unbarriered workload usually finishes first",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U24-03"
+   ],
+   "primary": "U24-03",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K203"
+  },
+  {
+   "cid": "UR-205",
+   "title": "metadata-bench p99 index is off by one; at the default 100 samples p99_us is the maximum",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U24-06"
+   ],
+   "primary": "U24-06",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K204"
+  },
+  {
+   "cid": "UR-206",
+   "title": "Evidence-binding checks have no negative tests; the only wait_active test makes the binary-hash check vacuous",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U24-07"
+   ],
+   "primary": "U24-07",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K205"
+  },
+  {
+   "cid": "UR-207",
+   "title": "G2 writes PASS without rechecking the recovered MDS or the cold mount; the last compare can be cache-served",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U24-08"
+   ],
+   "primary": "U24-08",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K206"
+  },
+  {
+   "cid": "UR-208",
+   "title": "The lock-exclusion proof has no negative test and infers holder retention only from pre-failure waiters",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U25-02"
+   ],
+   "primary": "U25-02",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K207"
+  },
+  {
+   "cid": "UR-209",
+   "title": "Some restart prerequisites are checked only after SIGKILL; a refusal leaves rank 0 with no replacement",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U25-05"
+   ],
+   "primary": "U25-05",
+   "category": "deploy-safety",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K208"
+  },
+  {
+   "cid": "UR-210",
+   "title": "Round proof flags are literals and client assertions mirror case selection, so the result fields prove nothing",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U25-06"
+   ],
+   "primary": "U25-06",
+   "category": "maintainability",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K209"
+  },
+  {
+   "cid": "UR-211",
+   "title": "Pre-workload refusals raised after base preflight exit 1 (failure) instead of 2 (prerequisite)",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U25-07"
+   ],
+   "primary": "U25-07",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K210"
+  },
+  {
+   "cid": "UR-212",
+   "title": "run_local_controller(expect_failure=True) accepts any exception as the injected failure",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U25-08"
+   ],
+   "primary": "U25-08",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K211"
+  },
+  {
+   "cid": "UR-213",
+   "title": "The restarted daemon inherits the controller environment, including RMDS_SEND_FAULT_SOCK; the evidence omits it",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U25-09"
+   ],
+   "primary": "U25-09",
+   "category": "deploy-safety",
+   "known": "new",
+   "rationale": "Single finding; the production exposure of the seam is K098. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K212"
+  },
+  {
+   "cid": "UR-214",
+   "title": "workplan.md says 'Retries did not repeat mutations', but the G3 trial has no mutation in flight at SIGKILL",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U25-10"
+   ],
+   "primary": "U25-10",
+   "category": "docs-drift",
+   "known": "partly known: current/g3-follow-up.md item 1 records the missing same-tid retry proof; the workplan.md:60 sentence is new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K213"
+  },
+  {
+   "cid": "UR-215",
+   "title": "The wire reader decodes at most 1,024 caps per RECONNECT, but unmodified clients do not chunk below about 1 GiB",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U26-05"
+   ],
+   "primary": "U26-05",
+   "category": "resource-bounds",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K215"
+  },
+  {
+   "cid": "UR-216",
+   "title": "covers_flush_ack does not enforce MDS origin and depends on a caller-added tid",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U26-06"
+   ],
+   "primary": "U26-06",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K216"
+  },
+  {
+   "cid": "UR-217",
+   "title": "ops_driver.c step 6 'cmpxattr gt (fails)' succeeds, so no golden reply pins the -ECANCELED guard path",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U27-04"
+   ],
+   "primary": "U27-04",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K217"
+  },
+  {
+   "cid": "UR-218",
+   "title": "The gen_privmon.sh split step is an invalid CLI command whose error is discarded; no PG split is recorded",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U27-05"
+   ],
+   "primary": "U27-05",
+   "category": "test-gap",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K218"
+  },
+  {
+   "cid": "UR-219",
+   "title": "gen_live.sh leaves a full copy of the live mon store, with all cephx secrets, in the workdir",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U27-07"
+   ],
+   "primary": "U27-07",
+   "category": "security",
+   "known": "new",
+   "rationale": "Single finding about secret hygiene of a generator. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K219"
+  },
+  {
+   "cid": "UR-220",
+   "title": "Regeneration scripts overwrite pinned fixtures from changed live state and hide their failures",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U27-08"
+   ],
+   "primary": "U27-08",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K220"
+  },
+  {
+   "cid": "UR-221",
+   "title": "The capture pipeline cannot detect lost packets; msgr1_split.py stops at a stream hole without a warning",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U27-09"
+   ],
+   "primary": "U27-09",
+   "category": "error-handling",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K221"
+  },
+  {
+   "cid": "UR-222",
+   "title": "Generators and an example hard-code host paths (/tmp/opencode, /home/ubuntu/ceph, x86_64, /mnt)",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U27-12"
+   ],
+   "primary": "U27-12",
+   "category": "maintainability",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K223"
+  },
+  {
+   "cid": "UR-223",
+   "title": "Capture-key docs are stale: renamed test files, an unused key and no documented rotating-secret source",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U27-13"
+   ],
+   "primary": "U27-13",
+   "category": "docs-drift",
+   "known": "new",
+   "rationale": "Single finding; X08-09 item 5 repeats the renamed-file part. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K224"
+  },
+  {
+   "cid": "UR-224",
+   "title": "Gate evidence is kept on age-cleaned /tmp and /var/tmp; cited canonical evidence paths are already gone",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "U23-08"
+   ],
+   "primary": "U23-08",
+   "category": "deploy-safety",
+   "known": "new",
+   "rationale": "Single finding. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K226"
+  },
+  {
+   "cid": "UR-225",
+   "title": "Status and handover docs contradict HEAD: E1 and D5 shown as held, quota and auth caps as missing, two Next steps",
+   "area": "qa-tooling",
+   "severity": "low",
+   "members": [
+    "X08-08",
+    "X08-09",
+    "X08-10"
+   ],
+   "primary": "X08-08",
+   "category": "docs-drift",
+   "known": "new",
+   "rationale": "All three are stale or conflicting statements in AGENTS.md, HANDOVER.md, crates/mds/README.md and module headers after f0fec43 and a3d8655; one documentation refresh resolves them. X08-09 items 3-5 repeat K014, K111 and K224, and the test opt-in point of X08-10 is K166. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K228"
+  },
+  {
+   "cid": "UR-226",
+   "title": "[untracked] The reply cut ignores transport acceptance of the selected reply; a leak still permits Hit and seal",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U28-02"
+   ],
+   "primary": "U28-02",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding in untracked draft code. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K230"
+  },
+  {
+   "cid": "UR-227",
+   "title": "[untracked] next_io re-polls a finished transport JoinHandle and panics if called again after a failure",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U28-03"
+   ],
+   "primary": "U28-03",
+   "category": "robustness-dos",
+   "known": "new",
+   "rationale": "Single finding in untracked draft code. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K231"
+  },
+  {
+   "cid": "UR-228",
+   "title": "[untracked] The ACK high-water cell survives Cancel and re-Arm and falsely latches InvalidCover",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U28-04"
+   ],
+   "primary": "U28-04",
+   "category": "correctness",
+   "known": "partly known: current/sol-g3-fault-hooks.md blockers record ACK high-water tracking at arm; the stale cell across Cancel is new",
+   "rationale": "Single finding in untracked draft code. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K232"
+  },
+  {
+   "cid": "UR-229",
+   "title": "[untracked] Fault endpoint policy and tests hard-code /tmp/opencode; cargo test fails where it is absent",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U28-05"
+   ],
+   "primary": "U28-05",
+   "category": "ci",
+   "known": "new",
+   "rationale": "Single finding in untracked draft code. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K233"
+  },
+  {
+   "cid": "UR-230",
+   "title": "[untracked] Fault-v1 tooling targets a producer that HEAD lacks; its companion patch exists only in reflog 6c84f2b",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U28-06",
+    "U29-11"
+   ],
+   "primary": "U28-06",
+   "category": "maintainability",
+   "known": "partly known: current/g3-follow-up.md and current/g0-g4-closeout.md:22 record the removed Ganesha gates; the producer gap and the reflog-only patch are new",
+   "rationale": "Both describe the unintegrated fault-v1 stack that HEAD can neither build nor drive. One scope decision (retire it, or rebase and integrate it with one output-suppression seam) resolves both. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K234"
+  },
+  {
+   "cid": "UR-231",
+   "title": "[untracked] HEAD silently ignores --g3-fault-socket; the fail-closed parser guard exists only in 6c84f2b",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U28-07"
+   ],
+   "primary": "U28-07",
+   "category": "deploy-safety",
+   "known": "partly fixed outside HEAD: the guard exists only in unreachable commit 6c84f2b",
+   "rationale": "Single finding; the fix (land the parser guard in config.rs) is independent of the draft. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K235"
+  },
+  {
+   "cid": "UR-232",
+   "title": "[untracked] The fault-v1 Consumer re-verifies the whole transcript several times per event (quadratic cost)",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U29-06"
+   ],
+   "primary": "U29-06",
+   "category": "performance",
+   "known": "new",
+   "rationale": "Single finding in untracked code. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K242"
+  },
+  {
+   "cid": "UR-233",
+   "title": "[untracked] seal_and_crash takes the child wait status from the nonblocking kill callback",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U29-07"
+   ],
+   "primary": "U29-07",
+   "category": "correctness",
+   "known": "new",
+   "rationale": "Single finding in untracked code. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K243"
+  },
+  {
+   "cid": "UR-234",
+   "title": "[untracked] Evidence binding is copied across two modules and diverges; decode_tracefs expects an invented format",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U29-08"
+   ],
+   "primary": "U29-08",
+   "category": "maintainability",
+   "known": "new",
+   "rationale": "Single finding in untracked code. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K244"
+  },
+  {
+   "cid": "UR-235",
+   "title": "[untracked] P4 R0/B1/B2/B3/N4 predicates ignore their selector and default missing identities",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U29-09"
+   ],
+   "primary": "U29-09",
+   "category": "correctness",
+   "known": "partly known: current/terra-scenario-review-20261105.md (N3 P1, selected-fact joins)",
+   "rationale": "Single finding in untracked code; the N3 shared-evidence defect is K246. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K245"
+  },
+  {
+   "cid": "UR-236",
+   "title": "[untracked] Known N3 P1 still holds: embedded B1 and B2 are assessed on one evidence object",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U29-10"
+   ],
+   "primary": "U29-10",
+   "category": "correctness",
+   "known": "current/terra-scenario-review-20261105.md (N3 P1) and current/glm-controller-origin-scenarios-r3.md decision 2: still hold in the working tree",
+   "rationale": "Single finding in untracked code. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K246"
+  },
+  {
+   "cid": "UR-237",
+   "title": "[untracked] Tracked design/nfs/requirements.md cites the untracked g3_wire_nfs41.py as an available asset",
+   "area": "untracked",
+   "severity": "low",
+   "members": [
+    "U29-12"
+   ],
+   "primary": "U29-12",
+   "category": "docs-drift",
+   "known": "new",
+   "rationale": "Single finding; the title carries [untracked], although the fix edits a tracked document. Low.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K247"
+  },
+  {
+   "cid": "UR-238",
+   "title": "features::ALL follows Ceph main; each regeneration adds release bits with no check that the decoders follow",
+   "area": "auth-denc",
+   "severity": "info",
+   "members": [
+    "U01-03"
+   ],
+   "primary": "U01-03",
+   "category": "protocol-compat",
+   "known": "new",
+   "rationale": "Single observation. The verifier refuted the concrete failure (pg_pool_t v33 decodes; the MDS does not use 'osd blocklist ls') and noted that advertising ALL is deliberate (catalog F-PROTO-024). Only the missing check at regeneration remains. Info.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K135"
+  },
+  {
+   "cid": "UR-239",
+   "title": "Day-one hook audit: eleven design 5.1 hooks hold in code; four exist only as design text",
+   "area": "engine-durability",
+   "severity": "info",
+   "members": [
+    "X08-13"
+   ],
+   "primary": "X08-13",
+   "category": "docs-drift",
+   "known": "design/feature-triage.md 3.6: partly holds at HEAD",
+   "rationale": "Single observation about four design 5.1 hooks without code. Info.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K016"
+  },
+  {
+   "cid": "UR-240",
+   "title": "engine::hash::frag_mask panics for frag bits above 24; proto ceph_frag_mask clamps (no production caller yet)",
+   "area": "engine-namespace",
+   "severity": "info",
+   "members": [
+    "X05-04"
+   ],
+   "primary": "X05-04",
+   "category": "maintainability",
+   "known": "new",
+   "rationale": "Single observation; no production caller today. Info.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K008"
+  },
+  {
+   "cid": "UR-241",
+   "title": "Cap flushes apply client-claimed uid, gid, mode and size without an auth-cap check (C++ parity)",
+   "area": "mds-security",
+   "severity": "info",
+   "members": [
+    "X06-13"
+   ],
+   "primary": "X06-13",
+   "category": "security",
+   "known": "new",
+   "rationale": "Single observation; C++ behaves the same, so read-only and root_squash grants are advisory for cap holders. Info.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K049"
+  },
+  {
+   "cid": "UR-242",
+   "title": "No production packaging exists: no systemd unit, image or cephadm/Rook path; log flags are ignored and no asok exists",
+   "area": "deploy-devcluster",
+   "severity": "info",
+   "members": [
+    "U23-16"
+   ],
+   "primary": "U23-16",
+   "category": "deploy-safety",
+   "known": "HANDOVER.md 5.4 (G7 release qualification not started) and 3.2 (msgr2, MgrClient): still hold at HEAD",
+   "rationale": "Single observation of a known gap. Info.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K194"
+  },
+  {
+   "cid": "UR-243",
+   "title": "Known G3 follow-ups still hold: reply-loss and FLUSH_ACK-loss modes exit 2, and reconnect timing is null",
+   "area": "qa-tooling",
+   "severity": "info",
+   "members": [
+    "U25-11"
+   ],
+   "primary": "U25-11",
+   "category": "test-gap",
+   "known": "current/g3-follow-up.md 'Still open' items 1-4: still hold at HEAD",
+   "rationale": "Single observation of known follow-ups. Info.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K214"
+  },
+  {
+   "cid": "UR-244",
+   "title": "gen_crush.py gives build-tree a rule 'chooseleaf firstn 0 type root'; 6 of 18 cases map nothing",
+   "area": "qa-tooling",
+   "severity": "info",
+   "members": [
+    "U27-11"
+   ],
+   "primary": "U27-11",
+   "category": "test-quality",
+   "known": "new",
+   "rationale": "Single observation. Info.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K222"
+  },
+  {
+   "cid": "UR-245",
+   "title": "Docs call the .env capture keys throwaway, but the capture cluster was never reset, so they are probably live",
+   "area": "qa-tooling",
+   "severity": "info",
+   "members": [
+    "U27-14"
+   ],
+   "primary": "U27-14",
+   "category": "security",
+   "known": "new",
+   "rationale": "Single observation about an inaccurate docs statement. Info; this cluster raises no key-issuance concern.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K225"
+  },
+  {
+   "cid": "UR-246",
+   "title": "A send-fault reply drop cannot be retried by unmodified clients on a live session; no same-tid retry follows",
+   "area": "qa-tooling",
+   "severity": "info",
+   "members": [
+    "X01-11"
+   ],
+   "primary": "X01-11",
+   "category": "test-quality",
+   "known": "new (relates to current/g3-follow-up.md items 1-2)",
+   "rationale": "Single observation about the planned G3 follow-up method. Info.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K227"
+  },
+  {
+   "cid": "UR-247",
+   "title": "[untracked] Known fault-hook blockers hold: immediate seal, silent InvalidCover, 9 of 11 commands fail the state",
+   "area": "untracked",
+   "severity": "info",
+   "members": [
+    "U28-08"
+   ],
+   "primary": "U28-08",
+   "category": "correctness",
+   "known": "current/sol-g3-fault-hooks.md 'Concrete blockers to handoff': still holds (draft untracked at HEAD)",
+   "rationale": "Single observation of known blockers. Info.",
+   "probe_candidate": false,
+   "probe_hint": "",
+   "k_id": "K236"
+  }
+ ],
+ "k_to_ur": {
+  "K009": "UR-001",
+  "K010": "UR-002",
+  "K017": "UR-003",
+  "K018": "UR-004",
+  "K001": "UR-005",
+  "K106": "UR-006",
+  "K038": "UR-007",
+  "K039": "UR-008",
+  "K063": "UR-009",
+  "K064": "UR-010",
+  "K114": "UR-011",
+  "K115": "UR-012",
+  "K116": "UR-013",
+  "K117": "UR-014",
+  "K118": "UR-015",
+  "K119": "UR-016",
+  "K011": "UR-017",
+  "K012": "UR-018",
+  "K019": "UR-019",
+  "K020": "UR-020",
+  "K021": "UR-021",
+  "K022": "UR-022",
+  "K023": "UR-023",
+  "K002": "UR-024",
+  "K003": "UR-025",
+  "K030": "UR-026",
+  "K031": "UR-027",
+  "K032": "UR-028",
+  "K141": "UR-029",
+  "K107": "UR-030",
+  "K108": "UR-031",
+  "K089": "UR-032",
+  "K090": "UR-033",
+  "K091": "UR-034",
+  "K092": "UR-035",
+  "K040": "UR-036",
+  "K041": "UR-037",
+  "K050": "UR-038",
+  "K051": "UR-039",
+  "K052": "UR-040",
+  "K053": "UR-041",
+  "K054": "UR-042",
+  "K055": "UR-043",
+  "K065": "UR-044",
+  "K066": "UR-045",
+  "K068": "UR-046",
+  "K069": "UR-047",
+  "K070": "UR-048",
+  "K071": "UR-049",
+  "K072": "UR-050",
+  "K073": "UR-051",
+  "K074": "UR-052",
+  "K134": "UR-053",
+  "K120": "UR-054",
+  "K121": "UR-055",
+  "K122": "UR-056",
+  "K125": "UR-057",
+  "K126": "UR-058",
+  "K024": "UR-059",
+  "K025": "UR-060",
+  "K004": "UR-061",
+  "K005": "UR-062",
+  "K033": "UR-063",
+  "K034": "UR-064",
+  "K035": "UR-065",
+  "K142": "UR-066",
+  "K143": "UR-067",
+  "K109": "UR-068",
+  "K093": "UR-069",
+  "K094": "UR-070",
+  "K095": "UR-071",
+  "K096": "UR-072",
+  "K097": "UR-073",
+  "K042": "UR-074",
+  "K043": "UR-075",
+  "K044": "UR-076",
+  "K045": "UR-077",
+  "K056": "UR-078",
+  "K057": "UR-079",
+  "K058": "UR-080",
+  "K059": "UR-081",
+  "K067": "UR-082",
+  "K075": "UR-083",
+  "K076": "UR-084",
+  "K077": "UR-085",
+  "K078": "UR-086",
+  "K079": "UR-087",
+  "K080": "UR-088",
+  "K081": "UR-089",
+  "K082": "UR-090",
+  "K083": "UR-091",
+  "K084": "UR-092",
+  "K085": "UR-093",
+  "K148": "UR-094",
+  "K149": "UR-095",
+  "K150": "UR-096",
+  "K151": "UR-097",
+  "K152": "UR-098",
+  "K153": "UR-099",
+  "K154": "UR-100",
+  "K155": "UR-101",
+  "K156": "UR-102",
+  "K157": "UR-103",
+  "K158": "UR-104",
+  "K159": "UR-105",
+  "K160": "UR-106",
+  "K161": "UR-107",
+  "K162": "UR-108",
+  "K163": "UR-109",
+  "K164": "UR-110",
+  "K165": "UR-111",
+  "K184": "UR-112",
+  "K185": "UR-113",
+  "K186": "UR-114",
+  "K187": "UR-115",
+  "K188": "UR-116",
+  "K189": "UR-117",
+  "K197": "UR-118",
+  "K198": "UR-119",
+  "K199": "UR-120",
+  "K200": "UR-121",
+  "K201": "UR-122",
+  "K202": "UR-123",
+  "K229": "UR-124",
+  "K237": "UR-125",
+  "K238": "UR-126",
+  "K239": "UR-127",
+  "K240": "UR-128",
+  "K241": "UR-129",
+  "K136": "UR-130",
+  "K137": "UR-131",
+  "K138": "UR-132",
+  "K123": "UR-133",
+  "K124": "UR-134",
+  "K127": "UR-135",
+  "K128": "UR-136",
+  "K129": "UR-137",
+  "K130": "UR-138",
+  "K131": "UR-139",
+  "K132": "UR-140",
+  "K133": "UR-141",
+  "K139": "UR-142",
+  "K140": "UR-143",
+  "K013": "UR-144",
+  "K014": "UR-145",
+  "K015": "UR-146",
+  "K026": "UR-147",
+  "K027": "UR-148",
+  "K028": "UR-149",
+  "K029": "UR-150",
+  "K006": "UR-151",
+  "K007": "UR-152",
+  "K036": "UR-153",
+  "K037": "UR-154",
+  "K144": "UR-155",
+  "K145": "UR-156",
+  "K146": "UR-157",
+  "K147": "UR-158",
+  "K110": "UR-159",
+  "K111": "UR-160",
+  "K112": "UR-161",
+  "K113": "UR-162",
+  "K098": "UR-163",
+  "K099": "UR-164",
+  "K100": "UR-165",
+  "K101": "UR-166",
+  "K102": "UR-167",
+  "K103": "UR-168",
+  "K104": "UR-169",
+  "K105": "UR-170",
+  "K046": "UR-171",
+  "K047": "UR-172",
+  "K048": "UR-173",
+  "K060": "UR-174",
+  "K061": "UR-175",
+  "K062": "UR-176",
+  "K086": "UR-177",
+  "K087": "UR-178",
+  "K088": "UR-179",
+  "K166": "UR-180",
+  "K167": "UR-181",
+  "K168": "UR-182",
+  "K169": "UR-183",
+  "K170": "UR-184",
+  "K171": "UR-185",
+  "K172": "UR-186",
+  "K173": "UR-187",
+  "K174": "UR-188",
+  "K175": "UR-189",
+  "K176": "UR-190",
+  "K177": "UR-191",
+  "K178": "UR-192",
+  "K179": "UR-193",
+  "K180": "UR-194",
+  "K181": "UR-195",
+  "K182": "UR-196",
+  "K183": "UR-197",
+  "K190": "UR-198",
+  "K191": "UR-199",
+  "K192": "UR-200",
+  "K193": "UR-201",
+  "K195": "UR-202",
+  "K196": "UR-203",
+  "K203": "UR-204",
+  "K204": "UR-205",
+  "K205": "UR-206",
+  "K206": "UR-207",
+  "K207": "UR-208",
+  "K208": "UR-209",
+  "K209": "UR-210",
+  "K210": "UR-211",
+  "K211": "UR-212",
+  "K212": "UR-213",
+  "K213": "UR-214",
+  "K215": "UR-215",
+  "K216": "UR-216",
+  "K217": "UR-217",
+  "K218": "UR-218",
+  "K219": "UR-219",
+  "K220": "UR-220",
+  "K221": "UR-221",
+  "K223": "UR-222",
+  "K224": "UR-223",
+  "K226": "UR-224",
+  "K228": "UR-225",
+  "K230": "UR-226",
+  "K231": "UR-227",
+  "K232": "UR-228",
+  "K233": "UR-229",
+  "K234": "UR-230",
+  "K235": "UR-231",
+  "K242": "UR-232",
+  "K243": "UR-233",
+  "K244": "UR-234",
+  "K245": "UR-235",
+  "K246": "UR-236",
+  "K247": "UR-237",
+  "K135": "UR-238",
+  "K016": "UR-239",
+  "K008": "UR-240",
+  "K049": "UR-241",
+  "K194": "UR-242",
+  "K214": "UR-243",
+  "K222": "UR-244",
+  "K225": "UR-245",
+  "K227": "UR-246",
+  "K236": "UR-247"
+ },
+ "source": "synthesis/cluster-workflow-result.json (second = checked clustering)",
+ "notes": "Coverage check: the input has 395 ids. The corrected clustering keeps 247 clusters, and each id appears exactly once (stdin check: 0 missing, 0 duplicates, 0 unknown). No cluster is split or merged, and no members, areas or K ids changed.\n\nMerge review. For every doubtful merge I read the full text and verifier notes of the members, then checked the code. The following merges hold:\n- K001, K009, K010, K011 and K050: one fix each.\n- K002: U11-04 reports both gaps.\n- K065: the stall and the cap collapse both need the stale and resume engine path.\n- K089 and K090: different policies (per-client fault versus back-pressure).\n- K107: same pattern in two copies.\n- K184: one identity guard in newfs.sh.\n- K188: canonical() without a stat of the final component.\n- K234.\n\nThese candidate pairs stay separate because each needs a different fix:\n- K012 and K064: gate versus cap. This follows the task's own example.\n- K022 and K070: engine element tolerance versus daemon budgets and per-member denial.\n- K045, K044 and K083.\n- K109 and K076: generation retirement versus a sticky backoff. The U19-04 judge points its essence to the K076 loop, but rule 7 allows a cluster for a latch at the limit.\n- K097, K145 and K142.\n- K121 and K122.\n- K125 and K130.\n- K127 and K133.\n- K091, K092 and K059: different set_mdsmap fields.\n- K149 and K237.\n- The test_g4_cluster clusters K166, K178, K192 and K196.\n\nA proximity scan of primary locations found no other shared root cause.\n\nAreas: I found no wrong area. K228 stays qa-tooling because no key covers repository docs.\n\nSeverities: I compared each cluster with its members' final and per-verifier severities. One change: K067 drops to medium. Other trace-versus-refute splits stay at the final severity, because their triggers are real cluster events or crafted clients (for example K107, K115, K116, K118, K119, K141, K053, K032 and K081). K010 and K018 stay critical under the 'unrecoverable store state' rule, as K001 does.\n\nVerifier corrections: several titles, known fields and rationales repeated claims that verifiers had refuted or narrowed. These are now fixed: K183, K135, K084, K099, K060, K019, K034, K012 and K064.\n\nProbe hints: I checked them against the code. The named entry points exist: Engine::restore, replay_record, MemJournal::at_seq, Fs::setattr and cap_update, GrantSet::parse, request_allowed, Server::from_loaded, lifecycle_budget, encode_checkpoint_bounded, has_work and InvalidRetryIdentity. Server.client_grants can be set from tests. The hints for K063, K040, K010 and K064 needed corrections. All 10 critical clusters remain probe candidates.\n\nThe work was read-only. I created and modified no files; all scripts ran from stdin.",
+ "changes": [
+  "K067: severity high -> medium. One X03-05 verifier showed that at HEAD defaults the 64-generation P0 budget caps lifetime coverage near 1,000 records, so the startup trim costs about 128 operations; U14-04 (medium) needs a raised rmds_max_checkpoint_generations. The rationale now explains the choice.",
+  "K012: known corrected. The rank-wide RecoverSize gate is already recorded in design/feature-triage.md 3.4 #3 and design/wal-sharding-reconciliation.md row j (U06-06 verifiers), so it is not new.",
+  "K064: known corrected. design/scale-bottleneck-review.md B18 already records that a required size recovery holds the recovery marker (G03-01 verifier); the new parts are the permanent stall in healthy service, the 12 GiB threshold and job starvation. probe_hint revised to show the permanent part (E2BIG on every attempt, required_jobs blocks recovery_marker_ready), not the K012 gate.",
+  "K183: title and rationale corrected. The verifier refuted the Instant-underflow panic (std Instant on Linux has a signed tv_sec); only the tight real-time windows and the real 30 s wait remain.",
+  "K135: title and rationale corrected to the verified observation (each regeneration adds release bits with no decoder check). The verifier refuted the concrete failure and called the ALL advertisement deliberate.",
+  "K084: title and rationale corrected. The verifier removed the startup-restore impact (restore runs before RECONNECT); only the checkpoint-export stall remains.",
+  "K099: title and rationale corrected. The verifier removed the claim that 0.0.0.0 is kept as the writer identity; the store rejects it, and startup fails late with a misleading Fenced error.",
+  "K060: title and rationale corrected. A client without REPLY_ENCODING hangs, because the daemon drops its old-version requests (U04-05 verifier); only a client without DELEG_INO misparses replies.",
+  "K019: title and rationale corrected. In the daemon, other inputs starve instead of getting Busy (U06-05 trace verifier), and the trigger needs SETFILELOCK without a cap (refute verifier).",
+  "K034: rationale corrected. The verifier refuted the discard_incoming session-ref leak of U06-11; only the drop_old leak of U09-07 remains.",
+  "K107: rationale corrected. check_checkpoint_backlog and BootstrapStore::scan are two copies of one scan pattern, not one shared loop, and the fix must cover both copies.",
+  "K109: rationale corrected. It now states the verifier split (trace high; judge: the documented latch itself info, the retry loop medium) and points the retry loop at the limit to K076.",
+  "K237: rationale extended with the K149 link: promoting the scoped helper also removes the K149 import-time patches. The clusters stay separate because K149 has other fixes.",
+  "K063: probe_hint corrected. test_runtime::launch takes no store::Limits; the probe now uses the Server::from_loaded fixture in server/runtime/tests.rs with max_wal_keys 8.",
+  "K040: probe_hint corrected. grant_set needs a msgr Connection; the probe now calls GrantSet::parse with an empty and a blank string.",
+  "K010: probe_hint corrected. calc_new_max_size is pub(crate), so the unit test must be in-crate. The Fs harness is the compatibility path, not stepping mode. The zero range appears at OPEN O_WRONLY of a writer without a range."
+ ]
+}
