@@ -14,6 +14,7 @@ pub mod load;
 pub mod snap;
 pub mod tables;
 mod wire;
+pub mod write;
 
 pub use dentry::{Dentry, DentryValue, Fnode, parse_key};
 pub use inode::{Inode, InodeStore, OldInode, decode_inode_object};

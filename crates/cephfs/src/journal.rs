@@ -142,6 +142,15 @@ pub fn entries(format: u8, pos: u64, mut b: Bytes) -> Result<(Vec<(u64, Bytes)>,
     Ok((out, at))
 }
 
+/// `JournalStream::write`: one resilient entry at journal position `at`.
+pub fn frame_entry(event: &[u8], at: u64) -> Bytes {
+    let mut b = BytesMut::new();
+    SENTINEL.encode(&mut b, 0);
+    put_blob(&mut b, event);
+    at.encode(&mut b, 0);
+    b.freeze()
+}
+
 /// `EMetaBlob::fullbit`: a primary dentry with its inode.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FullBit {

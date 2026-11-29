@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use denc::{Buf, Bytes, BytesMut, Decode, decode_exact};
 
-use crate::dentry::{Dentry, DentryValue, parse_key};
+use crate::dentry::{Dentry, DentryValue, Fnode, parse_key};
 use crate::inode::{InodeStore, NOSNAP, decode_inode_object};
 use crate::journal::{DirLump, Event, FullBit, Header, JournalPointer, MetaBlob};
 use crate::journal::{decode_event, entries};
@@ -79,6 +79,7 @@ pub struct Overlay {
     complete: BTreeSet<(u64, u32)>,
     prepared: BTreeSet<(u64, u32)>,
     mapped: bool,
+    fnodes: BTreeMap<(u64, u32), Fnode>,
     pub events: BTreeMap<String, usize>,
 }
 
@@ -134,6 +135,7 @@ impl Overlay {
                 self.complete.insert(*id);
             }
             self.dirs.entry(id.0).or_default();
+            self.fnodes.insert(*id, lump.fnode.clone());
             for b in &lump.full {
                 let i = &b.inode;
                 if i.is_file() && (i.layout.pool_id == -1 || !i.layout.is_valid()) {
@@ -365,6 +367,8 @@ pub fn load_tables(src: &dyn Source, rank: u64, journal: &Journal) -> Result<Tab
 pub struct Namespace {
     pub roots: BTreeMap<u64, InodeStore>,
     pub dirs: BTreeMap<u64, BTreeMap<Key, Entry>>,
+    /// Fragment headers. Absent when the source gives no omap headers.
+    pub fnodes: BTreeMap<(u64, u32), Fnode>,
     pub overlay_dentries: usize,
     pub object_dentries: usize,
     pub fragments: usize,
@@ -380,6 +384,12 @@ fn dir_objects(
     let mut out = BTreeMap::new();
     for frag in leaves(&inode.dirfragtree)? {
         ns.fragments += 1;
+        if let Some(f) = overlay.fnodes.get(&(ino, frag)) {
+            ns.fnodes.insert((ino, frag), f.clone());
+        } else if let Some(h) = src.omap_header(&format!("{ino:x}.{frag:08x}"))? {
+            let f = decode_exact(h, "fnode_t").map_err(at(format!("{ino:x}.{frag:08x} header")))?;
+            ns.fnodes.insert((ino, frag), f);
+        }
         if overlay
             .complete
             .iter()
@@ -430,6 +440,7 @@ pub fn load(src: &dyn Source) -> Result<(Namespace, Journal, Overlay), Error> {
     let mut ns = Namespace {
         roots: BTreeMap::new(),
         dirs: BTreeMap::new(),
+        fnodes: BTreeMap::new(),
         overlay_dentries: 0,
         object_dentries: 0,
         fragments: 0,

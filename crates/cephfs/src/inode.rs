@@ -15,6 +15,16 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// `file_layout_t()`.
+    pub fn none() -> Self {
+        Layout {
+            stripe_unit: 0,
+            stripe_count: 0,
+            object_size: 0,
+            pool_id: -1,
+            pool_ns: Vec::new(),
+        }
+    }
     /// `file_layout_t::is_valid`.
     pub fn is_valid(&self) -> bool {
         const MIN: u32 = 65536;
@@ -241,6 +251,60 @@ pub struct Inode {
 const INLINE_NONE: u64 = u64::MAX;
 
 impl Inode {
+    /// A new inode (`Server::prepare_new_inode`).
+    pub fn empty(ino: u64, layout: Layout, stamp: UTime) -> Self {
+        let nest = NestInfo {
+            rctime: stamp,
+            ..NestInfo::default()
+        };
+        Inode {
+            ino,
+            rdev: 0,
+            ctime: stamp,
+            mode: 0,
+            uid: 0,
+            gid: 0,
+            nlink: 1,
+            dir_layout: [0; 8],
+            layout,
+            size: 0,
+            truncate_seq: 1,
+            truncate_size: u64::MAX,
+            truncate_from: 0,
+            truncate_pending: 0,
+            mtime: stamp,
+            atime: stamp,
+            time_warp_seq: 0,
+            client_ranges: Vec::new(),
+            dirstat: FragInfo::default(),
+            rstat: nest.clone(),
+            accounted_rstat: nest,
+            version: 1,
+            file_data_version: 0,
+            xattr_version: 1,
+            backtrace_version: 0,
+            old_pools: Vec::new(),
+            max_size_ever: 0,
+            inline_version: INLINE_NONE,
+            inline_data: Vec::new(),
+            quota_max_bytes: 0,
+            quota_max_files: 0,
+            stray_prior_path: Vec::new(),
+            last_scrub_version: 0,
+            last_scrub_stamp: UTime::default(),
+            btime: stamp,
+            change_attr: 0,
+            export_pin: -1,
+            export_ephemeral_random_pin: 0.0,
+            flags: 0,
+            fscrypt_auth: Vec::new(),
+            fscrypt_file: Vec::new(),
+            fscrypt_last_block: Vec::new(),
+            tail: Bytes::new(),
+            struct_v: 19,
+        }
+    }
+
     pub fn is_dir(&self) -> bool {
         self.mode & 0o170000 == 0o040000
     }

@@ -128,6 +128,23 @@ pub struct Fnode {
     pub localized_scrub: (u64, UTime),
 }
 
+impl Fnode {
+    /// The fragment of a new directory.
+    pub fn empty() -> Self {
+        Fnode {
+            version: 1,
+            snap_purged_thru: 0,
+            fragstat: FragInfo::default(),
+            accounted_fragstat: FragInfo::default(),
+            rstat: NestInfo::default(),
+            accounted_rstat: NestInfo::default(),
+            damage_flags: 0,
+            recursive_scrub: Default::default(),
+            localized_scrub: Default::default(),
+        }
+    }
+}
+
 impl Decode for Fnode {
     fn decode(b: &mut Bytes) -> Result<Self> {
         framed(b, 3, 2, 2, "fnode_t", |v, b| {

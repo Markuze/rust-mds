@@ -2,7 +2,7 @@
 
 Task: "mandatory req is that rust mds must must must be fully bckw comp with existing ceph fs data. there is NO option to convert or whatever existing fs." Then: "i dont care about exisitng a or b dev clusters, you can delete all of them [...] when ALL the job is done, this mds will work seamlessly with ANY existing ceph fs cluster. this rust mds is 1:1 replacement for the exisitng mds. all existing data MUST work"
 
-Status: **Not a 1:1 replacement.** Step 1 done (bit 63 removed). Step 3 first part done: with the opt-in `rmds_ceph_format = readonly` the daemon serves a single-rank C++ file system read-only, proven on fs `b` (evidence below). Default off: an existing file system is refused. Nothing writes the Ceph format. Committed as 178d6ac..02e7290, not pushed. Stage 2 of `current/subtree-shards.md` is stopped.
+Status: **Not a replacement yet.** Bit 63 is removed and pushed (178d6ac); 6b45932..375fe0a are committed, not pushed. The daemon serves a C++ file system read-only (opt-in). `crates/cephfs/src/write.rs` (uncommitted) builds journal events for create, mkdir, symlink and setattr that the C++ MDS and the Ceph tools accept. The daemon does not use it. Stage 2 of `current/subtree-shards.md` is stopped.
 
 Requirement, as read from the task: a 1:1 replacement. The Rust MDS reads and writes the Ceph format. A C++ takeover afterwards is not required (decision below). Every existing tool works unchanged. No conversion, no private object and no private compat bit.
 
@@ -85,6 +85,14 @@ The 98 names come from `get_command_descriptions` of 22.0.0-1051 and differ betw
 - Loader against the restarted C++ MDS: 54,571 lines (57 of them snapshot contents), 0 differences. The five open files are strays with the expected inode numbers. 667 of 667 `EMetaBlob` byte-identical.
 - `sr_t` 70 and `SnapInfo` 60 corpus samples: all equal.
 
+## First writes in the Ceph format (2026-11-29)
+
+- With no MDS running and a backup of the pool, 28 `EUpdate` entries built by Rust were appended to the journal of fs `b`: mkdir, openc, symlink, setattr (mode, owner, mtime, xattr), nested directories, setgid, a non-ASCII name that ends in `_head`.
+- `cephfs-journal-tool`: integrity OK, 0 errors, event names and paths shown. The C++ MDS replayed them: 25 new paths with the expected attributes, one changed line (the parent's mtime), nothing else. No inode number collides. After a flush: backtraces on the data objects name the full paths, `ceph.dir.*` statistics are right, a reload by Rust equals the C++ listing.
+- Scrub (recursive, force, no repair): no error on these directories. Control: the same writer with a wrong `fragstat` gives a scrub error in the log and the cluster log. `damage ls` stayed empty for it, so `damage ls` alone proves nothing. The control directory was repaired by scrub.
+- Offline: the writer's state equals the state a reload gives (tree, fragment headers, inode table).
+- Refused: fragmented directories, inodes in a snapshot or a realm with snapshots, pending statistics, the legacy journal format, a torn journal, snapshot table events in the journal. Not written yet: unlink, rmdir, rename, link, client requests and sessions, cap updates, truncate, segments, subtree maps, the journal header, directory commit, tables, backtraces (the C++ MDS wrote them from the journal here), trimming. Quotas and inherited layouts are the caller's task.
+
 ## `ceph fs fail` with a client connected: sessions and inode table (2026-11-29)
 
 - `crates/cephfs/src/tables.rs`: `session_info_t`, SessionMap, InoTable, `ESession`, `EPurged` and the table part of `EMetaBlob::replay`, with version gating. A version gap is an error; the C++ MDS forces the version in some of these cases.
@@ -113,7 +121,7 @@ Not covered for directory objects: a dentry deleted under a snapshot, fragmented
 
 Other facts: without bit 63, the monitor no longer promotes a new binary into fs `a`, whose map holds the bit. The daemon running on fs `a` is the old binary. Until step 3, a Rust standby promoted into an existing file system stops with `MissingState`; a C++ standby can still take over.
 
-Next: the write path design (step 4), before client reconnect. Order changed 2026-11-29: a reconnecting client may hold dirty metadata that a read-only rank can only refuse, so reconnect without the write path would lose it. Then reconnect, then multi-rank.
+Next: unlink, rmdir, rename and link events, each proven the same way. Then directory commit, tables, backtraces and trimming, so that no C++ MDS is needed to finish a write. Then connect the engine.
 
 Log:
 - [2026-11-29] Audit. Requirement clarified as 1:1 for any cluster. Codec crate for directory objects. Bit 63 removed. `/compat` (19 entries plus 300 files, one snapshot) was added to fs `b` as test data. A step that deletes a file under a snapshot was blocked by a safety check and was not run.
@@ -123,3 +131,4 @@ Log:
 - [2026-11-29] Deployment model set by Igor (`fs fail`, all Rust). Sessions and inode table read and replayed; equal to C++ after a real `fs fail`.
 - [2026-11-29] Rollback to C++ is not required (Igor). The Ceph format stays.
 - [2026-11-29] Scope: replace the MDS only, every other tool works as before. Tool interface measured: 98 commands against 0.
+- [2026-11-29] Lockout fix pushed to the feature branch on request (178d6ac). `origin/main` (5e3a03a) still has the bit. First Rust-written journal events accepted by C++, the journal tool and scrub.
