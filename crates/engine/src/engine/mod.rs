@@ -66,6 +66,9 @@ pub struct EngineConfig {
     pub root_mode: u32,
     /// Time stamp of the root inode on a new file system.
     pub mkfs_stamp: Timestamp,
+    /// Shard this engine serves. Shard 0 owns the file system root. Another
+    /// shard owns subtrees whose naming dentry is in a parent shard.
+    pub shard: u64,
     /// Inode-number lease of this shard.
     pub ino_lease: InoRange,
     /// `mds_client_writeable_range_max_inc_objs`.
@@ -98,6 +101,7 @@ impl Default for EngineConfig {
             root_gid: 0,
             root_mode: 0o755,
             mkfs_stamp: Timestamp::ZERO,
+            shard: 0,
             ino_lease: InoRange::new(RANK0_INO_START, RANK0_INO_LEN),
             writeable_range_max_inc_objs: 1024,
             export_ephemeral_random_max: 0.01,
@@ -841,7 +845,10 @@ impl<J: Journal> Engine<J> {
             },
             started: true,
         };
-        if p.completed.is_none() && self.config.read_only && p.req.op.may_write() {
+        // A write open would wait for a write cap that is never issued.
+        let write_open = matches!(&p.req.op, Op::Open { flags, .. }
+            if crate::caps::flags_to_mode(*flags).is_none_or(|m| m & CEPH_FILE_MODE_WR != 0));
+        if p.completed.is_none() && self.config.read_only && (p.req.op.may_write() || write_open) {
             self.reply_error(&mut p, Errno::EROFS, out);
             if !self.finish_request(&mut p, out) {
                 self.parked.push_back(p);

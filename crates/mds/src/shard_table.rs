@@ -1,16 +1,17 @@
 //! Shard identity used by the daemon.
 //!
-//! Startup opens the root object only. A later shard is a separate actor
-//! and a separate object name. This module does not create that object.
+//! Startup opens the root object first. A later shard is a separate actor
+//! and a separate object name. `persistence::shard_worker` opens or creates
+//! it when `rmds_shards` is above 1.
 
-/// The only WAL object the daemon opens.
+/// The WAL object of shard 0, which holds the rank tables.
 pub fn root_object() -> String {
     engine::shard::wal_object(0)
 }
 
-/// A non-root shard is not created while the daemon starts.
-pub fn opens_later_shard_at_startup() -> bool {
-    false
+/// Whether startup opens streams other than shard 0.
+pub fn opens_later_shard_at_startup(shards: u64) -> bool {
+    shards > 1
 }
 
 #[cfg(test)]
@@ -34,7 +35,8 @@ mod tests {
     #[test]
     fn a_stopped_shard_does_not_stop_the_root_actor() {
         assert_eq!(root_object(), "rmds.wal.0.0");
-        assert!(!opens_later_shard_at_startup());
+        assert!(!opens_later_shard_at_startup(1));
+        assert!(opens_later_shard_at_startup(2));
         assert_eq!(engine::shard::wal_object(1), "rmds.wal.1.0");
         let mut actors = Actors::new(vec![actor(0), actor(1)]);
         actors.stop(ShardId(1));

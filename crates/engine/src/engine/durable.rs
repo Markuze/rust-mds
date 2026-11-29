@@ -134,7 +134,7 @@ impl<J: Journal> Engine<J> {
         journal: J,
         state: EngineCheckpoint,
     ) -> Result<Self, RestoreError> {
-        Self::validate_state(&state)?;
+        Self::validate_state(&state, config.shard)?;
         InoAllocator::new()
             .add_lease(config.ino_lease)
             .map_err(|_| RestoreError::Invalid("configuration inode lease"))?;
@@ -211,24 +211,31 @@ impl<J: Journal> Engine<J> {
             ));
         }
         let mut state = self.state_image();
-        Self::validate_state(&state)?;
+        Self::validate_state(&state, self.config.shard)?;
         state.recovery_semantics = RecoverySemantics::RetainedTargets3;
         if !self.retry_charge().fits(self.config.retry_limits) {
             return Err(RestoreError::Capacity);
         }
-        Self::validate_state(&state)?;
+        Self::validate_state(&state, self.config.shard)?;
         Ok(state)
     }
-    fn validate_allocator(a: &InoAllocState, inodes: &BTreeSet<Ino>) -> Result<(), RestoreError> {
+    fn validate_allocator(
+        a: &InoAllocState,
+        inodes: &BTreeSet<Ino>,
+        shard: u64,
+    ) -> Result<(), RestoreError> {
         if a.free.windows(2).any(|w| w[0].start >= w[1].start) {
             return Err(RestoreError::Invalid("unsorted free ranges"));
         }
         if a.floor > INO_LIMIT {
             return Err(RestoreError::Invalid("allocator floor"));
         }
-        if inodes
-            .iter()
-            .any(|ino| *ino != CEPH_INO_ROOT && *ino >= a.floor)
+        // Numbers are not ownership: a subtree of another shard may hold
+        // numbers that a different shard allocated, above this floor.
+        if shard == 0
+            && inodes
+                .iter()
+                .any(|ino| *ino != CEPH_INO_ROOT && *ino >= a.floor)
         {
             return Err(RestoreError::Invalid(
                 "allocated inode beyond allocator floor",
@@ -258,7 +265,10 @@ impl<J: Journal> Engine<J> {
         }
         Ok(())
     }
-    fn validate_state(s: &EngineCheckpoint) -> Result<(), RestoreError> {
+    /// Check a whole state. Shard 0 holds the file system root and every chain
+    /// ends there. In another shard a chain ends at a subtree root: a directory
+    /// whose naming dentry is in a directory of the parent shard.
+    fn validate_state(s: &EngineCheckpoint, shard: u64) -> Result<(), RestoreError> {
         let bad = RestoreError::Invalid;
         let mut nodes = BTreeMap::new();
         for i in &s.inodes {
@@ -297,10 +307,27 @@ impl<J: Journal> Engine<J> {
                 return Err(bad("old layout"));
             }
         }
-        let root = nodes.get(&CEPH_INO_ROOT).ok_or(bad("missing root"))?;
-        if !root.core.is_dir() || root.parent.is_some() || root.core.nlink != 1 {
-            return Err(bad("root"));
+        if shard == 0 {
+            let root = nodes.get(&CEPH_INO_ROOT).ok_or(bad("missing root"))?;
+            if !root.core.is_dir() || root.parent.is_some() || root.core.nlink != 1 {
+                return Err(bad("root"));
+            }
+        } else if nodes.contains_key(&CEPH_INO_ROOT) {
+            return Err(bad("root in another shard"));
         }
+        let subtree_root = |i: &CheckpointInode| {
+            shard != 0
+                && i.core.is_dir()
+                && i.parent.as_ref().is_some_and(|(p, name)| {
+                    !nodes.contains_key(p)
+                        && (*p == CEPH_INO_ROOT || (MDS_INO_SYSTEM_BASE..INO_LIMIT).contains(p))
+                        && !name.is_empty()
+                        && !name.contains(&b'/')
+                        && name != b"."
+                        && name != b".."
+                })
+        };
+        let mut names = BTreeSet::new();
         let mut primary: BTreeMap<Ino, (Ino, Vec<u8>)> = BTreeMap::new();
         let mut remotes: BTreeMap<Ino, BTreeSet<(Ino, Vec<u8>)>> = BTreeMap::new();
         for i in &s.inodes {
@@ -332,7 +359,12 @@ impl<J: Journal> Engine<J> {
         }
         for i in &s.inodes {
             let ino = i.core.ino;
-            if i.parent.as_ref() != primary.get(&ino) {
+            let boundary = subtree_root(i);
+            if boundary {
+                if primary.contains_key(&ino) || !names.insert(i.parent.clone()) {
+                    return Err(bad("subtree root linkage"));
+                }
+            } else if i.parent.as_ref() != primary.get(&ino) {
                 return Err(bad("primary linkage"));
             }
             let remote: BTreeSet<_> = i.remote_links.iter().cloned().collect();
@@ -358,7 +390,7 @@ impl<J: Journal> Engine<J> {
                 if !ancestors.insert(n) {
                     return Err(bad("parent cycle"));
                 }
-                if n == CEPH_INO_ROOT {
+                if n == CEPH_INO_ROOT || nodes.get(&n).is_some_and(|i| subtree_root(i)) {
                     rooted = true;
                     break;
                 }
@@ -386,7 +418,7 @@ impl<J: Journal> Engine<J> {
             .copied()
             .chain(s.jobs.iter().map(|j| j.ino))
             .collect();
-        Self::validate_allocator(&s.ino_alloc, &reserved)?;
+        Self::validate_allocator(&s.ino_alloc, &reserved, shard)?;
         let mut keys = BTreeSet::new();
         let mut clients = BTreeSet::new();
         for session in &s.sessions {
@@ -781,7 +813,7 @@ impl<J: Journal> Engine<J> {
     }
     /// Whole-image validation and retry bounds of a replayed copy.
     fn finish_replay(&self, config: &EngineConfig) -> Result<(), RestoreError> {
-        Self::validate_state(&self.state_image())?;
+        Self::validate_state(&self.state_image(), config.shard)?;
         if self.recovery_semantics == RecoverySemantics::RetainedTargets3
             && !self.retry_charge().fits(config.retry_limits)
         {

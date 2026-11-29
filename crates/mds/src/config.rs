@@ -129,6 +129,9 @@ pub struct PersistenceConfig {
     /// `rmds_shards`: metadata streams of the rank, each with its own store
     /// worker (subtree shards stage 1). Shards above 0 need directory objects.
     pub shards: u64,
+    /// `rmds_ceph_format = readonly`: serve an existing CephFS file system,
+    /// read-only. Default off: such a file system is refused.
+    pub ceph_readonly: bool,
 }
 impl Default for PersistenceConfig {
     fn default() -> Self {
@@ -144,6 +147,7 @@ impl Default for PersistenceConfig {
             metadata_txn_mode: engine::MetadataTxnMode::Off,
             directory_objects: false,
             shards: 1,
+            ceph_readonly: false,
         }
     }
 }
@@ -329,6 +333,14 @@ pub fn from_args(args: impl IntoIterator<Item = String>) -> Result<Config> {
     }
     if persistence.shards > 1 && !persistence.directory_objects {
         anyhow::bail!("rmds_shards above 1 needs rmds_store_format = objects");
+    }
+    persistence.ceph_readonly = match conf.get(&id, "rmds_ceph_format") {
+        None | Some("off") => false,
+        Some("readonly") => true,
+        Some(other) => anyhow::bail!("invalid rmds_ceph_format = {other} (off or readonly)"),
+    };
+    if persistence.ceph_readonly && persistence.shards != 1 {
+        anyhow::bail!("rmds_ceph_format = readonly needs rmds_shards = 1");
     }
     // Zero keeps every checkpoint generation and restores the old hard cap.
     persistence.limits.checkpoint_keep = number("rmds_checkpoint_keep", 2)?;

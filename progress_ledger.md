@@ -310,3 +310,8 @@ Log:
   streams, owner guards and objects; subtree-root location. 639 engine/store/daemon tests pass.
 - [2026-11-28 14:10] Subtree shards stage 1 daemon part offline: per-shard store workers behind `rmds_shards` (default 1). Engine+store+daemon 641 passed, 0 failed. Not run live. Ledger `current/subtree-shards.md`.
 - [2026-11-28 13:30] Stage 1 live check passed on fs `a` with `rmds_shards = 4`: shards 1–3 created (epoch 1), taken over on restart (epoch 2), kernel mount data identical. Evidence `/var/tmp/shards-stage1-20261128/`.
+- [2026-11-29] Stage 1 claims corrected (untested failure path, empty live shards, `test_g4_cluster` failing since the live check) and stage 2 first slice offline: shard engine restore. Details in `current/subtree-shards.md`.
+- [2026-11-29] Ceph on-disk format is mandatory (D2 superseded). `crates/cephfs` reads directory objects and the journal; after `kill -9` of the C++ MDS its tree equals the C++ tree (54,323 paths). The daemon does not use it yet. Ledger `current/ceph-ondisk-compat.md`.
+- [2026-11-29] The daemon serves C++ fs `b` read-only (opt-in `rmds_ceph_format = readonly`): 54,514 paths and 54,453 contents equal, pools unchanged, all writes refused. Not a 1:1 replacement yet. Ledger `current/ceph-ondisk-compat.md`.
+- [2026-11-29] Deployment: `ceph fs fail`, all ranks Rust, no mixed cluster. The loader reads sessions and the inode table; after a real `fs fail` with a client connected it equals C++. The daemon does not use it yet.
+- [2026-11-29] Lockout bit removed on the pushed branch (178d6ac). Rust-written Ceph journal events (create, mkdir, symlink, setattr) replayed by the C++ MDS and accepted by cephfs-journal-tool and scrub, with a control. The daemon does not write them yet.

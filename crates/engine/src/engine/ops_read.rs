@@ -178,6 +178,10 @@ impl<J: Journal> Engine<J> {
         let Some((parent, _)) = self.inodes[&ino].parent.clone() else {
             return self.reply_error(p, Errno::ESTALE, out);
         };
+        // A subtree root: only the parent shard can build this trace.
+        if !self.inodes.contains_key(&parent) {
+            return self.reply_error(p, Errno::ESTALE, out);
+        }
         if !self.none_pending(&[ino, parent]) {
             return Exec::Wait;
         }
@@ -203,6 +207,10 @@ impl<J: Journal> Engine<J> {
         };
         if parent.is_some_and(|pp| pp != dir) {
             return self.reply_error(p, Errno::ENOENT, out);
+        }
+        // A subtree root: only the parent shard can build this trace.
+        if !self.inodes.contains_key(&dir) {
+            return self.reply_error(p, Errno::ESTALE, out);
         }
         if !self.none_pending(&[ino, dir]) {
             return Exec::Wait;

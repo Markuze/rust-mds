@@ -1,0 +1,12 @@
+[package]
+name = "cephfs"
+description = "The CephFS on-disk metadata format, as the C++ MDS reads and writes it."
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+denc.workspace = true
+
+[dev-dependencies]
+hex.workspace = true

@@ -1526,6 +1526,11 @@ impl Server<DaemonJournal> {
                             if let Some(s) = sessions.get_mut(client) {
                                 s.durable_open = Some(durable_open);
                                 r.attached.insert(client, s.generation);
+                                // `MDCache::force_readonly`: the client then
+                                // fails writes instead of waiting for a cap.
+                                if self.engine.config().read_only {
+                                    s.send(&MClientSession::force_ro());
+                                }
                             }
                         }
                     }
