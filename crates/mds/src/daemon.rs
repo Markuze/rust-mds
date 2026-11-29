@@ -1065,7 +1065,7 @@ impl Daemon {
                 }
                 self.beacon.set_want_state(map.epoch, s);
                 if s == MdsState::ACTIVE && prev != s {
-                    info!(rank = info.as_ref().map(|i| i.rank).unwrap_or(-1), fs = %map.fs_name, addr = %self.msgr.my_addrs_string(), object = %crate::shard_table::root_object(), later_shard = crate::shard_table::opens_later_shard_at_startup(), "active");
+                    info!(rank = info.as_ref().map(|i| i.rank).unwrap_or(-1), fs = %map.fs_name, addr = %self.msgr.my_addrs_string(), object = %crate::shard_table::root_object(), later_shard = crate::shard_table::opens_later_shard_at_startup(self.persistence_config.shards), "active");
                 }
             }
         }
@@ -2366,6 +2366,94 @@ mod tests {
         })
         .await
         .unwrap();
+    }
+
+    /// Register shard 1 without a worker, as `start_shard_workers` does.
+    fn add_shard(d: &mut Daemon) -> mpsc::Receiver<persistence::Command> {
+        let (tx, rx) = mpsc::channel(16);
+        d.shard_streams.insert(1, ShardStream { tx, loaded: None });
+        rx
+    }
+
+    fn shard_event(
+        d: &Daemon,
+        owner: store::OwnerToken,
+        kind: persistence::EventKind,
+    ) -> persistence::Event {
+        persistence::Event {
+            membership: d.membership.unwrap(),
+            owner: Some(owner),
+            operation: 1,
+            shard: 1,
+            kind,
+        }
+    }
+
+    fn shard_loaded(d: &Daemon, owner: store::OwnerToken) -> persistence::EventKind {
+        let mut state = d.server.as_ref().unwrap().checkpoint_for_test().unwrap();
+        state.inodes.clear();
+        persistence::EventKind::ShardLoaded(Box::new(persistence::ShardLoaded {
+            owner,
+            tail: 0,
+            checkpoint: store::CheckpointDescriptor::shard_objects(1, 1, 0),
+            state,
+        }))
+    }
+
+    #[tokio::test]
+    async fn the_rank_waits_for_every_shard_stream() {
+        let (mut d, _, _, _) = offline_daemon_loading(vec![]).await;
+        d.state = MdsState::REPLAY;
+        let _commands = add_shard(&mut d);
+        let before = d.beacon.want_state();
+        settle(&mut d).await;
+        // Shard 0 is ready; only shard 1 holds the phase.
+        assert!(d.server.as_ref().unwrap().recovery_loaded());
+        assert_eq!(d.phase, Phase::Loading);
+        assert_eq!(d.beacon.want_state(), before);
+
+        let owner = d.server.as_ref().unwrap().owner();
+        let kind = shard_loaded(&d, owner);
+        let event = shard_event(&d, owner, kind);
+        d.on_storage_event(event).unwrap();
+        settle(&mut d).await;
+        assert_eq!(d.phase, Phase::Reconnect);
+        assert_eq!(d.beacon.want_state(), MdsState::RECONNECT);
+    }
+
+    #[tokio::test]
+    async fn a_shard_worker_failure_stops_the_daemon() {
+        for loaded_first in [false, true] {
+            let (mut d, _, _, _) = offline_daemon_loading(vec![]).await;
+            let _commands = add_shard(&mut d);
+            let owner = d.server.as_ref().unwrap().owner();
+            if loaded_first {
+                let kind = shard_loaded(&d, owner);
+                let event = shard_event(&d, owner, kind);
+                d.on_storage_event(event).unwrap();
+                settle(&mut d).await;
+            }
+            assert!(d.check_failure().is_ok());
+            let kind = persistence::EventKind::Failed(store::StoreError::Fenced);
+            let event = shard_event(&d, owner, kind);
+            d.on_storage_event(event).unwrap();
+            assert_eq!(d.phase, Phase::Failed);
+            assert!(d.check_failure().is_err(), "the run loop must exit");
+            assert!(!d.control_allowed());
+            assert!(!d.authority_rx.borrow().healthy, "store writes must stop");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_shard_loaded_under_a_foreign_owner_is_refused() {
+        let (mut d, _, _, _) = offline_daemon_loading(vec![]).await;
+        let _commands = add_shard(&mut d);
+        let mut owner = d.server.as_ref().unwrap().owner();
+        owner.gid += 1;
+        let kind = shard_loaded(&d, owner);
+        let event = shard_event(&d, owner, kind);
+        assert!(d.on_storage_event(event).is_err());
+        assert!(!d.shards_loaded());
     }
 
     #[tokio::test]
