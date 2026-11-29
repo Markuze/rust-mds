@@ -18,7 +18,7 @@ use std::{
 };
 use store::{Backend, PoolListing, StoreError};
 
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Object {
     pub data: Bytes,
     pub attrs: BTreeMap<String, Bytes>,

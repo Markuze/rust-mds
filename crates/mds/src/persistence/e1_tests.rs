@@ -220,6 +220,7 @@ async fn e1_worker_loaded_publication_rechecks_after_channel_capacity_wait() {
             membership,
             owner: None,
             operation: 0,
+            shard: 0,
             kind: EventKind::Capacity("test occupied slot"),
         })
         .await

@@ -306,5 +306,7 @@ Log:
   `/var/tmp/g0-g4-closeout/g2-trial/`. G4 live scenario with target-g4. Next G5.
 - [2026-11-28] fs `a` converted to directory objects (`design/dirstore.md`); live restart,
   mdtest, flush and mounted restart passed. Next: subtree shards stage 1.
-- [2026-11-28] Subtree shards stage 1, store part (offline, uncommitted): per-shard
+- [2026-11-28] Subtree shards stage 1, store part (offline, commit ae31020): per-shard
   streams, owner guards and objects; subtree-root location. 639 engine/store/daemon tests pass.
+- [2026-11-28 14:10] Subtree shards stage 1 daemon part offline: per-shard store workers behind `rmds_shards` (default 1). Engine+store+daemon 641 passed, 0 failed. Not run live. Ledger `current/subtree-shards.md`.
+- [2026-11-28 13:30] Stage 1 live check passed on fs `a` with `rmds_shards = 4`: shards 1–3 created (epoch 1), taken over on restart (epoch 2), kernel mount data identical. Evidence `/var/tmp/shards-stage1-20261128/`.

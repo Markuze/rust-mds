@@ -228,11 +228,16 @@ pub struct Command {
 }
 pub enum EventKind {
     Loaded(Box<Loaded>),
+    /// A shard stream other than shard 0 is open and loaded.
+    ShardLoaded(Box<ShardLoaded>),
     Committed(u64),
     InitialTrimmed(u64),
     Opened(SessionRecord),
     Closing(SessionKey),
-    Closed { key: SessionKey, cleanup_seq: u64 },
+    Closed {
+        key: SessionKey,
+        cleanup_seq: u64,
+    },
     Checkpoint(CheckpointDescriptor),
     Capacity(&'static str),
     Failed(StoreError),
@@ -241,6 +246,8 @@ pub struct Event {
     pub membership: Membership,
     pub owner: Option<OwnerToken>,
     pub operation: u64,
+    /// The stream the event belongs to. Shard 0 holds the rank tables.
+    pub shard: u64,
     pub kind: EventKind,
 }
 
@@ -757,13 +764,13 @@ pub async fn worker<
     start: Start,
     mut gate: Gate,
     fence: F,
-    mut commands: mpsc::Receiver<Command>,
+    commands: mpsc::Receiver<Command>,
     events: mpsc::Sender<Event>,
 ) {
     let membership = gate.expected;
     let startup_operation = start.operation;
     let result = open(SharedBackend::new(backend), &start, &mut gate, &fence).await;
-    let mut opened = match result {
+    let opened = match result {
         Ok(opened) => opened,
         Err(error) => {
             let _ = events
@@ -771,6 +778,7 @@ pub async fn worker<
                     membership,
                     owner: None,
                     operation: startup_operation,
+                    shard: 0,
                     kind: EventKind::Failed(error),
                 })
                 .await;
@@ -778,9 +786,8 @@ pub async fn worker<
         }
     };
     let owner = opened.loaded.owner;
-    let mut descriptor = opened.loaded.checkpoint.clone();
-    let mut trimmed = 0;
-    let mut tail = opened.loaded.tail;
+    let descriptor = opened.loaded.checkpoint.clone();
+    let tail = opened.loaded.tail;
     // Channel capacity can wait. Only the final synchronous watch check can
     // authorize publication after that wait.
     let Ok(slot) = events.reserve().await else {
@@ -796,6 +803,7 @@ pub async fn worker<
             membership,
             owner: None,
             operation: startup_operation,
+            shard: 0,
             kind: EventKind::Failed(StoreError::Fenced),
         });
         return;
@@ -804,8 +812,61 @@ pub async fn worker<
         membership,
         owner: Some(owner),
         operation: startup_operation,
+        shard: 0,
         kind: EventKind::Loaded(Box::new(opened.loaded)),
     });
+    let served = Served {
+        store: opened.store,
+        sessions: Some(RankSessions {
+            repository: opened.repository,
+            acquired: opened.acquired,
+        }),
+        fold: opened.fold,
+    };
+    serve(
+        served,
+        owner,
+        descriptor,
+        tail,
+        &start,
+        gate,
+        publication_watch,
+        commands,
+        events,
+    )
+    .await;
+}
+
+/// Store handles one worker serves after its stream is open.
+struct Served<B> {
+    store: StableStore<SharedBackend<B>>,
+    /// The rank session table. Only the shard 0 worker holds it.
+    sessions: Option<RankSessions<B>>,
+    fold: Option<store::dirimage::Fold>,
+}
+
+struct RankSessions<B> {
+    repository: SessionRepository<SharedBackend<B>>,
+    acquired: AcquiredSessions,
+}
+
+/// Run the commands of one stream in order, one event for each command.
+/// The worker stops after the first failure.
+#[allow(clippy::too_many_arguments)]
+async fn serve<B: Backend + PoolListing + Sync + Send + 'static>(
+    mut opened: Served<B>,
+    owner: OwnerToken,
+    mut descriptor: CheckpointDescriptor,
+    mut tail: u64,
+    start: &Start,
+    mut gate: Gate,
+    publication_watch: NativeWatch,
+    mut commands: mpsc::Receiver<Command>,
+    events: mpsc::Sender<Event>,
+) {
+    let membership = gate.expected;
+    let shard = opened.store.shard();
+    let mut trimmed = 0;
     while let Some(command) = commands.recv().await {
         if command.owner != owner {
             continue;
@@ -869,17 +930,18 @@ pub async fn worker<
                     Ok(EventKind::InitialTrimmed(trimmed))
                 }
                 CommandKind::Open(record) => {
-                    let before = opened.acquired.control.revision;
+                    let s = opened.sessions.as_mut().ok_or(StoreError::WrongFormat)?;
+                    let before = s.acquired.control.revision;
                     let (key, revision) = retry_unknown!(
                         &mut gate,
                         false,
-                        opened.repository.open_session_record(
-                            &opened.acquired,
+                        s.repository.open_session_record(
+                            &s.acquired,
                             before,
                             record.clone()
                         )
                     )?;
-                    opened.acquired.control.revision = revision;
+                    s.acquired.control.revision = revision;
                     Ok(EventKind::Opened(SessionRecord {
                         key,
                         identity: record,
@@ -888,30 +950,32 @@ pub async fn worker<
                     }))
                 }
                 CommandKind::Closing(key) => {
-                    let before = opened.acquired.control.revision;
+                    let s = opened.sessions.as_mut().ok_or(StoreError::WrongFormat)?;
+                    let before = s.acquired.control.revision;
                     let revision = retry_unknown!(
                         &mut gate,
                         false,
-                        opened
+                        s
                             .repository
-                            .mark_session_closing(&opened.acquired, before, key)
+                            .mark_session_closing(&s.acquired, before, key)
                     )?;
-                    opened.acquired.control.revision = revision;
+                    s.acquired.control.revision = revision;
                     Ok(EventKind::Closing(key))
                 }
                 CommandKind::Closed { key, cleanup_seq } => {
-                    let before = opened.acquired.control.revision;
+                    let s = opened.sessions.as_mut().ok_or(StoreError::WrongFormat)?;
+                    let before = s.acquired.control.revision;
                     let revision = retry_unknown!(
                         &mut gate,
                         false,
-                        opened.repository.mark_session_closed(
-                            &opened.acquired,
+                        s.repository.mark_session_closed(
+                            &s.acquired,
                             before,
                             key,
                             cleanup_seq
                         )
                     )?;
-                    opened.acquired.control.revision = revision;
+                    s.acquired.control.revision = revision;
                     Ok(EventKind::Closed { key, cleanup_seq })
                 }
                 CommandKind::Checkpoint(_) | CommandKind::Flush
@@ -1067,6 +1131,7 @@ pub async fn worker<
             membership,
             owner: Some(owner),
             operation: command.operation,
+            shard,
             kind,
         });
         if !failed && let Ok(mut held) = start.attempts.0.lock() {
@@ -1076,6 +1141,186 @@ pub async fn worker<
             return;
         }
     }
+}
+
+/// State of one shard stream other than shard 0, as loaded at startup.
+pub struct ShardLoaded {
+    pub owner: OwnerToken,
+    pub tail: u64,
+    pub checkpoint: CheckpointDescriptor,
+    pub state: EngineCheckpoint,
+}
+
+/// Open shard `shard` (1 and up) of an existing rank. A missing stream is
+/// created empty; an existing one is taken over from its fenced writer.
+/// Shards 1 and up always keep directory objects (`design/dirstore.md`).
+async fn open_shard<B: Backend + PoolListing + Sync + Send, F: FenceBackend>(
+    backend: SharedBackend<B>,
+    start: &Start,
+    shard: u64,
+    gate: &mut Gate,
+    fence: &F,
+) -> Result<
+    (
+        StableStore<SharedBackend<B>>,
+        ShardLoaded,
+        store::dirimage::Fold,
+    ),
+    StoreError,
+> {
+    if shard == 0 {
+        return Err(StoreError::WrongFormat);
+    }
+    gate.wait(false).await?;
+    let watch = NativeWatch {
+        rx: gate.rx.clone(),
+        expected: gate.expected,
+        creating: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+    };
+    let check_authority = || watch.check();
+    let backend = backend.watched(watch.clone(), start.attempts.clone());
+    let store =
+        StableStore::for_shard(backend, start.identity.clone(), start.limits.clone(), shard)?;
+    let rank = start.writer.rank_owner;
+    let owner_at = |shard_epoch| OwnerToken {
+        shard_epoch,
+        rank: rank.rank,
+        incarnation: rank.incarnation,
+        gid: rank.gid,
+    };
+    let semantics = RecoverySemantics::RetainedTargets3;
+    let opened = match retry_unknown!(gate, false, store.inspect_control()) {
+        // A stream this writer created and never advanced, or none yet.
+        Err(StoreError::MissingState) => retry_unknown!(
+            gate,
+            false,
+            store.create_stream(owner_at(1), start.writer.clone(), semantics)
+        )?,
+        Ok(control) if control.writer == start.writer => retry_unknown!(
+            gate,
+            false,
+            store.create_stream(owner_at(1), start.writer.clone(), semantics)
+        )?,
+        Ok(control) => {
+            let mut writers = vec![(control.writer.clone(), 0)];
+            if let Some(p) = &control.predecessor {
+                writers.push((p.writer.clone(), p.verified_osd_epoch));
+            }
+            let proofs = prove_writers(
+                fence,
+                writers,
+                &start.writer,
+                start.failure_epoch,
+                &check_authority,
+            )
+            .await?;
+            let predecessor = proof(&proofs, &control.writer)?;
+            let owner = owner_at(
+                control
+                    .owner
+                    .shard_epoch
+                    .checked_add(1)
+                    .ok_or(StoreError::Capacity)?,
+            );
+            retry_unknown!(
+                gate,
+                false,
+                store.open(&control, owner, start.writer.clone(), predecessor.clone())
+            )?
+        }
+        Err(e) => return Err(e),
+    };
+    if opened.required_semantics != semantics {
+        return Err(StoreError::Corrupt);
+    }
+    let max_value = start.limits.max_record_bytes;
+    let (state, fold) = retry_unknown!(gate, false, store.load_objects(&opened, max_value))?;
+    if state.recovery_semantics != semantics {
+        return Err(StoreError::Corrupt);
+    }
+    check_authority()?;
+    let loaded = ShardLoaded {
+        owner: opened.owner,
+        tail: opened.tail,
+        checkpoint: opened.checkpoint.ok_or(StoreError::MissingState)?,
+        state,
+    };
+    Ok((store, loaded, fold))
+}
+
+/// The store worker of shard `shard` (1 and up). It sends `ShardLoaded`
+/// or `Failed` first, then serves appends and flushes like the shard 0
+/// worker. Session table commands fail: shard 0 owns that table.
+pub async fn shard_worker<
+    B: Backend + PoolListing + Sync + Send + 'static,
+    F: FenceBackend + Send + 'static,
+>(
+    backend: B,
+    start: Start,
+    shard: u64,
+    mut gate: Gate,
+    fence: F,
+    commands: mpsc::Receiver<Command>,
+    events: mpsc::Sender<Event>,
+) {
+    let membership = gate.expected;
+    let operation = start.operation;
+    let result = open_shard(
+        SharedBackend::new(backend),
+        &start,
+        shard,
+        &mut gate,
+        &fence,
+    )
+    .await;
+    let Ok(slot) = events.reserve().await else {
+        return;
+    };
+    let publication_watch = NativeWatch {
+        rx: gate.rx.clone(),
+        expected: membership,
+        creating: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+    };
+    let (store, loaded, fold) = match result.and_then(|r| publication_watch.check().map(|()| r)) {
+        Ok(opened) => opened,
+        Err(error) => {
+            slot.send(Event {
+                membership,
+                owner: None,
+                operation,
+                shard,
+                kind: EventKind::Failed(error),
+            });
+            return;
+        }
+    };
+    let owner = loaded.owner;
+    let descriptor = loaded.checkpoint.clone();
+    let tail = loaded.tail;
+    slot.send(Event {
+        membership,
+        owner: Some(owner),
+        operation,
+        shard,
+        kind: EventKind::ShardLoaded(Box::new(loaded)),
+    });
+    let served = Served {
+        store,
+        sessions: None,
+        fold: Some(fold),
+    };
+    serve(
+        served,
+        owner,
+        descriptor,
+        tail,
+        &start,
+        gate,
+        publication_watch,
+        commands,
+        events,
+    )
+    .await;
 }
 
 /// Prefix needed for authoritative filesystem id discovery. Follows C++
@@ -1926,6 +2171,140 @@ mod tests {
             request.path = proto::FilePath::new(1, format!("directory{tid}"));
             request.head.oldest_client_tid = tid;
             server.handle(sessions, client, proto::ClientMessage::Request(request));
+        }
+    }
+
+    /// Run the shard 1 worker as `incarnation` until it reports its load.
+    async fn shard_one(
+        backend: &MemoryBackend,
+        incarnation: u64,
+    ) -> (
+        Result<Box<ShardLoaded>, StoreError>,
+        mpsc::Sender<Command>,
+        mpsc::Receiver<Event>,
+        tokio::task::JoinHandle<()>,
+        watch::Sender<Authority>,
+    ) {
+        let (start, gate, authority) = start(incarnation, false);
+        let (tx, commands) = mpsc::channel(16);
+        let (events, mut rx) = mpsc::channel(16);
+        let task = tokio::spawn(shard_worker(
+            backend.clone(),
+            start,
+            1,
+            gate,
+            Fence::new(backend.clone()),
+            commands,
+            events,
+        ));
+        let first = event(&mut rx).await;
+        assert_eq!(first.shard, 1);
+        let loaded = match first.kind {
+            EventKind::ShardLoaded(loaded) => Ok(loaded),
+            EventKind::Failed(error) => Err(error),
+            _ => panic!("unexpected first shard event"),
+        };
+        (loaded, tx, rx, task, authority)
+    }
+
+    #[tokio::test]
+    async fn shard_workers_create_take_over_and_reload_their_own_stream() {
+        let backend = MemoryBackend::default();
+        let (seed, gate, _seed_authority) = start(1, true);
+        seed_only(&backend, seed, gate).await;
+        let shard_zero: Vec<(String, Vec<u8>)> = {
+            let memory = backend.memory.lock().unwrap();
+            memory
+                .objects
+                .iter()
+                .map(|(k, v)| (k.clone(), format!("{v:?}").into_bytes()))
+                .collect()
+        };
+
+        // The first start creates the stream, empty, at shard epoch 1.
+        let (loaded, tx, mut rx, task, _authority) = shard_one(&backend, 2).await;
+        let loaded = loaded.expect("create shard 1");
+        assert_eq!((loaded.owner.shard_epoch, loaded.owner.gid), (1, 2));
+        assert_eq!(loaded.tail, 0);
+        assert!(loaded.state.inodes.is_empty());
+        let owner = loaded.owner;
+        let body =
+            store::record::encode_record(&JournalRecord::new(engine::journal::RecordKind::Create));
+        for (operation, kind) in [
+            (
+                1,
+                CommandKind::Append {
+                    seq: 1,
+                    body: body.clone(),
+                },
+            ),
+            (
+                2,
+                CommandKind::AppendBatch {
+                    first: 2,
+                    bodies: vec![body.clone(), body],
+                },
+            ),
+            (3, CommandKind::Flush),
+        ] {
+            tx.send(Command {
+                owner,
+                operation,
+                kind,
+            })
+            .await
+            .unwrap();
+            let got = event(&mut rx).await;
+            assert_eq!((got.shard, got.operation), (1, operation));
+            match got.kind {
+                EventKind::Committed(seq) => assert!(seq == 1 || seq == 3),
+                EventKind::Checkpoint(d) => {
+                    assert_eq!(d, CheckpointDescriptor::shard_objects(1, 2, 3))
+                }
+                _ => panic!("shard 1 command {operation} failed"),
+            }
+        }
+        // Session table commands belong to shard 0.
+        let key = SessionKey {
+            client: 9,
+            incarnation: 1,
+        };
+        tx.send(Command {
+            owner,
+            operation: 4,
+            kind: CommandKind::Closing(key),
+        })
+        .await
+        .unwrap();
+        assert!(matches!(
+            event(&mut rx).await.kind,
+            EventKind::Failed(StoreError::WrongFormat)
+        ));
+        task.await.unwrap();
+
+        // A later incarnation fences the writer and takes the stream over.
+        let (loaded, _tx, _rx, _task, _authority) = shard_one(&backend, 3).await;
+        let loaded = loaded.expect("take over shard 1");
+        assert_eq!((loaded.owner.shard_epoch, loaded.owner.gid), (2, 3));
+        assert_eq!(loaded.tail, 3);
+        assert_eq!(
+            loaded.checkpoint,
+            CheckpointDescriptor::shard_objects(1, 2, 3)
+        );
+
+        // The writer that lost the stream cannot create it again.
+        let (stale, _tx, _rx, _task, _authority) = shard_one(&backend, 2).await;
+        assert!(
+            matches!(stale, Err(StoreError::Fenced)),
+            "a fenced writer reopened shard 1: {:?}",
+            stale.as_ref().err()
+        );
+
+        // Shard 0 objects did not change.
+        let memory = backend.memory.lock().unwrap();
+        for (name, value) in &shard_zero {
+            let now = format!("{:?}", memory.objects[name]).into_bytes();
+            assert!(&now == value, "shard 1 changed {name}");
         }
     }
 

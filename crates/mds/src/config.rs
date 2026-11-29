@@ -126,6 +126,9 @@ pub struct PersistenceConfig {
     pub metadata_txn_mode: engine::MetadataTxnMode,
     /// `rmds_store_format = objects`: directory objects, no full images.
     pub directory_objects: bool,
+    /// `rmds_shards`: metadata streams of the rank, each with its own store
+    /// worker (subtree shards stage 1). Shards above 0 need directory objects.
+    pub shards: u64,
 }
 impl Default for PersistenceConfig {
     fn default() -> Self {
@@ -140,6 +143,7 @@ impl Default for PersistenceConfig {
             journal_pipeline_depth: 1,
             metadata_txn_mode: engine::MetadataTxnMode::Off,
             directory_objects: false,
+            shards: 1,
         }
     }
 }
@@ -319,6 +323,13 @@ pub fn from_args(args: impl IntoIterator<Item = String>) -> Result<Config> {
         Some("objects") => true,
         Some(other) => anyhow::bail!("invalid rmds_store_format = {other} (image or objects)"),
     };
+    persistence.shards = number("rmds_shards", 1)?;
+    if !(1..=64).contains(&persistence.shards) {
+        anyhow::bail!("rmds_shards = {} is outside 1..=64", persistence.shards);
+    }
+    if persistence.shards > 1 && !persistence.directory_objects {
+        anyhow::bail!("rmds_shards above 1 needs rmds_store_format = objects");
+    }
     // Zero keeps every checkpoint generation and restores the old hard cap.
     persistence.limits.checkpoint_keep = number("rmds_checkpoint_keep", 2)?;
     if persistence.op_timeout.is_zero()
@@ -465,6 +476,33 @@ mod tests {
         );
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn shard_count_needs_directory_objects() {
+        let dir = std::env::temp_dir().join(format!("rmds-shards-conf-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("ceph.conf");
+        let parse = |body: &str| {
+            std::fs::write(
+                &path,
+                format!("[global]\nmon_host = 127.0.0.1:6789\n[mds.rust]\n{body}"),
+            )
+            .unwrap();
+            from_args([
+                "-i".to_string(),
+                "rust".into(),
+                "-c".into(),
+                path.to_str().unwrap().into(),
+            ])
+        };
+        assert_eq!(parse("").unwrap().persistence.shards, 1);
+        let four = parse("rmds_store_format = objects\nrmds_shards = 4\n").unwrap();
+        assert_eq!(four.persistence.shards, 4);
+        assert!(parse("rmds_shards = 4\n").is_err());
+        assert!(parse("rmds_store_format = objects\nrmds_shards = 0\n").is_err());
+        assert!(parse("rmds_store_format = objects\nrmds_shards = 65\n").is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

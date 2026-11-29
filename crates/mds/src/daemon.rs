@@ -97,6 +97,24 @@ enum Phase {
     Serving,
     Failed,
 }
+/// The store worker of one shard above 0 (subtree shards stage 1). No
+/// engine uses these streams yet; the rank holds their owner guards.
+struct ShardStream {
+    #[allow(dead_code)] // The stage 2 shard engines send commands here.
+    tx: mpsc::Sender<persistence::Command>,
+    /// Owner and tail once the worker has loaded the stream.
+    loaded: Option<(store::OwnerToken, u64)>,
+}
+
+/// What the shard workers need from the shard 0 startup.
+struct ShardStart {
+    identity: store::StoreIdentity,
+    writer: store::WriterIdentity,
+    metadata_pool: i64,
+    failure_epoch: u32,
+    membership: Membership,
+}
+
 struct JobAttempt {
     owner: store::OwnerToken,
     intent: engine::LifecycleIntent,
@@ -269,6 +287,8 @@ pub async fn run(cfg: Config) -> Result<()> {
         persistence_config: cfg.persistence.clone(),
         storage_events,
         storage_tx: None,
+        shard_start: None,
+        shard_streams: BTreeMap::new(),
         startup_operation: None,
         startup_config: None,
         storage_attempts: persistence::Attempts::default(),
@@ -408,6 +428,8 @@ struct Daemon {
     persistence_config: crate::config::PersistenceConfig,
     storage_events: mpsc::Sender<persistence::Event>,
     storage_tx: Option<mpsc::Sender<persistence::Command>>,
+    shard_start: Option<ShardStart>,
+    shard_streams: BTreeMap<u64, ShardStream>,
     startup_operation: Option<u64>,
     startup_config: Option<engine::EngineConfig>,
     storage_attempts: persistence::Attempts,
@@ -547,6 +569,13 @@ impl Daemon {
         );
         let (tx, rx) = mpsc::channel(16);
         self.storage_tx = Some(tx);
+        self.shard_start = Some(ShardStart {
+            identity: identity.clone(),
+            writer: writer.clone(),
+            metadata_pool: map.metadata_pool,
+            failure_epoch: map.last_failure_osd_epoch,
+            membership,
+        });
         let backend = store::RadosBackend::new(self.objecter.clone(), map.metadata_pool);
         let start = persistence::Start {
             identity,
@@ -582,6 +611,9 @@ impl Daemon {
             return Ok(());
         }
         self.refresh_authority();
+        if event.shard != 0 {
+            return self.on_shard_event(event);
+        }
         if let persistence::EventKind::Loaded(loaded) = event.kind {
             if self.startup_operation != Some(event.operation) || self.server.is_some() {
                 return Ok(());
@@ -638,6 +670,7 @@ impl Daemon {
                 self.server.as_mut().unwrap().arm_send_fault(fault);
             }
             self.phase = Phase::Loading;
+            self.start_shard_workers();
         } else if let Some(server) = &mut self.server {
             if event.owner == Some(server.owner()) {
                 server.on_storage_event(
@@ -661,6 +694,90 @@ impl Daemon {
         Ok(())
     }
 
+    /// Start the workers of shards 1 and up once shard 0 has validated the
+    /// rank format. Each opens or creates its own stream.
+    fn start_shard_workers(&mut self) {
+        let Some(base) = &self.shard_start else {
+            return;
+        };
+        let config = self.startup_config.clone().unwrap_or_default();
+        for shard in 1..self.persistence_config.shards {
+            self.next_operation += 1;
+            let start = persistence::Start {
+                identity: base.identity.clone(),
+                writer: base.writer.clone(),
+                config: config.clone(),
+                creating: false,
+                upgrade_retry_targets: false,
+                attempts: persistence::Attempts::default(),
+                failure_epoch: base.failure_epoch,
+                limits: self.persistence_config.limits.clone(),
+                operation: self.next_operation,
+                directory_objects: true,
+            };
+            let gate = persistence::Gate {
+                rx: self.authority_rx.clone(),
+                expected: base.membership,
+            };
+            let fence = ClusterFence {
+                monc: self.monc.clone(),
+                objecter: self.objecter.clone(),
+            };
+            let backend = store::RadosBackend::new(self.objecter.clone(), base.metadata_pool);
+            let (tx, rx) = mpsc::channel(16);
+            self.shard_streams
+                .insert(shard, ShardStream { tx, loaded: None });
+            tokio::spawn(persistence::shard_worker(
+                backend,
+                start,
+                shard,
+                gate,
+                fence,
+                rx,
+                self.storage_events.clone(),
+            ));
+        }
+    }
+
+    /// Every shard stream above 0 is loaded.
+    fn shards_loaded(&self) -> bool {
+        self.shard_streams.values().all(|s| s.loaded.is_some())
+    }
+
+    fn on_shard_event(&mut self, event: persistence::Event) -> Result<()> {
+        let Some(stream) = self.shard_streams.get_mut(&event.shard) else {
+            return Ok(());
+        };
+        match event.kind {
+            persistence::EventKind::ShardLoaded(loaded) => {
+                if loaded.owner.gid != event.membership.gid
+                    || loaded.owner.incarnation != event.membership.incarnation as u64
+                    || stream.loaded.is_some()
+                {
+                    bail!("shard {} loaded under a foreign owner", event.shard);
+                }
+                info!(
+                    shard = event.shard,
+                    shard_epoch = loaded.owner.shard_epoch,
+                    tail = loaded.tail,
+                    inodes = loaded.state.inodes.len(),
+                    "shard stream loaded"
+                );
+                stream.loaded = Some((loaded.owner, loaded.tail));
+            }
+            persistence::EventKind::Failed(error) => {
+                self.phase = Phase::Failed;
+                self.fatal_error = Some(format!(
+                    "shard {} store worker failed closed: {error}",
+                    event.shard
+                ));
+                self.refresh_authority();
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     fn request_state(&self, state: MdsState) -> Result<()> {
         if !MdsState::transition_valid(self.state, state) {
             bail!("illegal requested transition {} -> {}", self.state, state);
@@ -677,11 +794,12 @@ impl Daemon {
             return Ok(());
         }
         let raw_controls = self.raw_recovery_cut_pending();
+        let shards_loaded = self.shards_loaded();
         let Some(server) = &mut self.server else {
             return Ok(());
         };
         server.set_recovery_raw_cut(raw_controls);
-        if !server.recovery_loaded() {
+        if !server.recovery_loaded() || !shards_loaded {
             return Ok(());
         }
         match self.state {
@@ -2135,6 +2253,7 @@ mod tests {
                         membership,
                         owner: Some(owner),
                         operation: command.operation,
+                        shard: 0,
                         kind,
                     })
                     .await
@@ -2199,6 +2318,8 @@ mod tests {
             persistence_config,
             storage_events,
             storage_tx: Some(storage_tx),
+            shard_start: None,
+            shard_streams: BTreeMap::new(),
             startup_operation: Some(10000),
             startup_config: Some(engine::EngineConfig::default()),
             storage_attempts: persistence::Attempts::default(),
