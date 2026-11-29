@@ -5,6 +5,7 @@
 
 use cephfs::journal::{DirLump, FullBit, Header, MetaBlob, NullBit, RemoteBit};
 use cephfs::snap::{SnapInfo, SnapRealm};
+use cephfs::tables::Session;
 use cephfs::{Fnode, Inode, InodeStore};
 use denc::{BytesMut, Decode, Encode};
 use std::path::{Path, PathBuf};
@@ -151,4 +152,9 @@ fn snap_info() {
 #[test]
 fn snap_realm() {
     check::<SnapRealm>(&["sr_t"], "sr_t");
+}
+
+#[test]
+fn session() {
+    check::<Session>(&["session_info_t"], "session_info_t");
 }

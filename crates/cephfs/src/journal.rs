@@ -6,6 +6,7 @@ use denc::{Buf, Bytes, BytesMut, Decode, DecodeError, Encode, Result, UTime, enc
 use crate::dentry::Fnode;
 use crate::inode::{DirFragTree, Inode, Layout, MAGIC, OldInode, Xattrs};
 use crate::inode::{old_inodes, put_old_inodes, put_tree, put_xattrs, tree, xattrs};
+use crate::tables::{PurgedEvent, SessionEvent};
 use crate::wire::{blob, framed, list, put_blob, put_list};
 
 fn invalid(what: &'static str, detail: impl Into<String>) -> DecodeError {
@@ -379,10 +380,10 @@ pub type Entity = (u8, i64);
 /// `metareqid_t` and the tid up to which the client has forgotten its calls.
 pub type ClientReq = (Entity, u64, u64);
 
-fn pair(b: &mut Bytes) -> Result<(u64, u64)> {
+pub(crate) fn pair(b: &mut Bytes) -> Result<(u64, u64)> {
     Ok((u64::decode(b)?, u64::decode(b)?))
 }
-fn entity(b: &mut Bytes) -> Result<Entity> {
+pub(crate) fn entity(b: &mut Bytes) -> Result<Entity> {
     Ok((u8::decode(b)?, i64::decode(b)?))
 }
 fn dirfrag(b: &mut Bytes) -> Result<(u64, u32)> {
@@ -544,7 +545,9 @@ pub enum Event {
     },
     Open(MetaBlob),
     Fragment(FragmentEvent),
-    /// Sessions, tables, padding and segment marks: no namespace change.
+    Session(SessionEvent),
+    Purged(PurgedEvent),
+    /// Tables, padding and segment marks: no namespace change.
     Other(u32),
     /// Multi-rank events and journal resets. Replay does not support them.
     Unsupported(u32),
@@ -602,11 +605,14 @@ fn body(b: &mut Bytes, ty: u32) -> Result<Event> {
                 blob: MetaBlob::decode(b)?,
             }))
         })?,
-        // Session, sessions, committed, purged, table client and server,
+        10 => Event::Session(SessionEvent::read(b)?),
+        24 => Event::Purged(PurgedEvent::read(b)?),
+        // Committed, table client and server,
         // no-op, segment, lid.
-        10 | 11 | 12 | 23 | 24 | 42 | 43 | 51 | 100 | 101 => Event::Other(ty),
-        // Export, import start and finish, reset, peer update.
-        3 | 4 | 5 | 9 | 21 => Event::Unsupported(ty),
+        23 | 42 | 43 | 51 | 100 | 101 => Event::Other(ty),
+        // Export, import start and finish, reset, peer update, forced session
+        // opens (an import or a peer asked for them).
+        3 | 4 | 5 | 9 | 11 | 12 | 21 => Event::Unsupported(ty),
         _ => return Err(invalid("LogEvent", format!("type {ty}"))),
     })
 }

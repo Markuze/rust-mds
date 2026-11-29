@@ -4,7 +4,7 @@
 
 use cephfs::InodeStore;
 use cephfs::inode::NOSNAP;
-use cephfs::load::{Error, Link, Namespace, Source, blob_is_exact, load};
+use cephfs::load::{Error, Link, Namespace, Source, blob_is_exact, load, load_tables};
 use cephfs::snap::{Inodes, SnapRealm, list_at, version_at};
 use denc::{Bytes, decode_exact};
 use std::collections::BTreeMap;
@@ -12,11 +12,14 @@ use std::collections::BTreeMap;
 type Omap = Vec<(Vec<u8>, Bytes)>;
 
 #[derive(Default)]
-struct Dump(BTreeMap<String, (Bytes, Omap)>);
+struct Dump(BTreeMap<String, (Bytes, Omap)>, BTreeMap<String, Bytes>);
 
 impl Source for Dump {
     fn data(&self, object: &str) -> Result<Option<Bytes>, Error> {
         Ok(self.0.get(object).map(|o| o.0.clone()))
+    }
+    fn omap_header(&self, object: &str) -> Result<Option<Bytes>, Error> {
+        Ok(self.1.get(object).cloned())
     }
     fn omap(&self, object: &str) -> Result<Option<Omap>, Error> {
         Ok(self.0.get(object).map(|o| o.1.clone()))
@@ -29,6 +32,10 @@ fn main() {
     for l in text.lines() {
         let f: Vec<&str> = l.split(' ').collect();
         let hex = |s: &str| Bytes::from(hex::decode(s).unwrap());
+        if f[0] == "H" {
+            dump.1.insert(f[1].into(), hex(f[2]));
+            continue;
+        }
         let o = dump.0.entry(f[1].into()).or_default();
         match f[0] {
             "D" => o.1.push((hex(f[2]).to_vec(), hex(f[3]))),
@@ -67,6 +74,29 @@ fn main() {
         ns.object_dentries,
         ns.fragments
     );
+    match load_tables(&dump, 0, &journal) {
+        Ok(t) => {
+            println!(
+                "TABLE sessionv {} inov {}",
+                t.session_version, t.ino_version
+            );
+            println!("TABLE free {:x?}", t.free.0);
+            for s in t.sessions.values() {
+                println!(
+                    "TABLE client {} addr {} auth {} {} requests {:?} flushes {:?} prealloc {:x?} features {}",
+                    s.inst.0.1,
+                    s.inst.1,
+                    s.auth_name.0,
+                    String::from_utf8_lossy(&s.auth_name.1),
+                    s.completed_requests,
+                    s.completed_flushes,
+                    s.prealloc_inos.0,
+                    hex::encode(&s.metadata.features)
+                );
+            }
+        }
+        Err(e) => println!("TABLE FAILED {e}"),
+    }
     let inodes = Inodes::new(&ns);
     // The head, then every snapshot of every directory that has some.
     print_tree(&ns, &inodes, 1, String::new(), NOSNAP);

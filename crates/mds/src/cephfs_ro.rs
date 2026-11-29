@@ -46,6 +46,10 @@ impl Source for Pool {
     fn data(&self, object: &str) -> Result<Option<Bytes>, cephfs::load::Error> {
         Ok(self.0.get(object).map(|o| o.0.clone()))
     }
+    fn omap_header(&self, _: &str) -> Result<Option<Bytes>, cephfs::load::Error> {
+        // Only the tables need it, and this server refuses sessions.
+        Ok(None)
+    }
     fn omap(&self, object: &str) -> Result<Option<Omap>, cephfs::load::Error> {
         Ok(self.0.get(object).map(|o| o.1.clone()))
     }
@@ -296,10 +300,8 @@ pub fn load_pool(pool: &Pool) -> Result<EngineCheckpoint, String> {
         }
     }
     let (ns, journal, overlay) = load(pool).map_err(|e| e.to_string())?;
-    for ty in [10, 11, 12] {
-        if overlay.events.contains_key(&format!("type {ty}")) {
-            return Err("the journal holds client session events".into());
-        }
+    if overlay.events.keys().any(|k| k.starts_with("session")) {
+        return Err("the journal holds client session events".into());
     }
     tracing::info!(
         events = journal.events.len(),

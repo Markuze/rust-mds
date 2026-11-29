@@ -43,7 +43,7 @@ fn an_unknown_event_is_an_error_and_multi_rank_events_are_marked() {
         decode_event(b.freeze())
     };
     assert!(event(99).is_err());
-    for ty in [3, 4, 5, 9, 21] {
+    for ty in [3, 4, 5, 9, 11, 12, 21] {
         assert_eq!(event(ty).unwrap(), Event::Unsupported(ty));
     }
     assert!(decode_event(Bytes::new()).is_err());
@@ -67,4 +67,30 @@ fn fragment_trees_give_their_leaves_and_damage_is_refused() {
     );
     assert!(leaves(&[(0, 25)]).is_err());
     assert!(leaves(&[(0, -1)]).is_err());
+}
+
+#[test]
+fn interval_sets_split_and_join() {
+    use cephfs::tables::Intervals;
+    let mut s = Intervals::default();
+    assert!(s.insert(10, 10));
+    for (start, len) in [
+        (10, 1),
+        (19, 1),
+        (5, 6),
+        (19, 5),
+        (0, 100),
+        (3, 0),
+        (u64::MAX, 2),
+    ] {
+        assert!(!s.insert(start, len), "{start}~{len}");
+    }
+    assert!(s.insert(20, 5) && s.insert(5, 5));
+    assert_eq!(s.0, [(5, 20)].into());
+    assert!(!s.erase(4, 2) && !s.erase(24, 2) && s.erase(12, 3));
+    assert_eq!(s.0, [(5, 7), (15, 10)].into());
+    assert!(!s.contains(12) && s.contains(11) && s.contains(15));
+    assert!(s.insert(12, 3));
+    assert_eq!(s.0, [(5, 20)].into());
+    assert!(s.erase(5, 20) && s.0.is_empty());
 }

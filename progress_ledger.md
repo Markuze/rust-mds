@@ -313,3 +313,4 @@ Log:
 - [2026-11-29] Stage 1 claims corrected (untested failure path, empty live shards, `test_g4_cluster` failing since the live check) and stage 2 first slice offline: shard engine restore. Details in `current/subtree-shards.md`.
 - [2026-11-29] Ceph on-disk format is mandatory (D2 superseded). `crates/cephfs` reads directory objects and the journal; after `kill -9` of the C++ MDS its tree equals the C++ tree (54,323 paths). The daemon does not use it yet. Ledger `current/ceph-ondisk-compat.md`.
 - [2026-11-29] The daemon serves C++ fs `b` read-only (opt-in `rmds_ceph_format = readonly`): 54,514 paths and 54,453 contents equal, pools unchanged, all writes refused. Not a 1:1 replacement yet. Ledger `current/ceph-ondisk-compat.md`.
+- [2026-11-29] Deployment: `ceph fs fail`, all ranks Rust, no mixed cluster. The loader reads sessions and the inode table; after a real `fs fail` with a client connected it equals C++. The daemon does not use it yet.

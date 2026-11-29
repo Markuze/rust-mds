@@ -15,6 +15,7 @@ use crate::dentry::{Dentry, DentryValue, parse_key};
 use crate::inode::{InodeStore, NOSNAP, decode_inode_object};
 use crate::journal::{DirLump, Event, FullBit, Header, JournalPointer, MetaBlob};
 use crate::journal::{decode_event, entries};
+use crate::tables::Tables;
 
 /// Every omap entry of an object.
 pub type Omap = Vec<(Vec<u8>, Bytes)>;
@@ -25,6 +26,8 @@ pub trait Source {
     fn data(&self, object: &str) -> Result<Option<Bytes>, Error>;
     /// Every omap entry. `None` when the object does not exist.
     fn omap(&self, object: &str) -> Result<Option<Omap>, Error>;
+    /// The omap header.
+    fn omap_header(&self, object: &str) -> Result<Option<Bytes>, Error>;
 }
 
 #[derive(Debug)]
@@ -174,6 +177,8 @@ impl Overlay {
             }
             Event::Open(_) => "open".into(),
             Event::Fragment(f) => format!("fragment op {}", f.op),
+            Event::Session(s) => format!("session open={}", s.open),
+            Event::Purged(_) => "purged".into(),
             Event::Other(t) | Event::Unsupported(t) => format!("type {t}"),
         };
         *self.events.entry(name).or_default() += 1;
@@ -217,7 +222,7 @@ impl Overlay {
                 }
                 self.blob(&f.blob)
             }
-            Event::Other(_) => Ok(()),
+            Event::Session(_) | Event::Purged(_) | Event::Other(_) => Ok(()),
             Event::Unsupported(t) => Err(Error::Unsupported(format!("journal event type {t}"))),
         }
     }
@@ -332,6 +337,28 @@ pub fn read_journal(src: &dyn Source, rank: u64) -> Result<Journal, Error> {
         torn: pos - end,
         raw,
     })
+}
+
+/// The tables of a rank after replay of its journal.
+pub fn load_tables(src: &dyn Source, rank: u64, journal: &Journal) -> Result<Tables, Error> {
+    let mut t = Tables::read(src, rank)?;
+    let mut mapped = false;
+    for (pos, e) in &journal.events {
+        let done = match e {
+            Event::SubtreeMap { blob, .. } if !mapped => {
+                mapped = true;
+                t.blob(blob)
+            }
+            Event::Update { blob, .. } | Event::Open(blob) => t.blob(blob),
+            Event::Fragment(f) => t.blob(&f.blob),
+            Event::Session(s) => t.session(s),
+            Event::Purged(p) => t.purged(p),
+            Event::Unsupported(ty) => Err(Error::Unsupported(format!("event type {ty}"))),
+            Event::SubtreeMap { .. } | Event::Other(_) => Ok(()),
+        };
+        done.map_err(|e| Error::Damaged(format!("at {pos:#x}: {e}")))?;
+    }
+    Ok(t)
 }
 
 /// The namespace: every directory reachable from the base inodes.
