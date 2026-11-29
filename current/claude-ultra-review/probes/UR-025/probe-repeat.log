@@ -1,0 +1,28 @@
+== repeat 1
+test daemon::tests::ultra_probe_ur_025::ur025_daemon_lookuphash_of_a_live_inode_keeps_the_rank_up ... FAILED
+test daemon::tests::ultra_probe_ur_025::ur025_daemon_lookuphash_of_a_missing_inode_keeps_the_rank_up ... FAILED
+test server::ultra_probe_ur_025::ur025_lookuphash_reply_echoes_its_op_and_keeps_the_rank_up ... FAILED
+UR-025 daemon live inode: LOOKUPHASH tid 2 replies (op, result) = []
+UR-025 daemon live inode: check_failure() = Some("metadata service fail-stop: invalid reply: client 42 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+UR-025 daemon live inode: client 43 LOOKUPINO tid 2 (after the trigger) replies = []
+UR-025 daemon missing inode: LOOKUPHASH tid 2 replies (op, result) = []
+UR-025 daemon missing inode: check_failure() = Some("metadata service fail-stop: invalid reply: client 42 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+UR-025 server live inode: replies (tid, op, result) = [(1, lookupino(0x104), 0)]
+UR-025 server live inode: fatal_error() = Some("invalid reply: client 4100 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+UR-025 server missing inode: replies (tid, op, result) = [(1, lookupino(0x104), -116)]
+UR-025 server missing inode: fatal_error() = Some("invalid reply: client 4100 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.00s
+== repeat 2
+test daemon::tests::ultra_probe_ur_025::ur025_daemon_lookuphash_of_a_live_inode_keeps_the_rank_up ... FAILED
+test daemon::tests::ultra_probe_ur_025::ur025_daemon_lookuphash_of_a_missing_inode_keeps_the_rank_up ... FAILED
+test server::ultra_probe_ur_025::ur025_lookuphash_reply_echoes_its_op_and_keeps_the_rank_up ... FAILED
+UR-025 daemon live inode: LOOKUPHASH tid 2 replies (op, result) = []
+UR-025 daemon live inode: check_failure() = Some("metadata service fail-stop: invalid reply: client 42 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+UR-025 daemon live inode: client 43 LOOKUPINO tid 2 (after the trigger) replies = []
+UR-025 daemon missing inode: LOOKUPHASH tid 2 replies (op, result) = []
+UR-025 daemon missing inode: check_failure() = Some("metadata service fail-stop: invalid reply: client 42 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+UR-025 server live inode: replies (tid, op, result) = [(1, lookupino(0x104), 0)]
+UR-025 server live inode: fatal_error() = Some("invalid reply: client 4100 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+UR-025 server missing inode: replies (tid, op, result) = [(1, lookupino(0x104), -116)]
+UR-025 server missing inode: fatal_error() = Some("invalid reply: client 4100 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.00s

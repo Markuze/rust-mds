@@ -1,0 +1,73 @@
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-050/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 2.56s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 3 tests
+UR-050 control, blocklist (256 sessions): Burst {
+    sessions: 256,
+    applied: Ok(
+        (),
+    ),
+    server_fatal: None,
+    check_failure: None,
+    fencing: 256,
+    still_open: 0,
+    queued: 256,
+    fences: 256,
+}
+test daemon::tests::ultra_probe_ur_050::ur_050_control_256_blocklisted_sessions_fit_the_channel ... ok
+UR-050 probe, blocklist (300 sessions): Burst {
+    sessions: 300,
+    applied: Ok(
+        (),
+    ),
+    server_fatal: Some(
+        "cannot queue client 194 fencing",
+    ),
+    check_failure: Some(
+        "metadata service fail-stop: cannot queue client 194 fencing",
+    ),
+    fencing: 257,
+    still_open: 43,
+    queued: 256,
+    fences: 256,
+}
+
+thread 'daemon::tests::ultra_probe_ur_050::ur_050_range_blocklist_of_300_sessions_fences_all_without_fail_stop' (2547039) panicked at crates/mds/src/daemon/tests/ultra_probe_ur_050.rs:199:5:
+assertion `left == right` failed: UR-050: the blocklist burst set Server::fatal_error (rank fail-stop)
+  left: Some("cannot queue client 194 fencing")
+ right: None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+UR-050 probe, autoclose (300 sessions): Burst {
+    sessions: 300,
+    applied: Ok(
+        (),
+    ),
+    server_fatal: Some(
+        "cannot queue client 257 fencing",
+    ),
+    check_failure: Some(
+        "metadata service fail-stop: cannot queue client 257 fencing",
+    ),
+    fencing: 257,
+    still_open: 43,
+    queued: 256,
+    fences: 256,
+}
+
+thread 'daemon::tests::ultra_probe_ur_050::ur_050_autoclose_of_300_sessions_in_one_tick_does_not_fail_stop' (2547037) panicked at crates/mds/src/daemon/tests/ultra_probe_ur_050.rs:238:5:
+assertion `left == right` failed: UR-050: the autoclose burst set Server::fatal_error (rank fail-stop)
+  left: Some("cannot queue client 257 fencing")
+ right: None
+test daemon::tests::ultra_probe_ur_050::ur_050_autoclose_of_300_sessions_in_one_tick_does_not_fail_stop ... FAILED
+test daemon::tests::ultra_probe_ur_050::ur_050_range_blocklist_of_300_sessions_fences_all_without_fail_stop ... FAILED
+
+failures:
+
+failures:
+    daemon::tests::ultra_probe_ur_050::ur_050_autoclose_of_300_sessions_in_one_tick_does_not_fail_stop
+    daemon::tests::ultra_probe_ur_050::ur_050_range_blocklist_of_300_sessions_fences_all_without_fail_stop
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

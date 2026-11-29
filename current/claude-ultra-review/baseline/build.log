@@ -1,0 +1,70 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.26
+   Compiling libc v0.2.190
+   Compiling cfg-if v1.0.5
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling getrandom v0.3.4
+   Compiling zerocopy v0.8.62
+   Compiling thiserror v2.0.21
+   Compiling bytes v1.12.1
+   Compiling subtle v2.6.1
+   Compiling semver v1.0.28
+   Compiling once_cell v1.21.4
+   Compiling smallvec v1.16.3
+   Compiling parking_lot_core v0.9.12
+   Compiling scopeguard v1.2.0
+   Compiling pin-project-lite v0.2.17
+   Compiling cpufeatures v0.2.17
+   Compiling base64 v0.22.1
+   Compiling regex-syntax v0.8.11
+   Compiling anyhow v1.0.104
+   Compiling log v0.4.34
+   Compiling lazy_static v1.5.1
+   Compiling nu-ansi-term v0.50.3
+   Compiling thread_local v1.1.10
+   Compiling lock_api v0.4.14
+   Compiling sharded-slab v0.1.7
+   Compiling tracing-core v0.1.36
+   Compiling rustc_version v0.4.1
+   Compiling generic-array v0.14.7
+   Compiling crc32c v0.6.8
+   Compiling tracing-log v0.2.0
+   Compiling syn v3.0.8
+   Compiling syn v2.0.119
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling inout v0.1.4
+   Compiling cipher v0.4.4
+   Compiling digest v0.10.7
+   Compiling regex-automata v0.4.18
+   Compiling errno v0.3.14
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.4
+   Compiling signal-hook-registry v1.4.8
+   Compiling sha2 v0.10.9
+   Compiling hmac v0.12.1
+   Compiling rand_core v0.9.5
+   Compiling aes v0.8.4
+   Compiling parking_lot v0.12.5
+   Compiling matchers v0.2.0
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling tokio v1.53.2
+   Compiling ppv-lite86 v0.2.21
+   Compiling denc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/denc)
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine)
+   Compiling rand_chacha v0.9.0
+   Compiling tracing-attributes v0.1.31
+   Compiling rand v0.9.5
+   Compiling proto v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/proto)
+   Compiling auth v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/auth)
+   Compiling tracing v0.1.44
+   Compiling tracing-subscriber v0.3.23
+   Compiling msgr v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/msgr)
+   Compiling osdc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/osdc)
+   Compiling monc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/monc)
+   Compiling store v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/store)
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/mds)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 36.93s

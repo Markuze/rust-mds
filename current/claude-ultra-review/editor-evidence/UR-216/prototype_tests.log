@@ -1,0 +1,29 @@
+# red: new tests against HEAD g3_wire_ceph.py
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            'ObserverCapacity', 'field count/aggregate limit')
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/red/scripts/g3_wire_tcp.py", line 22, in require
+    raise WireError(code, reason)
+g3_wire_tcp.WireError: ObserverCapacity: field count/aggregate limit
+
+======================================================================
+FAIL: test_flush_ack_coverage_requires_mds_origin_record (test_g3_wire_ceph.FramingTests.test_flush_ack_coverage_requires_mds_origin_record)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/red/scripts/tests/test_g3_wire_ceph.py", line 959, in test_flush_ack_coverage_requires_mds_origin_record
+    self.assertTrue(covers_flush_ack(mds, 1234, 99))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.009s
+
+FAILED (failures=1, errors=1)
+# green: full module with prototype fix, PYTHONOPTIMIZE=0
+Ran 64 tests in 2.384s
+
+OK
+# green: full module with prototype fix, PYTHONOPTIMIZE=1
+Ran 64 tests in 2.389s
+
+OK

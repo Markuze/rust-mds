@@ -1,0 +1,122 @@
+   Compiling libc v0.2.190
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling cfg-if v1.0.5
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling getrandom v0.3.4
+   Compiling zerocopy v0.8.62
+   Compiling semver v1.0.28
+   Compiling subtle v2.6.1
+   Compiling thiserror v2.0.21
+   Compiling smallvec v1.16.3
+   Compiling parking_lot_core v0.9.12
+   Compiling once_cell v1.21.4
+   Compiling bytes v1.12.1
+   Compiling cpufeatures v0.2.17
+   Compiling pin-project-lite v0.2.17
+   Compiling scopeguard v1.2.0
+   Compiling regex-syntax v0.8.11
+   Compiling base64 v0.22.1
+   Compiling log v0.4.34
+   Compiling lazy_static v1.5.1
+   Compiling nu-ansi-term v0.50.3
+   Compiling hex v0.4.3
+   Compiling thread_local v1.1.10
+   Compiling sharded-slab v0.1.7
+   Compiling lock_api v0.4.14
+   Compiling tracing-core v0.1.36
+   Compiling rustc_version v0.4.1
+   Compiling generic-array v0.14.7
+   Compiling crc32c v0.6.8
+   Compiling tracing-log v0.2.0
+   Compiling syn v3.0.8
+   Compiling syn v2.0.119
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling inout v0.1.4
+   Compiling cipher v0.4.4
+   Compiling digest v0.10.7
+   Compiling errno v0.3.14
+   Compiling mio v1.2.4
+   Compiling socket2 v0.6.5
+   Compiling regex-automata v0.4.18
+   Compiling signal-hook-registry v1.4.8
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling aes v0.8.4
+   Compiling rand_core v0.9.5
+   Compiling parking_lot v0.12.5
+   Compiling ppv-lite86 v0.2.21
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling matchers v0.2.0
+   Compiling tracing-attributes v0.1.31
+   Compiling rand_chacha v0.9.0
+   Compiling tokio v1.53.2
+   Compiling rand v0.9.5
+   Compiling denc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-011/crates/denc)
+   Compiling tracing v0.1.44
+   Compiling tracing-subscriber v0.3.23
+   Compiling auth v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-011/crates/auth)
+   Compiling msgr v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-011/crates/msgr)
+    Finished `release` profile [optimized + debuginfo] target(s) in 18.45s
+     Running unittests src/lib.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-2/release/deps/msgr-b8a8fda68a0bd9ad)
+
+running 3 tests
+[2m2026-11-29T04:58:14.334690Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:46075/3753447826
+[2m2026-11-29T04:58:14.334709Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:38357/1735467282
+[2m2026-11-29T04:58:14.334756Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:35105/342925869
+[2m2026-11-29T04:58:14.334963Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4611 [3msock_peer[0m[2m=[0m127.0.0.1:40670
+[2m2026-11-29T04:58:14.334995Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4611 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T04:58:14.335009Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4611
+[2m2026-11-29T04:58:14.335015Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4613 [3msock_peer[0m[2m=[0m127.0.0.1:53432
+[2m2026-11-29T04:58:14.335033Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4612 [3msock_peer[0m[2m=[0m127.0.0.1:37418
+[2m2026-11-29T04:58:14.335060Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4613 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T04:58:14.335027Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4611 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T04:58:14.335071Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4612 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T04:58:14.335086Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4611 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.ur011 [3mglobal_id[0m[2m=[0m4611 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-29T04:58:14.335093Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4612
+[2m2026-11-29T04:58:14.335075Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4613
+[2m2026-11-29T04:58:14.335115Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4612 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T04:58:14.335134Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4612 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.ur011 [3mglobal_id[0m[2m=[0m4612 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-29T04:58:14.335137Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: seq exchanged [3mconn[0m[2m=[0m1 [3macked[0m[2m=[0m0 [3min_seq[0m[2m=[0m0 [3mreplay[0m[2m=[0m0
+[2m2026-11-29T04:58:14.335136Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4613 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T04:58:14.335180Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: seq exchanged [3mconn[0m[2m=[0m1 [3macked[0m[2m=[0m18446744073709551615 [3min_seq[0m[2m=[0m0 [3mreplay[0m[2m=[0m0
+[2m2026-11-29T04:58:14.335194Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4613 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.ur011 [3mglobal_id[0m[2m=[0m4613 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-29T04:58:14.335366Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: seq exchanged [3mconn[0m[2m=[0m1 [3macked[0m[2m=[0m0 [3min_seq[0m[2m=[0m0 [3mreplay[0m[2m=[0m0
+[2m2026-11-29T04:58:14.335451Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4613 [3msock_peer[0m[2m=[0m127.0.0.1:53442
+[2m2026-11-29T04:58:14.335480Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4613 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m4294967295 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T04:58:14.335494Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4613
+[2m2026-11-29T04:58:14.335523Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4613 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m4294967295 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T04:58:14.335538Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: reconnect to existing session [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4613 [3mconn[0m[2m=[0m1
+[2m2026-11-29T04:58:14.335553Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/4613 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.ur011 [3mglobal_id[0m[2m=[0m4613 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m0
+UR-011 [cseq]: client side after connect: reply tag SEQ
+UR-011 [cseq]: messenger task panics: []
+UR-011 [cseq]: seq_state() = Ok((0, 0, 0, 0)); send() = Ok(true)
+test tests::ultra_probe_ur_011_connect_seq_u32_max ... ok
+UR-011 [ack]: out_seq after ACK u64::MAX = 0xffffffffffffffff
+UR-011 [seq]: out_seq after SEQ acked u64::MAX = 0xffffffffffffffff
+UR-011 [ack]: client side after send: MSG seq 0
+UR-011 [ack]: messenger task panics: []
+UR-011 [ack]: seq_state() = Ok((0, 0, 1, 0)); features() = Ok(4546383823830384639); send() = Ok(true)
+UR-011 [seq]: client side after send: MSG seq 0
+UR-011 [
+thread 'tests::ultra_probe_ur_011_ack_frame_u64_max' (2519954) panicked at crates/msgr/src/tests.rs:650:5:
+UR-011 [ack]: expected seq 1 or a clean fault, client got seq Some(0)
+seq]: messenger task panics: note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+[]
+UR-011 [seq]: seq_state() = Ok((0, 0, 1, 0)); features() = Ok(4546383823830384639); send() = Ok(true)
+UR-011 [seq]: client got seq Some(0)
+test tests::ultra_probe_ur_011_seq_handshake_u64_max ... ok
+test tests::ultra_probe_ur_011_ack_frame_u64_max ... FAILED
+
+failures:
+
+failures:
+    tests::ultra_probe_ur_011_ack_frame_u64_max
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p msgr --lib`

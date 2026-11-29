@@ -1,0 +1,63 @@
+   Compiling regex-syntax v0.8.11
+   Compiling log v0.4.34
+   Compiling lazy_static v1.5.1
+   Compiling anyhow v1.0.104
+   Compiling thread_local v1.1.10
+   Compiling nu-ansi-term v0.50.3
+   Compiling tracing-core v0.1.36
+   Compiling proto v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-008/crates/proto)
+   Compiling sharded-slab v0.1.7
+   Compiling tracing v0.1.44
+   Compiling tracing-log v0.2.0
+   Compiling msgr v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-008/crates/msgr)
+   Compiling regex-automata v0.4.18
+   Compiling osdc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-008/crates/osdc)
+   Compiling monc v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-008/crates/monc)
+   Compiling matchers v0.2.0
+   Compiling tracing-subscriber v0.3.23
+   Compiling store v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-008/crates/store)
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-008/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1m 07s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 3 tests
+UR-008 gate: grant 'allow rw path=/t1': LINK #10000000000/l path2 #1/t2/secret allowed=true; LINK #10000000000/l path2 #10000000003 allowed=true
+
+thread 'server::ultra_probe_ur_008::ur008_link_gate_ignores_the_target' (2492289) panicked at crates/mds/src/server.rs:3042:9:
+UR-008: grant 'allow rw path=/t1': request_allowed(LINK #10000000000/l, path2 #1/t2/secret) = true, request_allowed(LINK #10000000000/l, path2 #10000000003) = true; expected false for both (C++ check_access(targeti, MAY_WRITE), Server.cc:7958)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+UR-008 end-to-end observations:
+  LINK #10000000000/l path2 #10000000003: result Some(0), expected Some(-13)
+  journal last_seq moved 6 -> 7
+  /t2/secret nlink 1 -> 2
+  remote dentry /t1/l now names #10000000003
+  LINK reply issued caps 0xd55 on #10000000003 to the tenant
+  SETATTR mode=0666 on #10000000000/l: result Some(0); /t2/secret mode 0600 -> 666
+
+thread 'server::ultra_probe_ur_008::ur008_tenant_links_and_changes_a_foreign_inode' (2492290) panicked at crates/mds/src/server.rs:3123:9:
+UR-008: grant 'allow rw path=/t1', tenant reaches /t2/secret through LINK:
+  LINK #10000000000/l path2 #10000000003: result Some(0), expected Some(-13)
+  journal last_seq moved 6 -> 7
+  /t2/secret nlink 1 -> 2
+  remote dentry /t1/l now names #10000000003
+  LINK reply issued caps 0xd55 on #10000000003 to the tenant
+  SETATTR mode=0666 on #10000000000/l: result Some(0); /t2/secret mode 0600 -> 666
+UR-008 alias: SETATTR mode=0666 on #10000000000/l -> result Some(0); /t2/secret mode 666
+
+thread 'server::ultra_probe_ur_008::ur008_existing_link_authorizes_the_alias_text' (2492288) panicked at crates/mds/src/server.rs:3145:9:
+UR-008 alias: grant 'allow rw path=/t1': SETATTR mode=0666 on #10000000000/l (remote dentry of /t2/secret) returned Some(0); /t2/secret mode 0600 -> 666; expected Some(-13) and 0600 (C++ Session::check_access uses the primary path, SessionMap.cc:1109)
+test server::ultra_probe_ur_008::ur008_link_gate_ignores_the_target ... FAILED
+test server::ultra_probe_ur_008::ur008_tenant_links_and_changes_a_foreign_inode ... FAILED
+test server::ultra_probe_ur_008::ur008_existing_link_authorizes_the_alias_text ... FAILED
+
+failures:
+
+failures:
+    server::ultra_probe_ur_008::ur008_existing_link_authorizes_the_alias_text
+    server::ultra_probe_ur_008::ur008_link_gate_ignores_the_target
+    server::ultra_probe_ur_008::ur008_tenant_links_and_changes_a_foreign_inode
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`
+exit=101

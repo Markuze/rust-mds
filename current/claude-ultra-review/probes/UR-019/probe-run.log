@@ -1,0 +1,35 @@
+    Blocking waiting for file lock on build directory
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-019/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 27.06s
+     Running tests/ultra_probe_ur_019.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-1/debug/deps/ultra_probe_ur_019-dfd44fc323b020ad)
+
+running 4 tests
+test ur019_control_cap_holder_close_after_unlink_finishes ... UR-019 setup purge=true holder_cap=true: records ["1:Mkfs", "2:Mknod", "3:Unlink"]
+UR-019 purge=true kill=false holder_cap=true: steps=2 last=Some(Idle) records=2 effects=1 receipt=Some(5) notice=true C2.lock_inos=None inode_f_present=false quiescent=true C3_request=admitted (NeedsAdmission)
+ok
+test ur019_control_close_with_live_locked_inode_finishes ... UR-019 setup purge=false holder_cap=false: records ["1:Mkfs", "2:Mknod"]
+UR-019 purge=false kill=false holder_cap=false: steps=2 last=Some(Idle) records=1 effects=0 receipt=Some(3) notice=true C2.lock_inos=None inode_f_present=true quiescent=true C3_request=admitted (NeedsAdmission)
+ok
+test ur019_evict_after_purge_finishes ... UR-019 setup purge=true holder_cap=false: records ["1:Mkfs", "2:Mknod", "3:Unlink", "4:Purge+purged", "5:LifecycleComplete"]
+UR-019 purge=true kill=true holder_cap=false: steps=1000 last=Some(NeedsAdmission) records=0 effects=0 receipt=None notice=false C2.lock_inos=Some([1099511627776]) inode_f_present=false quiescent=false C3_request=Busy
+
+thread 'ur019_evict_after_purge_finishes' (2501508) panicked at crates/engine/tests/ultra_probe_ur_019.rs:340:5:
+CloseSession for C2 (kill=true) did not finish within 1000 steps: last state Some(NeedsAdmission), 0 journal records, receipt None, C2.lock_inos Some([1099511627776]), inode f present false, quiescent false; C3 request afterwards: Busy
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ur019_request_close_after_purge_finishes ... UR-019 setup purge=true holder_cap=false: records ["1:Mkfs", "2:Mknod", "3:Unlink", "4:Purge+purged", "5:LifecycleComplete"]
+UR-019 purge=true kill=false holder_cap=false: steps=1000 last=Some(NeedsAdmission) records=0 effects=0 receipt=None notice=false C2.lock_inos=Some([1099511627776]) inode_f_present=false quiescent=false C3_request=Busy
+
+thread 'ur019_request_close_after_purge_finishes' (2501509) panicked at crates/engine/tests/ultra_probe_ur_019.rs:340:5:
+CloseSession for C2 (kill=false) did not finish within 1000 steps: last state Some(NeedsAdmission), 0 journal records, receipt None, C2.lock_inos Some([1099511627776]), inode f present false, quiescent false; C3 request afterwards: Busy
+FAILED
+
+failures:
+
+failures:
+    ur019_evict_after_purge_finishes
+    ur019_request_close_after_purge_finishes
+
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_019`

@@ -1,0 +1,16 @@
+{
+ "units": 40,
+ "findings": 395,
+ "proposals": 443,
+ "by_status_severity": {
+  "survives/critical": 25,
+  "survives/high": 94,
+  "survives/info": 11,
+  "survives/low": 139,
+  "survives/medium": 126
+ },
+ "totals": {
+  "findings": 395,
+  "surviving": 395
+ }
+}

@@ -1,0 +1,5 @@
+# HEAD engine (target-claude-ultra-review/head), dev profile; offline engine-only check
+setattr tid 7: state=Idle completion=Some((4360, None))
+resend without permit: state=NeedsAdmission replies=[]
+after preemption and drive: state=WaitingInput replies for tid 7=[] waiting_requests=1
+later GETATTR of client 4102: Err(engine busy; input and permit returned)

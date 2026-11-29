@@ -1,0 +1,41 @@
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/engine/retry_charge.rs	2026-11-16 17:00:09.000000000 +0000
++++ /tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur063b/engine/src/engine/retry_charge.rs	2026-11-29 07:35:32.055255708 +0000
+@@ -1152,14 +1152,30 @@
+         let context_bytes = contexts.and_then(|n| n.checked_mul(COMPLETION));
+         let active_slots = total.zip(contexts).and_then(|(a, b)| a.checked_add(b));
+         let mut active = active_slots.and_then(|n| n.checked_mul(COMPLETION));
+-        for ino in self.engine.inodes.keys().filter(|ino| {
+-            self.engine.retry_refs.contains_key(ino)
+-                || self.engine.reply_holds_target(**ino)
+-                || self.context_target == Some(**ino)
+-                || self
+-                    .completion
+-                    .is_some_and(|(_, _, target)| target == Some(**ino))
+-        }) {
++        // Measurement-only experiment: iterate the candidate set, not every inode.
++        let mut candidates: Vec<Ino> = self.engine.retry_refs.keys().copied().collect();
++        for p in self.engine.parked.iter().chain(&self.engine.pressure_wait) {
++            if let Some(i) = p.completed.as_ref().and_then(|c| c.reply_target_ino) {
++                candidates.push(i);
++            }
++        }
++        for c in &self.engine.commits {
++            if let Some(i) = c.reply_hold {
++                candidates.push(i);
++            }
++        }
++        if let Some(i) = self.engine.continuation_completed.as_ref().and_then(|c| c.reply_target_ino) {
++            candidates.push(i);
++        }
++        if let Some(i) = self.context_target {
++            candidates.push(i);
++        }
++        if let Some((_, _, Some(i))) = self.completion {
++            candidates.push(i);
++        }
++        candidates.sort_unstable();
++        candidates.dedup();
++        for ino in candidates.iter().filter(|i| self.engine.inodes.contains_key(*i)) {
+             if self.target_survives(*ino, &retired) {
+                 bytes = sum([bytes, self.target_bytes(*ino, false)]);
+             }

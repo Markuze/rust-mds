@@ -1,0 +1,61 @@
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-032/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 2.81s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-0/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 5 tests
+UR-032 hint case: server.fatal_error() = Some("invalid client protocol from client 42")
+UR-032 hint case: daemon.check_failure() = Some("metadata service fail-stop: invalid client protocol from client 42")
+UR-032 hint case: client 43 MKDIR reply results = []
+UR-032 T1 CLIENT_CAPS, empty front, client 42 with an open session: check_failure = Some("metadata service fail-stop: invalid client protocol from client 42"); client 43 MKDIR = []; client 42 open = true; client 44 session = false
+
+thread 'daemon::tests::ultra_probe_ur_032::ur032_one_truncated_client_caps_must_not_stop_the_rank' (2551759) panicked at crates/mds/src/daemon/tests/ultra_probe_ur_032.rs:134:5:
+assertion `left == right` failed: one truncated CLIENT_CAPS from client 42 set the rank-wide fatal error
+  left: Some("invalid client protocol from client 42")
+ right: None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+UR-032 control: check_failure = None; client 43 MKDIR = [0]
+UR-032 T2 CLIENT_CAPS, empty front, client 44 without a session: check_failure = Some("metadata service fail-stop: invalid client protocol from client 44"); client 43 MKDIR = []; client 42 open = true; client 44 session = false
+test daemon::tests::ultra_probe_ur_032::ur032_one_truncated_client_caps_must_not_stop_the_rank ... FAILED
+test daemon::tests::ultra_probe_ur_032::ur032_control_well_formed_message_keeps_the_rank_serving ... ok
+UR-032 wire: before = None; empty CLIENT_CAPS delivered = true; client 42 session = false
+UR-032 wire: daemon.check_failure() = Some("metadata service fail-stop: invalid client protocol from client 42")
+UR-032 wire: client 43 MKDIR reply results = []
+
+thread 'daemon::tests::ultra_probe_ur_032::ur032_wire_empty_caps_from_authenticated_sessionless_client_must_not_stop_the_rank' (2551760) panicked at crates/mds/src/daemon/tests/ultra_probe_ur_032.rs:309:5:
+assertion `left == right` failed: one empty CLIENT_CAPS from sessionless client 42 stopped the rank
+  left: Some("metadata service fail-stop: invalid client protocol from client 42")
+ right: None
+UR-032 T3 CLIENT_CAPRELEASE, empty front, client 42: check_failure = Some("metadata service fail-stop: invalid client protocol from client 42"); client 43 MKDIR = []; client 42 open = true; client 44 session = false
+test daemon::tests::ultra_probe_ur_032::ur032_wire_empty_caps_from_authenticated_sessionless_client_must_not_stop_the_rank ... FAILED
+UR-032 T4 CLIENT_SESSION, empty front, client 44 without a session: check_failure = Some("metadata service fail-stop: invalid client protocol from client 44"); client 43 MKDIR = []; client 42 open = true; client 44 session = false
+UR-032 T5 CLIENT_SESSION op 1 (OPEN, MDS-only), client 42: check_failure = Some("metadata service fail-stop: invalid client protocol from client 42"); client 43 MKDIR = []; client 42 open = true; client 44 session = false
+UR-032 T6 CLIENT_SESSION op 13 (unknown), client 42: check_failure = Some("metadata service fail-stop: invalid client protocol from client 42"); client 43 MKDIR = []; client 42 open = true; client 44 session = false
+UR-032 T7 CLIENT_CAPS op 0 (GRANT, MDS-only), client 42: check_failure = Some("metadata service fail-stop: invalid client protocol from client 42"); client 43 MKDIR = []; client 42 open = true; client 44 session = false
+UR-032 T8 17 MiB message of unknown type 0x7fff, through on_client_raw: check_failure = Some("metadata service fail-stop: client message over admission byte limit"); client 43 MKDIR = []; client 42 open = true; client 44 session = false
+UR-032 control ASCII OPEN: check_failure = None; client 44 open = true; client 43 MKDIR = [0]
+test daemon::tests::ultra_probe_ur_032::ur032_control_ascii_open_of_the_same_size_is_admitted ... ok
+UR-032 T9 REQUEST_OPEN with 5,662,310 bytes (5.4 MiB) of 0xFF metadata, client 44: check_failure = Some("metadata service fail-stop: invalid client protocol from client 44"); client 43 MKDIR = []; client 42 open = true; client 44 session = false
+
+thread 'daemon::tests::ultra_probe_ur_032::ur032_each_single_client_fault_must_not_stop_the_rank' (2551758) panicked at crates/mds/src/daemon/tests/ultra_probe_ur_032.rs:240:5:
+9 of 9 single-client faults stopped the whole rank:
+T1 CLIENT_CAPS, empty front, client 42 with an open session: Some("metadata service fail-stop: invalid client protocol from client 42"), client 43 results []
+T2 CLIENT_CAPS, empty front, client 44 without a session: Some("metadata service fail-stop: invalid client protocol from client 44"), client 43 results []
+T3 CLIENT_CAPRELEASE, empty front, client 42: Some("metadata service fail-stop: invalid client protocol from client 42"), client 43 results []
+T4 CLIENT_SESSION, empty front, client 44 without a session: Some("metadata service fail-stop: invalid client protocol from client 44"), client 43 results []
+T5 CLIENT_SESSION op 1 (OPEN, MDS-only), client 42: Some("metadata service fail-stop: invalid client protocol from client 42"), client 43 results []
+T6 CLIENT_SESSION op 13 (unknown), client 42: Some("metadata service fail-stop: invalid client protocol from client 42"), client 43 results []
+T7 CLIENT_CAPS op 0 (GRANT, MDS-only), client 42: Some("metadata service fail-stop: invalid client protocol from client 42"), client 43 results []
+T8 17 MiB message of unknown type 0x7fff, through on_client_raw: Some("metadata service fail-stop: client message over admission byte limit"), client 43 results []
+T9 REQUEST_OPEN with 5,662,310 bytes (5.4 MiB) of 0xFF metadata, client 44: Some("metadata service fail-stop: invalid client protocol from client 44"), client 43 results []
+test daemon::tests::ultra_probe_ur_032::ur032_each_single_client_fault_must_not_stop_the_rank ... FAILED
+
+failures:
+
+failures:
+    daemon::tests::ultra_probe_ur_032::ur032_each_single_client_fault_must_not_stop_the_rank
+    daemon::tests::ultra_probe_ur_032::ur032_one_truncated_client_caps_must_not_stop_the_rank
+    daemon::tests::ultra_probe_ur_032::ur032_wire_empty_caps_from_authenticated_sessionless_client_must_not_stop_the_rank
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.08s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

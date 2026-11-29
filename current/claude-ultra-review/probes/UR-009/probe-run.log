@@ -1,0 +1,122 @@
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-009/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 13.36s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-0/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 5 tests
+test server::runtime::tests::ultra_probe_ur_009::ur009_cap_release_batch_of_strays_finishes_at_default_wal ... UR-009 probe:
+  [CAP_RELEASE of 70 strays] before: retained=13 max_keys=64 durable_seq=142 checkpoint_seq=129 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [CAP_RELEASE of 70 strays] after release + 3 ticks: retained=64 max_keys=64 durable_seq=193 checkpoint_seq=129 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=0 fatal=None
+  [CAP_RELEASE of 70 strays] records committed by the release continuation: 51
+  [CAP_RELEASE of 70 strays] strays left: 19/70; client caps left: 19/70
+  [CAP_RELEASE of 70 strays] later MKDIR reply, same client: false; second client open: true, MKDIR reply: false
+  [CAP_RELEASE of 70 strays] final: retained=64 max_keys=64 durable_seq=193 checkpoint_seq=129 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=2 fatal=None
+
+thread 'server::runtime::tests::ultra_probe_ur_009::ur009_cap_release_batch_of_strays_finishes_at_default_wal' (2510349) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_009.rs:539:5:
+UR-009: one CAP_RELEASE of 70 strays at the default 64-key WAL must purge every stray, checkpoint and keep serving; instead the continuation stopped without a permit and the rank wedged:
+  [CAP_RELEASE of 70 strays] before: retained=13 max_keys=64 durable_seq=142 checkpoint_seq=129 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [CAP_RELEASE of 70 strays] after release + 3 ticks: retained=64 max_keys=64 durable_seq=193 checkpoint_seq=129 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=0 fatal=None
+  [CAP_RELEASE of 70 strays] records committed by the release continuation: 51
+  [CAP_RELEASE of 70 strays] strays left: 19/70; client caps left: 19/70
+  [CAP_RELEASE of 70 strays] later MKDIR reply, same client: false; second client open: true, MKDIR reply: false
+  [CAP_RELEASE of 70 strays] final: retained=64 max_keys=64 durable_seq=193 checkpoint_seq=129 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=2 fatal=None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test server::runtime::tests::ultra_probe_ur_009::ur009_cap_release_batch_of_strays_finishes_at_full_wal ... UR-009 probe:
+  [CAP_RELEASE of 12 strays] before: retained=1 max_keys=8 durable_seq=26 checkpoint_seq=25 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [CAP_RELEASE of 12 strays] after release + 3 ticks: retained=8 max_keys=8 durable_seq=33 checkpoint_seq=25 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=0 fatal=None
+  [CAP_RELEASE of 12 strays] records committed by the release continuation: 7
+  [CAP_RELEASE of 12 strays] strays left: 5/12; client caps left: 5/12
+  [CAP_RELEASE of 12 strays] later MKDIR reply, same client: false; second client open: true, MKDIR reply: false
+  [CAP_RELEASE of 12 strays] final: retained=8 max_keys=8 durable_seq=33 checkpoint_seq=25 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=2 fatal=None
+
+thread 'server::runtime::tests::ultra_probe_ur_009::ur009_cap_release_batch_of_strays_finishes_at_full_wal' (2510355) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_009.rs:529:5:
+UR-009: one CAP_RELEASE of 12 strays at an 8-key WAL must purge every stray, checkpoint and keep serving; instead the continuation stopped without a permit and the rank wedged:
+  [CAP_RELEASE of 12 strays] before: retained=1 max_keys=8 durable_seq=26 checkpoint_seq=25 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [CAP_RELEASE of 12 strays] after release + 3 ticks: retained=8 max_keys=8 durable_seq=33 checkpoint_seq=25 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=0 fatal=None
+  [CAP_RELEASE of 12 strays] records committed by the release continuation: 7
+  [CAP_RELEASE of 12 strays] strays left: 5/12; client caps left: 5/12
+  [CAP_RELEASE of 12 strays] later MKDIR reply, same client: false; second client open: true, MKDIR reply: false
+  [CAP_RELEASE of 12 strays] final: retained=8 max_keys=8 durable_seq=33 checkpoint_seq=25 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=2 fatal=None
+FAILED
+test server::runtime::tests::ultra_probe_ur_009::ur009_close_of_session_with_writable_ranges_finishes_at_full_wal ... UR-009 probe:
+  [REQUEST_CLOSE kill=false, 12 files] before: retained=0 max_keys=8 durable_seq=13 checkpoint_seq=13 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [REQUEST_CLOSE kill=false, 12 files] after close + 3 ticks + 0 size-job completions: retained=8 max_keys=8 durable_seq=21 checkpoint_seq=13 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=0 fatal=None
+  [REQUEST_CLOSE kill=false, 12 files] records committed by the close continuation: 8
+  [REQUEST_CLOSE kill=false, 12 files] session closed: false; rank row: Some(Closing); caps left: 4/12; last store events: ["Commit", "Commit", "Commit"]
+  [REQUEST_CLOSE kill=false, 12 files] second client open: true, MKDIR reply: false
+  [REQUEST_CLOSE kill=false, 12 files] final: retained=8 max_keys=8 durable_seq=21 checkpoint_seq=13 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=1 fatal=None
+UR-009 probe:
+  [eviction kill=true, 12 files] before: retained=0 max_keys=8 durable_seq=13 checkpoint_seq=13 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [eviction kill=true, 12 files] after close + 3 ticks + 8 size-job completions: retained=8 max_keys=8 durable_seq=21 checkpoint_seq=13 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=9 normal_queue=0 fatal=None
+  [eviction kill=true, 12 files] records committed by the close continuation: 8
+  [eviction kill=true, 12 files] session closed: false; rank row: Some(Closing); caps left: 4/12; last store events: ["Commit", "Commit", "Commit"]
+  [eviction kill=true, 12 files] second client open: true, MKDIR reply: false
+  [eviction kill=true, 12 files] final: retained=8 max_keys=8 durable_seq=21 checkpoint_seq=13 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=9 normal_queue=1 fatal=None
+
+thread 'server::runtime::tests::ultra_probe_ur_009::ur009_close_of_session_with_writable_ranges_finishes_at_full_wal' (2510357) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_009.rs:555:5:
+UR-009: a session close with 12 writable ranges at an 8-key WAL must finish and the rank must keep serving; instead the close continuation stopped without a permit:
+  [REQUEST_CLOSE kill=false, 12 files] before: retained=0 max_keys=8 durable_seq=13 checkpoint_seq=13 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [REQUEST_CLOSE kill=false, 12 files] after close + 3 ticks + 0 size-job completions: retained=8 max_keys=8 durable_seq=21 checkpoint_seq=13 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=0 fatal=None
+  [REQUEST_CLOSE kill=false, 12 files] records committed by the close continuation: 8
+  [REQUEST_CLOSE kill=false, 12 files] session closed: false; rank row: Some(Closing); caps left: 4/12; last store events: ["Commit", "Commit", "Commit"]
+  [REQUEST_CLOSE kill=false, 12 files] second client open: true, MKDIR reply: false
+  [REQUEST_CLOSE kill=false, 12 files] final: retained=8 max_keys=8 durable_seq=21 checkpoint_seq=13 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=1 normal_queue=1 fatal=None
+  [eviction kill=true, 12 files] before: retained=0 max_keys=8 durable_seq=13 checkpoint_seq=13 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [eviction kill=true, 12 files] after close + 3 ticks + 8 size-job completions: retained=8 max_keys=8 durable_seq=21 checkpoint_seq=13 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=9 normal_queue=0 fatal=None
+  [eviction kill=true, 12 files] records committed by the close continuation: 8
+  [eviction kill=true, 12 files] session closed: false; rank row: Some(Closing); caps left: 4/12; last store events: ["Commit", "Commit", "Commit"]
+  [eviction kill=true, 12 files] second client open: true, MKDIR reply: false
+  [eviction kill=true, 12 files] final: retained=8 max_keys=8 durable_seq=21 checkpoint_seq=13 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=9 normal_queue=1 fatal=None
+FAILED
+test server::runtime::tests::ultra_probe_ur_009::ur009_control_same_scenarios_pass_when_wal_has_room ... UR-009 probe:
+  [CAP_RELEASE of 12 strays] before: retained=9 max_keys=64 durable_seq=26 checkpoint_seq=17 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [CAP_RELEASE of 12 strays] after release + 3 ticks: retained=0 max_keys=64 durable_seq=38 checkpoint_seq=38 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [CAP_RELEASE of 12 strays] records committed by the release continuation: 12
+  [CAP_RELEASE of 12 strays] strays left: 0/12; client caps left: 0/12
+  [CAP_RELEASE of 12 strays] later MKDIR reply, same client: true; second client open: true, MKDIR reply: true
+  [CAP_RELEASE of 12 strays] final: retained=2 max_keys=64 durable_seq=40 checkpoint_seq=38 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+UR-009 probe:
+  [REQUEST_CLOSE kill=false, 12 files] before: retained=12 max_keys=64 durable_seq=13 checkpoint_seq=1 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [REQUEST_CLOSE kill=false, 12 files] after close + 3 ticks + 0 size-job completions: retained=0 max_keys=64 durable_seq=26 checkpoint_seq=26 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [REQUEST_CLOSE kill=false, 12 files] records committed by the close continuation: 13
+  [REQUEST_CLOSE kill=false, 12 files] session closed: true; rank row: Some(Closed); caps left: 0/12; last store events: ["Commit", "Commit", "Closed"]
+  [REQUEST_CLOSE kill=false, 12 files] second client open: true, MKDIR reply: true
+  [REQUEST_CLOSE kill=false, 12 files] final: retained=1 max_keys=64 durable_seq=27 checkpoint_seq=26 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+UR-009 probe:
+  [eviction kill=true, 12 files] before: retained=12 max_keys=64 durable_seq=13 checkpoint_seq=1 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [eviction kill=true, 12 files] after close + 3 ticks + 12 size-job completions: retained=12 max_keys=64 durable_seq=38 checkpoint_seq=26 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [eviction kill=true, 12 files] records committed by the close continuation: 25
+  [eviction kill=true, 12 files] session closed: true; rank row: Some(Closed); caps left: 0/12; last store events: ["Commit", "Commit", "Commit"]
+  [eviction kill=true, 12 files] second client open: true, MKDIR reply: true
+  [eviction kill=true, 12 files] final: retained=13 max_keys=64 durable_seq=39 checkpoint_seq=26 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+UR-009 probe:
+  [parked GETATTR + 10 dirty FLUSH] parked: retained=2 max_keys=64 durable_seq=3 checkpoint_seq=1 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=false has_work=false state=WaitingInput control_queue=0 normal_queue=0 fatal=None
+  [parked GETATTR + 10 dirty FLUSH] after flushes (10 committed): retained=12 max_keys=64 durable_seq=13 checkpoint_seq=1 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=false has_work=false state=WaitingInput control_queue=0 normal_queue=0 fatal=None
+  [parked GETATTR + 10 dirty FLUSH] revoke acks sent: 1; after ack + 3 ticks: retained=12 max_keys=64 durable_seq=13 checkpoint_seq=1 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=true has_work=false state=Idle control_queue=0 normal_queue=0 fatal=None
+  [parked GETATTR + 10 dirty FLUSH] GETATTR reply: true
+ok
+test server::runtime::tests::ultra_probe_ur_009::ur009_revoke_ack_runs_after_dirty_flushes_fill_wal_during_parked_wait ... UR-009 probe:
+  [parked GETATTR + 10 dirty FLUSH] parked: retained=2 max_keys=8 durable_seq=3 checkpoint_seq=1 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=false has_work=false state=WaitingInput control_queue=0 normal_queue=0 fatal=None
+  [parked GETATTR + 10 dirty FLUSH] after flushes (6 committed): retained=8 max_keys=8 durable_seq=9 checkpoint_seq=1 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=4 normal_queue=0 fatal=None
+  [parked GETATTR + 10 dirty FLUSH] revoke acks sent: 1; after ack + 3 ticks: retained=8 max_keys=8 durable_seq=9 checkpoint_seq=1 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=6 normal_queue=0 fatal=None
+  [parked GETATTR + 10 dirty FLUSH] GETATTR reply: false
+
+thread 'server::runtime::tests::ultra_probe_ur_009::ur009_revoke_ack_runs_after_dirty_flushes_fill_wal_during_parked_wait' (2510359) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_009.rs:565:5:
+UR-009: the revoke acknowledgement must unpark GETATTR after the WAL fills; instead the ack never got a permit and the rank wedged:
+  [parked GETATTR + 10 dirty FLUSH] parked: retained=2 max_keys=8 durable_seq=3 checkpoint_seq=1 pressure=false checkpoint_wanted=false checkpoint_busy=false replay_quiescent=false has_work=false state=WaitingInput control_queue=0 normal_queue=0 fatal=None
+  [parked GETATTR + 10 dirty FLUSH] after flushes (6 committed): retained=8 max_keys=8 durable_seq=9 checkpoint_seq=1 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=4 normal_queue=0 fatal=None
+  [parked GETATTR + 10 dirty FLUSH] revoke acks sent: 1; after ack + 3 ticks: retained=8 max_keys=8 durable_seq=9 checkpoint_seq=1 pressure=true checkpoint_wanted=true checkpoint_busy=false replay_quiescent=false has_work=false state=NeedsAdmission control_queue=6 normal_queue=0 fatal=None
+  [parked GETATTR + 10 dirty FLUSH] GETATTR reply: false
+FAILED
+
+failures:
+
+failures:
+    server::runtime::tests::ultra_probe_ur_009::ur009_cap_release_batch_of_strays_finishes_at_default_wal
+    server::runtime::tests::ultra_probe_ur_009::ur009_cap_release_batch_of_strays_finishes_at_full_wal
+    server::runtime::tests::ultra_probe_ur_009::ur009_close_of_session_with_writable_ranges_finishes_at_full_wal
+    server::runtime::tests::ultra_probe_ur_009::ur009_revoke_ack_runs_after_dirty_flushes_fill_wal_during_parked_wait
+
+test result: FAILED. 1 passed; 4 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.05s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

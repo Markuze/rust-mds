@@ -1,0 +1,34 @@
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-031/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 12.00s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-1/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 2 tests
+UR-031 control (all defaults): cycle 1057: CLOSE not completed; fatal_error=None; session state present=true; rmds.next_incarnation=1058, s/ rows=1057, checkpoint generations written=64, fatal_error=None
+test persistence::ultra_probe_ur_031::ur031_control_default_limits_first_stop ... ok
+attribution: writes across the refused OPEN 17424->17424; direct open_session_record at max_records=4096 with next_incarnation=4097: Err(Capacity); same state with max_records=4097: Ok((SessionKey { client: 30003, incarnation: 4097 }, 12292))
+UR-031 probe report
+rank A (gid 2): 1 resident session + 4095 open/close cycles in 17.401903291s; rmds.next_incarnation=4097, s/ rows=4096, live sessions=1, WAL tail=4096, checkpoint generations written=257
+rank A, 4,097th allocation (client 30001): events=["Capacity(\"store admission/checkpoint backlog\")"], fatal_error=Some("store admission/checkpoint backlog"), session replies to the new client=[], resident session served afterwards=false
+rank A store after the refusal: rmds.next_incarnation=4097, s/ rows=4096
+successor B (gid 3): loaded rows=4096 (4095 Closed), resident session served after reconnect=true
+successor B, next new OPEN (client 30002): events=["Capacity(\"store admission/checkpoint backlog\")"], fatal_error=Some("store admission/checkpoint backlog"), session replies to the new client=[], resident session served afterwards=false
+
+thread 'persistence::ultra_probe_ur_031::ur031_4097th_lifetime_incarnation_must_not_fail_stop_rank_or_successor' (2576924) panicked at crates/mds/src/persistence/ultra_probe_ur_031.rs:510:5:
+EXPECTED: the 4,097th lifetime session incarnation gets an MClientSession REJECT (or OPEN) and the rank keeps serving; a successor does the same.
+UR-031 probe report
+rank A (gid 2): 1 resident session + 4095 open/close cycles in 17.401903291s; rmds.next_incarnation=4097, s/ rows=4096, live sessions=1, WAL tail=4096, checkpoint generations written=257
+rank A, 4,097th allocation (client 30001): events=["Capacity(\"store admission/checkpoint backlog\")"], fatal_error=Some("store admission/checkpoint backlog"), session replies to the new client=[], resident session served afterwards=false
+rank A store after the refusal: rmds.next_incarnation=4097, s/ rows=4096
+successor B (gid 3): loaded rows=4096 (4095 Closed), resident session served after reconnect=true
+successor B, next new OPEN (client 30002): events=["Capacity(\"store admission/checkpoint backlog\")"], fatal_error=Some("store admission/checkpoint backlog"), session replies to the new client=[], resident session served afterwards=false
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test persistence::ultra_probe_ur_031::ur031_4097th_lifetime_incarnation_must_not_fail_stop_rank_or_successor ... FAILED
+
+failures:
+
+failures:
+    persistence::ultra_probe_ur_031::ur031_4097th_lifetime_incarnation_must_not_fail_stop_rank_or_successor
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 190 filtered out; finished in 19.98s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

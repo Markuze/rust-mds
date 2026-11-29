@@ -1,0 +1,33 @@
+    Blocking waiting for file lock on build directory
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-010/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 44.32s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-1/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 5 tests
+test rados::tests::lifecycle_preflight_bounds_aggregate_objects_before_execution ... ok
+test rados::ultra_probe_ur_010::ur010_preflight_must_accept_the_17_gib_range_of_a_lost_13_gib_writer ... FAILED
+test server::runtime::tests::g3_e2_clientless_retained_size_job_runs_before_marker_and_service_readiness ... ok
+test daemon::tests::faults::d5_nonempty_required_job_progresses_in_confirmed_clientreplay_without_active ... ok
+test daemon::tests::faults::g2_fault_lifecycle_partial_io_retry ... ok
+
+failures:
+
+---- rados::ultra_probe_ur_010::ur010_preflight_must_accept_the_17_gib_range_of_a_lost_13_gib_writer stdout ----
+UR-010 probe build: /mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-010/crates/mds
+UR-010 preflight: max_size=17179869184 objects=4096 budget=Ok(())
+UR-010 preflight: max_size=17179869185 objects=4097 budget=Err(Rados(-7))
+UR-010 preflight: max_size=18253611008 objects=4352 budget=Err(Rados(-7))
+
+thread 'rados::ultra_probe_ur_010::ur010_preflight_must_accept_the_17_gib_range_of_a_lost_13_gib_writer' (2514550) panicked at crates/mds/src/rados.rs:710:9:
+assertion `left == right` failed: UR-010: RecoverSize for the 17 GiB range (4352 objects, default 4 MiB layout) is refused with E2BIG before any OSD operation; the daemon retries it forever
+  left: Err(Rados(-7))
+ right: Ok(())
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    rados::ultra_probe_ur_010::ur010_preflight_must_accept_the_17_gib_range_of_a_lost_13_gib_writer
+
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 192 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

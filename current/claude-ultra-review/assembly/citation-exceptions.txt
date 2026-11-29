@@ -1,0 +1,2 @@
+# Citations that check_citations.py cannot check against HEAD. Format: <exact citation> # <reason>
+runtime.rs:2661 # fix UR-124 cites crates/mds/src/server/runtime.rs of the draft commit 6c84f2b (2,982 lines), not of HEAD

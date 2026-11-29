@@ -1,0 +1,137 @@
+--- red/scripts/g3_wire_ceph.py	2026-11-16 17:00:09.000000000 +0000
++++ proto/scripts/g3_wire_ceph.py	2026-11-29 08:09:31.996726892 +0000
+@@ -16,6 +16,7 @@
+ HEADER = struct.Struct('<QQHHHIIIHBQHHI')
+ MSG_AUTH = 1 << 23
+ RELEVANT = {22, 23, 24, 26, 27, 28, 0x310}
++RECONNECT_ITEMS = 4096  # caps or realms per reconnect series; one message may hold all
+ 
+ 
+ def crc32c(data, crc=0):
+@@ -354,7 +355,11 @@
+     if ty == 23:
+         # MClientReconnect::decode_payload; cap_reconnect_t::decode.
+         require(not front and len(data) == data_len, 'WireCephFields', 'reconnect segment placement')
+-        c = c.cursor(data)
++        # Unmodified clients send one unchunked RECONNECT below about 1 GiB
++        # (Client::send_reconnect; the kernel splits only above INT_MAX - PAGE_SIZE).
++        # One message may therefore hold the whole series bound: 4096 caps,
++        # 4096 realms and 4096 lock records, admitted before iteration.
++        c = Fields(data, RECONNECT_ITEMS, [3 * RECONNECT_ITEMS])
+         caps, realms, seen = [], [], set()
+         for _ in range(c.count(54)):
+             ino = c.num('Q')
+@@ -370,7 +375,7 @@
+                              cap_id=cap_id, wanted=wanted, issued=issued, realm=realm,
+                              snap_follows=follows, locks=lockset))
+         if version == 3:
+-            require((len(c.data)-c.pos) % 24 == 0 and (len(c.data)-c.pos)//24 <= 1024,
++            require((len(c.data)-c.pos) % 24 == 0 and (len(c.data)-c.pos)//24 <= c.max_count,
+                     'WireCephFields', 'v3 realm array')
+             c.admit((len(c.data)-c.pos)//24)
+             while c.pos < len(c.data):
+@@ -455,9 +460,22 @@
+                 trace=bool(trace), snap_trace=bool(snap))
+ 
+ 
+-def covers_flush_ack(caps, selected_ino, selected_tid):
+-    """Caller must separately join exact native client/session and rank."""
+-    return caps.get('kind') == 'Caps' and caps['op'] == 8 and caps['ino'] == selected_ino and caps['tid'] >= selected_tid
++def covers_flush_ack(record, selected_ino, selected_tid):
++    """True when an emitted MDS-origin CAPS FLUSH_ACK record covers flush tid T of inode I.
++
++    Client::handle_cap_flush_ack retires every flushing tid <= the ack tid. Only
++    CephReader Message records carry direction and the header tid; _client() binds
++    direction 1 to source type MDS. FLUSHSNAP_ACK (op 10) is excluded. The caller
++    must still join the exact native client/session and rank.
++    """
++    require(type(record) is dict and record.get('kind') == 'Message'
++            and type(record.get('header')) is dict and type(record.get('fields')) is dict
++            and record.get('direction') in (0, 1)
++            and type(selected_ino) is int and type(selected_tid) is int,
++            'WireCephFields', 'FLUSH_ACK coverage needs a Message record')
++    caps = record['fields']
++    return (record['direction'] == 1 and caps.get('kind') == 'Caps' and caps['op'] == 8
++            and caps['ino'] == selected_ino and record['header']['tid'] >= selected_tid)
+ 
+ 
+ class _Queue:
+@@ -827,8 +845,8 @@
+                     fields['previous_incomplete'] = bool(chain['more'] and changed)
+                     if not chain['more'] or changed:
+                         chain.update(series=chain['series']+1, chunks=0, caps=0, realms=0, epoch=s['epoch'])
+-                    require(chain['chunks'] < 64 and chain['caps']+len(fields['caps']) <= 4096
+-                            and chain['realms']+len(fields['realms']) <= 4096,
++                    require(chain['chunks'] < 64 and chain['caps']+len(fields['caps']) <= RECONNECT_ITEMS
++                            and chain['realms']+len(fields['realms']) <= RECONNECT_ITEMS,
+                             'ObserverCapacity', 'reconnect series bound')
+                     chain.update(chunks=chain['chunks']+1, caps=chain['caps']+len(fields['caps']),
+                                  realms=chain['realms']+len(fields['realms']), more=fields['more'])
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/scripts/tests/test_g3_wire_ceph.py	2026-11-16 17:00:09.000000000 +0000
++++ proto/scripts/tests/test_g3_wire_ceph.py	2026-11-29 08:10:46.597475635 +0000
+@@ -274,13 +274,31 @@
+         self.assertEqual(self.decode(0x310, 12, caps(12, op=4))['op'], 4)
+         with self.assertRaisesRegex(WireError, 'middle mismatch'): self.decode(0x310, 14, caps(xattr=1))
+ 
+-    def test_covering_ack_metadata_does_not_narrow(self):
+-        for op in (8, 10):
+-            f = self.decode(0x310, 14, caps(op=op, cap=999, seq=991, dirty=0))
+-            f['tid'] = 100
+-            self.assertEqual(covers_flush_ack(f, 1234, 99), op == 8)
+-            self.assertFalse(covers_flush_ack(f, 1235, 99))
+-            self.assertFalse(covers_flush_ack(f, 1234, 101))
++    def test_unchunked_reconnect_admits_series_bound(self):
++        def rec(n, realms, v=3, nlocks=0):
++            lock = u('QQQQQB', 0, 0, 4242, 1, 1, 2)
++            fl = u('I', nlocks) + lock*nlocks + u('I', 0)
++            body = u('I', n) + b''.join(u('Q', 0x10000000000+i) + framed(blob()+u('QIIQQI', i, 1, 1, 1, 0, len(fl))+fl+u('Q', 0), 2)
++                                        for i in range(n))
++            r = [u('QQQ', 1+i, 2, 0) for i in range(realms)]
++            body += b''.join(r) if v == 3 else u('I', realms) + b''.join(framed(x) for x in r)
++            return body + (bytes([0]) if v == 5 else b'')
++        for v in (3, 5):
++            cv = 0 if v == 3 else 4
++            f = self.decode(23, v, b'', rec(1025, 1, v), compat=cv)
++            self.assertEqual((len(f['caps']), len(f['realms'])), (1025, 1))
++            f = self.decode(23, v, b'', rec(4096, 4096, v), compat=cv)
++            self.assertEqual((len(f['caps']), len(f['realms'])), (4096, 4096))
++            with self.assertRaisesRegex(WireError, 'count/aggregate limit'):
++                self.decode(23, v, b'', rec(4097, 1, v), compat=cv)
++        with self.assertRaisesRegex(WireError, 'v3 realm array'):
++            self.decode(23, 3, b'', rec(1, 4097, 3), compat=0)
++        with self.assertRaisesRegex(WireError, 'count/aggregate limit'):
++            self.decode(23, 5, b'', rec(1, 4097, 5), compat=4)
++        f = self.decode(23, 3, b'', rec(4096, 0, 3, nlocks=2), compat=0)
++        self.assertEqual(sum(len(c['locks']) for c in f['caps']), 8192)
++        with self.assertRaisesRegex(WireError, 'count/aggregate limit'):
++            self.decode(23, 3, b'', rec(4096, 1, 3, nlocks=2), compat=0)
+ 
+     def test_session_versions_whitelist_and_decimal_timeout(self):
+         for v in range(8):
+@@ -931,6 +949,26 @@
+                 with self.assertRaisesRegex(WireError, 'WireCeph1: RETRY_GLOBAL u32 rollover unsupported'):
+                     Peer(global_seq=previous, retries=((5, hint, 0),), next_global=0)
+ 
++    def test_flush_ack_coverage_requires_mds_origin_record(self):
++        p = Peer()
++        p.negotiate_session()
++        rec = lambda out: [r for r in out if r['kind'] == 'Message'][0]
++        mds = rec(p.push(1, message(caps(op=8, cap=999, seq=991, dirty=0), ty=0x310, version=14, tid=100, seq=2, source_type=2)))
++        snap = rec(p.push(1, message(caps(op=10), ty=0x310, version=14, tid=101, seq=3, source_type=2)))
++        client = rec(p.push(0, message(caps(op=8), ty=0x310, version=14, tid=100, seq=2)))
++        self.assertTrue(covers_flush_ack(mds, 1234, 99))
++        self.assertTrue(covers_flush_ack(mds, 1234, 100))
++        self.assertFalse(covers_flush_ack(mds, 1234, 101))
++        self.assertFalse(covers_flush_ack(mds, 1235, 99))
++        self.assertFalse(covers_flush_ack(snap, 1234, 99))
++        self.assertFalse(covers_flush_ack(client, 1234, 99))
++        for bad in (mds['fields'], decode_front(0x310, 14, 1, caps(op=8), 0, 0, b'', SALT), None):
++            with self.assertRaisesRegex(WireError, 'Message record'):
++                covers_flush_ack(bad, 1234, 99)
++        for ino, tid in ((1234, True), (True, 99), (1234, 99.0)):
++            with self.assertRaisesRegex(WireError, 'Message record'):
++                covers_flush_ack(mds, ino, tid)
++
+ 
+ class StaticTests(unittest.TestCase):
+     def test_owned_modules_have_no_runtime_assert_or_io_dependency(self):

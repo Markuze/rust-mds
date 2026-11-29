@@ -1,0 +1,22 @@
+UR-196 editor reproduction, 2026-11-29. Scratch copy of 57c30b3 only
+(git archive of Cargo.toml, Cargo.lock and crates/); no tracked file changed.
+Stale lock: add "hex.workspace = true" to crates/engine/Cargo.toml. hex is
+already in Cargo.lock, so --offline resolution works without network.
+
+A. cargo metadata --locked --offline --format-version 1
+   rc=101 "error: cannot update the lock file .../Cargo.lock because --locked
+   was passed to prevent this". The lock check works on a stale lock.
+B. cargo fmt --all -- --check            (ci-offline.sh:9)
+   rc=0. Cargo.lock sha256 unchanged.
+C. cargo clippy --locked --offline --workspace --all-targets -- -D warnings
+   (proposed ci-offline.sh:10)
+   rc=101 with the same "cannot update the lock file" error, before any
+   compilation. Cargo.lock unchanged.
+D1. cargo clippy --offline --workspace --all-targets -- -D warnings
+   (HEAD ci-offline.sh:10, offline only to avoid network)
+   rc=101 on the strict lint errors (7 error lines). Cargo.lock changed:
+   diff against 57c30b3:Cargo.lock = one added line ' "hex",' in the engine
+   package entry.
+D2. cargo test --locked --offline -p engine --no-run
+   (lock check of HEAD ci-offline.sh:12)
+   rc=0. The rewritten lock passes the --locked check.

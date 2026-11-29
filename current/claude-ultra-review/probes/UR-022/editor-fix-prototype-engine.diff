@@ -1,0 +1,37 @@
+diff --git a/crates/engine/src/engine/client_caps.rs b/crates/engine/src/engine/client_caps.rs
+index 36aa455..e3e379a 100644
+--- a/crates/engine/src/engine/client_caps.rs
++++ b/crates/engine/src/engine/client_caps.rs
+@@ -589,9 +589,6 @@ impl<J: Journal> Engine<J> {
+         if self.is_failed() || self.recovery_semantics == crate::RecoverySemantics::Legacy2 {
+             return Err(Errno::EIO);
+         }
+-        if cap_id == u64::MAX {
+-            return Err(Errno::EINVAL);
+-        }
+         let Some(sess) = self.sessions.get(&client) else {
+             return Err(Errno::ESTALE);
+         };
+diff --git a/crates/engine/src/engine/reconnect.rs b/crates/engine/src/engine/reconnect.rs
+index c22e708..3b90e52 100644
+--- a/crates/engine/src/engine/reconnect.rs
++++ b/crates/engine/src/engine/reconnect.rs
+@@ -49,16 +49,14 @@ impl<J: Journal> Engine<J> {
+         let mut seen = BTreeSet::new();
+         let mut traces = Vec::new();
+         for c in caps {
+-            if !seen.insert(c.ino) || c.cap_id == u64::MAX || !self.inodes.contains_key(&c.ino) {
++            if !seen.insert(c.ino) || !self.inodes.contains_key(&c.ino) {
+                 return Err(RestoreError::Invalid("reconnect inode/realm"));
+             }
+             if c.realm != self.realm_of(c.ino) {
+                 traces.push(self.snap_trace(c.ino));
+             }
+             for lock in c.fcntl_locks.iter().chain(&c.flock_locks) {
+-                if !matches!(lock.ltype, CEPH_LOCK_SHARED | CEPH_LOCK_EXCL)
+-                    || (lock.length != 0 && lock.start.checked_add(lock.length - 1).is_none())
+-                {
++                if !matches!(lock.ltype, CEPH_LOCK_SHARED | CEPH_LOCK_EXCL) {
+                     return Err(RestoreError::Invalid("reconnect lock"));
+                 }
+             }

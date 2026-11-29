@@ -1,0 +1,37 @@
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-022/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 9.52s
+     Running tests/ultra_probe_ur_022.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ultra_probe_ur_022-73eb257138473266)
+
+running 5 tests
+test ur022_engine_boundary_start1_length_max_is_accepted ... UR-022 engine boundary: start 1 -> Ok(ReconnectProgress { complete: false, realm_traces: [] }); start 2 -> Err(Invalid("reconnect lock"))
+ok
+test ur022_engine_cap_on_unknown_inode_rejects_the_whole_chunk ... UR-022 engine unknown-inode cap: Err(Invalid("reconnect inode/realm")); valid cap installed: false
+
+thread 'ur022_engine_cap_on_unknown_inode_rejects_the_whole_chunk' (2510804) panicked at crates/engine/tests/ultra_probe_ur_022.rs:111:5:
+C++ skips a cap on an unknown inode (Server.cc:1753); got Err(Invalid("reconnect inode/realm"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ur022_engine_control_valid_chunk_installs_cap_and_lock ... UR-022 engine control: Ok(ReconnectProgress { complete: true, realm_traces: [] })
+ok
+test ur022_engine_reconnect_rejects_a_lock_that_setfilelock_granted ... UR-022 engine SETFILELOCK result 0; held [FileLock { start: 200, length: 18446744073709551516, client: 4101, owner: 9223372036854775885, pid: 0, ltype: 2 }]
+UR-022 engine reconnect of the granted lock: Err(Invalid("reconnect lock")); locks after: 0
+
+thread 'ur022_engine_reconnect_rejects_a_lock_that_setfilelock_granted' (2510806) panicked at crates/engine/tests/ultra_probe_ur_022.rs:190:5:
+reconnect must accept a lock that SETFILELOCK granted; got Err(Invalid("reconnect lock"))
+FAILED
+test ur022_engine_unknown_realm_rejects_the_whole_chunk ... UR-022 engine unknown realm: Err(Invalid("reconnect realm")); valid cap installed: false
+
+thread 'ur022_engine_unknown_realm_rejects_the_whole_chunk' (2510807) panicked at crates/engine/tests/ultra_probe_ur_022.rs:133:5:
+C++ records an unknown realm (Server.cc:1705-1722); got Err(Invalid("reconnect realm"))
+FAILED
+
+failures:
+
+failures:
+    ur022_engine_cap_on_unknown_inode_rejects_the_whole_chunk
+    ur022_engine_reconnect_rejects_a_lock_that_setfilelock_granted
+    ur022_engine_unknown_realm_rejects_the_whole_chunk
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_022`

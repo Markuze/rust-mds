@@ -1,0 +1,442 @@
+diff -ruN '--exclude=target' /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/tests/ultra_probe_ur_005.rs /mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-005/crates/engine/tests/ultra_probe_ur_005.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/tests/ultra_probe_ur_005.rs	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-005/crates/engine/tests/ultra_probe_ur_005.rs	2026-11-29 04:43:55.771192781 +0000
+@@ -0,0 +1,163 @@
++//! Probe for canonical issue UR-005 (claude-ultra-review, HEAD 57c30b3).
++//!
++//! `op_setattr` (src/engine/ops_attr.rs:140-153) applies CEPH_SETATTR_SIZE to
++//! every inode type. For a directory it commits `size != 0`, which the checked
++//! loader rejects as "directory fields" (src/engine/durable.rs:265), or a
++//! Truncate job that copies the directory's `FileLayout::none()`, which the
++//! loader rejects as "truncate job" (src/engine/durable.rs:495).
++//!
++//! The tests assert the correct behaviour: SIZE on a directory fails with
++//! EISDIR and journals no record, and every state that the engine commits
++//! passes checked restore and checked replay. A regular-file control shows
++//! that the restore and replay path of the harness works.
++mod common;
++use common::*;
++use engine::consts::*;
++use engine::*;
++
++#[derive(Debug)]
++struct Outcome {
++    /// SETATTR result; on success, the size that the reply target reports.
++    reply: Result<u64, Errno>,
++    /// Records that the SETATTR journaled: kind, (ino, S_IFMT bits, size), intents.
++    records: Vec<String>,
++    /// Size of the target in the live engine after the SETATTR.
++    live_size: u64,
++    /// `Engine::restore` of the checkpoint taken after the SETATTR.
++    restore: Result<(), RestoreError>,
++    /// `Engine::replay_record` of the new records over the checkpoint taken before.
++    replay: Result<(), RestoreError>,
++}
++
++fn setattr_size(fs: &mut Fs, ino: Ino, size: u64, old_size: u64) -> Outcome {
++    let before = fs.e.checkpoint().expect("engine drained before SETATTR");
++    let reply = fs
++        .try_call(
++            C1,
++            Op::Setattr {
++                path: FilePath::ino(ino),
++                args: SetattrArgs {
++                    mask: CEPH_SETATTR_SIZE,
++                    size,
++                    old_size,
++                    ..Default::default()
++                },
++            },
++        )
++        .map(|r| r.target.map_or(u64::MAX, |t| t.size));
++    let new: Vec<(JournalSeq, JournalRecord)> = fs
++        .e
++        .journal()
++        .records()
++        .iter()
++        .filter(|(seq, _)| *seq > before.covered_seq)
++        .cloned()
++        .collect();
++    let records = new
++        .iter()
++        .map(|(seq, r)| {
++            format!(
++                "seq {seq} {:?}: inodes {:?}, intents {:?}",
++                r.kind,
++                r.inodes
++                    .iter()
++                    .map(|i| (i.ino, i.mode & S_IFMT, i.size))
++                    .collect::<Vec<_>>(),
++                r.lifecycle_intents
++                    .iter()
++                    .map(|j| &j.kind)
++                    .collect::<Vec<_>>()
++            )
++        })
++        .collect();
++    let live_size = fs.stat(ino).size;
++    // Engine::checkpoint() exports the live state without validation.
++    let after = fs.e.checkpoint().expect("engine drained after SETATTR");
++    let restore =
++        Engine::restore(config(), MemJournal::at_seq(after.covered_seq, false), after).map(|_| ());
++    let mut e = Engine::restore(config(), MemJournal::at_seq(before.covered_seq, false), before)
++        .expect("checkpoint taken before the SETATTR restores");
++    let replay = new.iter().try_for_each(|(seq, r)| e.replay_record(*seq, r));
++    Outcome {
++        reply,
++        records,
++        live_size,
++        restore,
++        replay,
++    }
++}
++
++fn assert_refused(case: &str, o: &Outcome) {
++    eprintln!("UR-005 {case}: {o:#?}");
++    assert!(
++        o.restore.is_ok(),
++        "UR-005 {case}: Engine::restore rejects the checkpoint of the committed state: {:?}",
++        o.restore
++    );
++    assert!(
++        o.replay.is_ok(),
++        "UR-005 {case}: Engine::replay_record rejects the committed Setattr record: {:?}",
++        o.replay
++    );
++    assert_eq!(
++        o.reply,
++        Err(Errno::EISDIR),
++        "UR-005 {case}: SETATTR SIZE on a directory must fail with EISDIR"
++    );
++    assert!(
++        o.records.is_empty(),
++        "UR-005 {case}: a refused SETATTR must journal no record: {:?}",
++        o.records
++    );
++    assert_eq!(o.live_size, 0, "UR-005 {case}: directory size must stay 0");
++}
++
++/// libcephfs `ceph_truncate(cmount, "/d", 1)`: old_size 0, size 1.
++#[test]
++fn ur005_setattr_size_grow_on_directory() {
++    let mut fs = Fs::new();
++    let d = fs.mkdir(C1, ROOT, "d").unwrap();
++    let o = setattr_size(&mut fs, d, 1, 0);
++    assert_refused("grow /d size=1 old_size=0", &o);
++}
++
++/// Raw-wire SETATTR with old_size > size on a directory without its own layout.
++#[test]
++fn ur005_setattr_size_shrink_on_directory() {
++    let mut fs = Fs::new();
++    let d = fs.mkdir(C1, ROOT, "d").unwrap();
++    let o = setattr_size(&mut fs, d, 0, 1);
++    assert_refused("shrink /d size=0 old_size=1", &o);
++}
++
++/// The root directory passes the private-inode check (ops_attr.rs:67).
++#[test]
++fn ur005_setattr_size_grow_on_root() {
++    let mut fs = Fs::new();
++    let o = setattr_size(&mut fs, ROOT, 1, 0);
++    assert_refused("grow / size=1 old_size=0", &o);
++}
++
++/// The root has default_layout() (engine/mod.rs:333), so its Truncate job is
++/// loadable. The SETATTR still must fail with EISDIR.
++#[test]
++fn ur005_setattr_size_shrink_on_root() {
++    let mut fs = Fs::new();
++    let o = setattr_size(&mut fs, ROOT, 0, 1);
++    assert_refused("shrink / size=0 old_size=1", &o);
++}
++
++/// Control: the same requests on a regular file succeed and stay loadable.
++#[test]
++fn ur005_control_setattr_size_on_regular_file() {
++    for (size, old_size) in [(1, 0), (0, 1)] {
++        let mut fs = Fs::new();
++        let f = fs.mkfile(C1, ROOT, "f").unwrap();
++        let o = setattr_size(&mut fs, f, size, old_size);
++        eprintln!("UR-005 control file size={size} old_size={old_size}: {o:#?}");
++        assert_eq!(o.reply, Ok(size));
++        assert_eq!(o.records.len(), 1, "{:?}", o.records);
++        assert!(o.restore.is_ok(), "{:?}", o.restore);
++        assert!(o.replay.is_ok(), "{:?}", o.replay);
++    }
++}
+diff -ruN '--exclude=target' /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/mds/src/main.rs /mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-005/crates/mds/src/main.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/mds/src/main.rs	2026-11-16 17:00:09.000000000 +0000
++++ /mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-005/crates/mds/src/main.rs	2026-11-29 04:52:16.512336205 +0000
+@@ -23,6 +23,8 @@
+ mod test_backend;
+ #[cfg(test)]
+ mod test_runtime;
++#[cfg(test)]
++mod ultra_probe_ur_005_daemon;
+ 
+ use anyhow::Result;
+ 
+diff -ruN '--exclude=target' /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/mds/src/ultra_probe_ur_005_daemon.rs /mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-005/crates/mds/src/ultra_probe_ur_005_daemon.rs
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/mds/src/ultra_probe_ur_005_daemon.rs	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-005/crates/mds/src/ultra_probe_ur_005_daemon.rs	2026-11-29 04:49:41.042807842 +0000
+@@ -0,0 +1,259 @@
++//! Probe for canonical issue UR-005 (claude-ultra-review, HEAD 57c30b3) at the
++//! daemon boundary: the production `Server` over the in-memory store worker.
++//!
++//! A client SETATTR with CEPH_SETATTR_SIZE on a directory must get EISDIR. The
++//! rank must stay in service, and a successor must load the store. At HEAD the
++//! engine commits the request; the reply check latches `fatal_error`
++//! (server.rs:1485-1497), and `Server::from_loaded` (server/runtime.rs:307,
++//! 350) rejects the committed state. The daemon turns that error into
++//! "checked persistent restore: ..." and fails (daemon.rs:593-611).
++use crate::{
++    persistence::EventKind,
++    server::Server,
++    session::SessionMap,
++    test_backend::MemoryBackend,
++    test_runtime::{Peer, Worker, send},
++};
++use denc::Message;
++use engine::EngineConfig;
++use proto::{MClientCaps, MClientReply, MClientRequest, MClientSession, MdsOp, SessionOp};
++use std::time::Duration;
++
++/// `Worker::settle` without its fatal_error assertion: stop at a fail-stop.
++async fn settle(worker: &mut Worker, server: &mut Server, sessions: &mut SessionMap) {
++    for _ in 0..4096 {
++        server.pump(sessions, 32);
++        if server.fatal_error().is_some() {
++            return;
++        }
++        if server.pending_storage() > 0 {
++            let event = worker.event().await;
++            server.on_storage_event(sessions, event.owner.unwrap(), event.operation, event.kind);
++        } else if !server.has_work() {
++            return;
++        }
++    }
++    panic!("worker did not settle");
++}
++
++/// Settle and acknowledge cap revokes like a well-behaved client.
++async fn drive(worker: &mut Worker, server: &mut Server, sessions: &mut SessionMap, peer: &Peer) {
++    let mut seen = 0;
++    for _ in 0..64 {
++        settle(worker, server, sessions).await;
++        if server.fatal_error().is_some() {
++            return;
++        }
++        let batch = {
++            let output = peer.output.lock().unwrap();
++            let batch = output[seen..].to_vec();
++            seen = output.len();
++            batch
++        };
++        let mut acked = false;
++        for raw in batch
++            .into_iter()
++            .filter(|raw| raw.msg_type == proto::msg_type::CLIENT_CAPS)
++        {
++            let cap = MClientCaps::from_raw(raw).unwrap();
++            if cap.op != proto::CapOp::REVOKE {
++                continue;
++            }
++            send(
++                server,
++                sessions,
++                42,
++                peer,
++                MClientCaps {
++                    op: proto::CapOp::UPDATE,
++                    ino: cap.ino,
++                    cap_id: cap.cap_id,
++                    seq: cap.seq,
++                    issue_seq: cap.issue_seq,
++                    caps: cap.caps,
++                    wanted: cap.wanted,
++                    migrate_seq: cap.migrate_seq,
++                    ..Default::default()
++                },
++            );
++            acked = true;
++        }
++        if !acked {
++            return;
++        }
++    }
++}
++
++fn reply(peer: &Peer, tid: u64) -> Option<MClientReply> {
++    peer.output
++        .lock()
++        .unwrap()
++        .iter()
++        .filter(|raw| raw.msg_type == proto::msg_type::CLIENT_REPLY)
++        .map(|raw| MClientReply::from_raw(raw.clone()).unwrap())
++        .filter(|r| r.tid == tid)
++        .last()
++}
++
++/// What the successor store worker handed to `Server::from_loaded`.
++#[derive(Debug)]
++#[allow(dead_code)] // Read through Debug in the evidence log.
++struct LoadedView {
++    checkpoint_covered_seq: u64,
++    /// Size of the directory in the loaded checkpoint.
++    checkpoint_dir_size: Option<u64>,
++    /// Lifecycle jobs of the directory in the loaded checkpoint.
++    checkpoint_dir_jobs: Vec<String>,
++    /// WAL records above the checkpoint, replayed by `replay_record`.
++    wal_records: Vec<String>,
++}
++
++#[derive(Debug)]
++#[allow(dead_code)] // Read through Debug in the evidence log.
++struct Outcome {
++    /// `Server::fatal_error()` after the SETATTR (Daemon::check_failure bails on it).
++    fatal_error: Option<String>,
++    /// Result code of the reply to the SETATTR, if one was sent.
++    reply: Option<i32>,
++    loaded: Option<LoadedView>,
++    /// `Server::from_loaded` on a successor worker over the same store.
++    successor_load: Result<(), String>,
++}
++
++async fn run(size: u64, old_size: u64) -> Outcome {
++    let backend = MemoryBackend::default();
++    let config = EngineConfig::default();
++    let (loaded, mut worker) = Worker::load(backend.clone(), 1, true, config.clone()).await;
++    let mut server = worker.server(loaded);
++    let mut sessions = SessionMap::default();
++    worker.ready(&mut server, &mut sessions).await;
++    let peer = Peer::new(42);
++    send(
++        &mut server,
++        &mut sessions,
++        42,
++        &peer,
++        MClientSession::new(SessionOp::REQUEST_OPEN, 0),
++    );
++    worker.settle(&mut server, &mut sessions).await;
++    let mut mkdir = MClientRequest::new(1, MdsOp::MKDIR);
++    mkdir.path = proto::FilePath::new(1, "d");
++    mkdir.head.flags = proto::request::request_flags::WANT_DENTRY;
++    mkdir.head.args = proto::request::MknodArgs {
++        mode: 0o755,
++        rdev: 0,
++    }
++    .to_args();
++    send(&mut server, &mut sessions, 42, &peer, mkdir);
++    drive(&mut worker, &mut server, &mut sessions, &peer).await;
++    let made = reply(&peer, 1).expect("MKDIR reply");
++    assert_eq!(made.result, 0, "MKDIR setup");
++    let dir = made.trace.target.unwrap().ino;
++    peer.clear();
++
++    let mut setattr = MClientRequest::new(2, MdsOp::SETATTR);
++    setattr.path = proto::FilePath::new(dir, "");
++    setattr.head.args = proto::request::SetattrArgs {
++        mask: proto::types::setattr::SIZE,
++        size,
++        old_size,
++        ..Default::default()
++    }
++    .to_args();
++    send(&mut server, &mut sessions, 42, &peer, setattr);
++    drive(&mut worker, &mut server, &mut sessions, &peer).await;
++    let fatal_error = server.fatal_error().map(str::to_owned);
++    let answer = reply(&peer, 2).map(|r| r.result);
++    if fatal_error.is_none() {
++        // The rank lived: publish a checkpoint of the committed state.
++        server.request_checkpoint();
++        settle(&mut worker, &mut server, &mut sessions).await;
++        assert!(server.fatal_error().is_none(), "{:?}", server.fatal_error());
++    }
++    worker.stop().await;
++    drop(server);
++
++    // Restart or standby takeover over the same store.
++    let mut next = Worker::launch(backend.clone(), 4, false, false, config.clone());
++    let event = next.event().await;
++    let (loaded, successor_load) = match event.kind {
++        EventKind::Loaded(loaded) => {
++            let view = LoadedView {
++                checkpoint_covered_seq: loaded.state.covered_seq,
++                checkpoint_dir_size: loaded
++                    .state
++                    .inodes
++                    .iter()
++                    .find(|i| i.core.ino == dir)
++                    .map(|i| i.core.size),
++                checkpoint_dir_jobs: loaded
++                    .state
++                    .jobs
++                    .iter()
++                    .filter(|j| j.ino == dir)
++                    .map(|j| format!("{:?}", j.kind))
++                    .collect(),
++                wal_records: loaded
++                    .records
++                    .iter()
++                    .map(|(seq, r)| format!("seq {seq} {:?}", r.kind))
++                    .collect(),
++            };
++            let load = Server::from_loaded(
++                "a".into(),
++                config.default_pool(),
++                1,
++                *loaded,
++                config.clone(),
++                &store::Limits::default(),
++                next.tx.clone(),
++                1,
++                10000,
++                Duration::from_secs(3600),
++            )
++            .map(|_| ());
++            (Some(view), load)
++        }
++        EventKind::Failed(e) => (None, Err(format!("store worker load failed: {e:?}"))),
++        _ => (None, Err("unexpected first worker event".into())),
++    };
++    next.stop().await;
++    Outcome {
++        fatal_error,
++        reply: answer,
++        loaded,
++        successor_load,
++    }
++}
++
++fn assert_correct(case: &str, o: &Outcome) {
++    eprintln!("UR-005 daemon {case}: {o:#?}");
++    assert!(
++        o.successor_load.is_ok(),
++        "UR-005 daemon {case}: successor Server::from_loaded rejects the store: {:?}",
++        o.successor_load
++    );
++    assert_eq!(
++        o.fatal_error, None,
++        "UR-005 daemon {case}: one client SETATTR fail-stops the rank"
++    );
++    assert_eq!(
++        o.reply,
++        Some(-21),
++        "UR-005 daemon {case}: SETATTR SIZE on a directory must get -EISDIR"
++    );
++}
++
++/// libcephfs `ceph_truncate(cmount, "/d", 1)` shape: size 1, old_size 0.
++#[tokio::test]
++async fn ur005_daemon_setattr_size_grow_on_directory() {
++    let o = run(1, 0).await;
++    assert_correct("grow /d size=1 old_size=0", &o);
++}
++
++/// Raw-wire shape: size 0, old_size 1 on a directory without its own layout.
++#[tokio::test]
++async fn ur005_daemon_setattr_size_shrink_on_directory() {
++    let o = run(0, 1).await;
++    assert_correct("shrink /d size=0 old_size=1", &o);
++}

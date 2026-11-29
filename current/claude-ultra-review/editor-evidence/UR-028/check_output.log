@@ -1,0 +1,9 @@
+# HEAD engine (target-claude-ultra-review/head), dev profile; offline engine-only check, RetryLimits { max_completions: 64, max_bytes: 64 MiB }
+4101 tids 2..=65 floor 1: last=Ok replies=[(65, 0)] retained=64
+4101 MKNOD tid 66 floor 1: Err(RetryCapacity)
+4102 MKNOD tid 1 floor 1 (other session): Err(RetryCapacity)
+4101 GETATTR tid 67 floor 66: Ok replies=[(67, 0)] epoch_changed=false
+4101 MKNOD tid 66 floor 1 re-step (daemon retry_wait copy): Err(RetryCapacity)
+4102 MKNOD tid 1 re-step: Err(RetryCapacity)
+4101 MKNOD tid 68 floor 66 (new mutation): Ok replies=[(68, 0)] retained=1
+4102 MKNOD tid 1 re-step: Ok replies=[(1, 0)]

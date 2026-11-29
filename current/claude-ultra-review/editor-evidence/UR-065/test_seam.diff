@@ -1,0 +1,14 @@
+--- /mnt/workspace/rust-mds/target-claude-ultra-review/head/crates/engine/src/shard.rs	2026-11-16 17:00:09.000000000 +0000
++++ /tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur065/engine/src/shard.rs	2026-11-29 07:41:01.364249753 +0000
+@@ -78,6 +78,11 @@
+ }
+ 
+ impl<J: Journal> Actors<J> {
++    /// Measurement-only test seam (not in HEAD): read access to the actors.
++    pub fn actors_for_check(&self) -> &[Actor<J>] {
++        &self.actors
++    }
++
+     pub fn new(actors: Vec<Actor<J>>) -> Self {
+         Actors {
+             actors,

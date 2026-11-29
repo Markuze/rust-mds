@@ -1,0 +1,9 @@
+UR-120 control: C++ order, RETRY_SESSION keeps global_seq: OK {'provider': 'WireCeph1', 'origin': 'offline-decoder', 'records': 16, 'streams': 2, 'drained': True, 'authentication_verified': False}
+UR-120 kernel order: RETRY_SESSION then larger global_seq: LATCH WireCeph1: connect retry changed unrelated negotiation fields
+UR-120 control: C++ order, RESETSESSION keeps global_seq: OK {'provider': 'WireCeph1', 'origin': 'offline-decoder', 'records': 14, 'streams': 2, 'drained': True, 'authentication_verified': False}
+UR-120 kernel order: RESETSESSION then larger global_seq: LATCH WireCeph1: connect retry changed unrelated negotiation fields
+UR-120 kernel order: one BADAUTHORIZER then retry: LATCH WireCeph1: negotiation failed/invalid ready
+UR-121 refused connect: SYN then RST|ACK seq 0 ack ISN+1: LATCH WireTCP: missing SYN-ACK/ACK
+UR-121 unanswered SYN at finish: LATCH WireTCP: incomplete TCP establishment
+UR-121 peer data captured after an RST: LATCH WireTCP: new bytes after terminal stream
+UR-122 client abandons negotiation after a new-nonce banner: LATCH WireCeph1: transport ended inside required frame/negotiation

@@ -1,0 +1,48 @@
+    Blocking waiting for file lock on build directory
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-017/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 11.26s
+     Running tests/ultra_probe_ur_017.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ultra_probe_ur_017-71cc46aa054ea7d1)
+
+running 3 tests
+UR-017 probe (daemon bound): 64 KiB SETXATTR on depth 15 -> Outcome { state: Failed, failure: Some(RecordTooLarge), reply: None, records: [] }
+
+thread 'ur017_setxattr_64k_on_the_15th_nested_dir_must_reply_not_fail_the_engine' (2503902) panicked at crates/engine/tests/ultra_probe_ur_017.rs:248:5:
+UR-017 defect:
+ - 64 KiB SETXATTR at depth 15: the engine failed (step state Failed, failure Some(RecordTooLarge)). The daemon fail-stops the rank on this state (crates/mds/src/server/runtime.rs:744-748)
+ - 64 KiB SETXATTR at depth 15: the client got no reply
+ - 64 KiB SETXATTR at depth 15: no record was submitted, but in-memory state changed: directory 0x1000000000e at depth 15 holds the new 64 KiB xattr
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ur017_setxattr_64k_on_the_15th_nested_dir_must_reply_not_fail_the_engine ... FAILED
+UR-017 probe (daemon bound): MKDIR at depth 254 -> Outcome { state: Failed, failure: Some(RecordTooLarge), reply: None, records: [] }
+
+thread 'ur017_mkdir_at_depth_254_must_reply_not_fail_the_engine' (2503901) panicked at crates/engine/tests/ultra_probe_ur_017.rs:248:5:
+UR-017 defect:
+ - MKDIR at depth 254: the engine failed (step state Failed, failure Some(RecordTooLarge)). The daemon fail-stops the rank on this state (crates/mds/src/server/runtime.rs:744-748)
+ - MKDIR at depth 254: the client got no reply
+ - MKDIR at depth 254: no record was submitted, but in-memory state changed: the new directory 0x100000000fd is linked at depth 254
+test ur017_mkdir_at_depth_254_must_reply_not_fail_the_engine ... FAILED
+UR-017 control 1 (16 MiB bound): adopt /v with 300 files -> Outcome { state: Idle, failure: None, reply: Some(0), records: [(302, 1250688)] }
+UR-017 control 1: adoption record has 302 images, size_bound 1250688 bytes; daemon permit 1048468 bytes
+UR-017 control 2 (daemon bound): adopt /w with 200 files -> Outcome { state: Idle, failure: None, reply: Some(0), records: [(202, 837888)] }
+UR-017 probe (daemon bound): adopt /v with 300 files -> Outcome { state: Failed, failure: Some(RecordTooLarge), reply: None, records: [] }
+UR-017 probe: journal last_seq 504 -> 504; in memory 301 of 301 inodes changed, 301 carry stable_subvolume_id 0x100000000c9, /v subvolume flag true
+UR-017 probe: resend of the same tid to a restored engine -> Outcome { state: Failed, failure: Some(RecordTooLarge), reply: None, records: [] }
+
+thread 'ur017_subvolume_adoption_of_300_files_must_reply_not_fail_the_engine' (2503903) panicked at crates/engine/tests/ultra_probe_ur_017.rs:248:5:
+UR-017 defect:
+ - adoption of /v (300 files): the engine failed (step state Failed, failure Some(RecordTooLarge)). The daemon fail-stops the rank on this state (crates/mds/src/server/runtime.rs:744-748)
+ - adoption of /v (300 files): the client got no reply
+ - adoption of /v (300 files): no record was submitted, but in-memory state changed: 301 of 301 inodes (/v and its 300 files) have a new version or stable_subvolume_id (301 now carry 0x100000000c9), and /v subvolume flag = true
+ - resend of tid 504 to a restored engine: the engine fails again (failure Some(RecordTooLarge)). Each replacement rank fail-stops on the client's resend
+test ur017_subvolume_adoption_of_300_files_must_reply_not_fail_the_engine ... FAILED
+
+failures:
+
+failures:
+    ur017_mkdir_at_depth_254_must_reply_not_fail_the_engine
+    ur017_setxattr_64k_on_the_15th_nested_dir_must_reply_not_fail_the_engine
+    ur017_subvolume_adoption_of_300_files_must_reply_not_fail_the_engine
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.86s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_017`

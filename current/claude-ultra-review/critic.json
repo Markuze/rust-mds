@@ -1,0 +1,64 @@
+{
+ "assessment": "Round 1 covers the code well. Every tracked code file except current/nfs-server-design/tools/check_cites.py has at least one unit that read it in full. That script is a 29-line citation checker with no risk. The only partial reads are inline test modules: daemon.rs tests at about lines 2206-3352 (read by name, spot checks, and X04 for 3055-3125 and 3247-3352) and the server.rs tests after line 2375. Those are a test-quality risk only, so I propose no task for them.\n\nThe main dimensions all have coverage, often from two to five units: correctness, crash consistency, security, DoS, concurrency, wire compatibility, CI, deploy safety and docs. For example, size recovery was reported five times and the '..' escape four times.\n\nI checked candidate blind spots in the HEAD code. Each one is handled by the design, so none of them is a gap:\n- Dentry leases are null only.\n- Directory coherence comes from DirWrlock holds, which revoke Fs/Fx from other clients.\n- InodeStat is built from committed_inodes, so readers never see uncommitted state.\n- Every imaged inode gets one version bump.\n- All layout setters validate geometry.\n- Dentry names are validated, the rename subtree loop is refused, and fcntl locks have EDEADLK detection.\n- Cap seq increments wrap.\n- push_seq counts the same messages as the kernel's inc_session_sequence sites.\n- owner_uid falls back to caller_uid.\n- The readdir look-ahead cannot set FRAG_END early.\n- cap_auths path normalization matches the kernel's ceph_mds_auth_match.\n- Striped probe and truncate math follow Striper.\n- decode_start is forward compatible, and CompatSet decode filters ids at 64 and above.\n- No crate has unsafe code, and the dependency set is small and current.\n\nThree gaps remain:\n1. Cluster-full and metadata-pool-full behaviour. Feature-triage 3.3 #6 says the result of a refused WAL write \"was not traced\". No round-1 finding covers it; the \"full WAL\" findings are about the P0 WAL budget, not OSD space. At HEAD, store/src/backend.rs:55-60 and :103-109 map -ENOSPC and -EDQUOT to StoreError::Io, objecter.rs:1439-1441 sets FULL_FORCE on every op, and no request gate exists. C++ gates requests on is_full and, by default, goes read-only on a write error.\n2. Known items that no round-1 finding records. The most severe is the design section 7 kernel invariant \"every MDSMap entry has a v2 address\" (feature-triage 3.3 #1), which HEAD still violates. mount.ceph's new device syntax defaults to ms_mode=prefer-crc (mount.ceph.c:43, 306-309). The kernel then fails MDSMap decode (fs/ceph/mdsmap.c:215-219, net/ceph/decode.c:96-141). Feature-triage 3.5 #2, #6 and #7 also still hold at HEAD: I confirmed that starts_with_snapdir has no production caller, that MKNOD gives no writer range, and that max_xattr_size is never passed to the engine.\n3. A sweep of validate_state predicates against engine mutation paths. Round 1 found one escape (U06-01) and the missing interlock (U14-05). U14 states that it did not prove the remaining predicates safe. Any further escape makes the file system unloadable.\n\nSevere known items the orchestrator should record as still holding at HEAD: feature-triage 3.3 #1 (msgr2 absent) and 3.4 #2 (every store failure stops the rank; there is no read-only mode).",
+ "gaps": [
+  {
+   "id": "G01",
+   "title": "Cluster-full and OSD ENOSPC/EDQUOT handling end to end",
+   "files": [
+    "crates/store/src/backend.rs",
+    "crates/osdc/src/objecter.rs",
+    "crates/mds/src/persistence.rs",
+    "crates/mds/src/server/runtime.rs",
+    "crates/mds/src/daemon.rs",
+    "crates/engine/src/engine/mod.rs",
+    "crates/mds/src/rados.rs",
+    "design/feature-triage.md",
+    "design/minimum-feature-set.md",
+    "/home/ubuntu/ceph/src/mds/Server.cc",
+    "/home/ubuntu/ceph/src/mds/MDSRank.cc",
+    "/home/ubuntu/ceph/src/osd/PrimaryLogPG.cc"
+   ],
+   "focus": "Known item feature-triage 3.3 #6 says 'What a refused WAL write does next was not traced'. No round-1 finding covers OSD space exhaustion. The round-1 'full WAL' findings (U14-02, X03-01, U19-06) concern the P0 WAL budget, not OSD space. Evidence at HEAD: store/src/backend.rs:55-60 and :103-109 map every errno other than -125, -17, -2 and -61 to StoreError::Io, so -28 ENOSPC and -122 EDQUOT become Io. osdc/src/objecter.rs:138 sets honor_full=false, and :1439-1441 adds FULL_FORCE to every op. The engine refuses no mutation when full (ENOSPC exists only for inode numbers and xattr size). Trace these points: (a) what the persistence worker and the runtime do with Io from a WAL append, a checkpoint write, a session-row write and a trim (retry, fail-stop or latch); (b) whether a standby that replays can make progress, or crash-loops at its first write; (c) whether UNLINK, RMDIR and purge jobs can still run to free space; (d) the difference between a metadata-pool quota (FULL_QUOTA, -EDQUOT) and cluster failsafe-full (-ENOSPC even with FULL_FORCE). Compare with C++: Server::handle_osd_map sets is_full from the metadata pool FLAG_FULL (Server.cc:2752-2763). Server::dispatch_client_request refuses CREATE, SYMLINK, SETXATTR, RMXATTR, SETLAYOUT, SETDIRLAYOUT, MKSNAP, LINK and RENAME without MAY_FULL (Server.cc:2805 onward). handle_client_setattr refuses size growth when full (Server.cc:5636). MDSRank::handle_write_error forces read-only by default (MDSRank.cc:973-991, mds_action_on_write_error=1). MDSRank.cc:514 calls unset_honor_pool_full. Give each defect a concrete trigger, for example the cluster at full_ratio and then failsafe. State whether the result is a permanent outage with no operator signal."
+  },
+  {
+   "id": "G02",
+   "title": "Known items without a round-1 record, led by the 'every MDSMap entry has a v2 address' invariant",
+   "files": [
+    "crates/msgr/src/messenger.rs",
+    "crates/msgr/src/v1.rs",
+    "crates/monc/src/beacon.rs",
+    "crates/mds/src/daemon.rs",
+    "crates/osdc/src/objecter.rs",
+    "crates/osdc/src/msgr_transport.rs",
+    "crates/mds/src/server.rs",
+    "crates/engine/src/engine/paths.rs",
+    "crates/proto/src/types.rs",
+    "crates/engine/src/engine/ops_ns.rs",
+    "design/feature-triage.md",
+    "design/minimum-feature-set.md",
+    "HANDOVER.md",
+    "/home/ubuntu/ceph/src/mount/mount.ceph.c",
+    "/mnt/workspace/ceph-client/fs/ceph/mdsmap.c",
+    "/mnt/workspace/ceph-client/net/ceph/decode.c"
+   ],
+   "focus": "No round-1 finding title records these known items. The final report therefore has no 'still holds at HEAD' entry for them. Primary item: design/minimum-feature-set.md section 7 lists 'every MDSMap entry has a v2 address' as a kernel invariant, and feature-triage 3.3 #1 says msgr2 is absent. HEAD still has only crates/msgr/src/v1.rs. mount.ceph defaults to ms_mode=prefer-crc for the new device syntax (mount.ceph.c:43, 306-309). The kernel then decodes MDSMap addrvecs in msgr2 mode (fs/ceph/mdsmap.c:215-219). ceph_decode_entity_addrvec returns an error when no v2 address exists (net/ceph/decode.c:96-141), and the kernel discards the whole MDSMap as corrupt. Confirm the address vector that the Rust MDS beacons. Confirm the client-visible result (mount hang or error) and its severity for the default 'mount -t ceph user@fsid.fs=/' flow. Also check two msgr2-only deployments: OSD connections that use only the OSD's msgr1 address (HANDOVER 3.1) when ms_bind_msgr1=false, and a v2-only mon_host (daemon.rs:166-171 bails). Secondary items, low severity: re-verify feature-triage 3.5 #2 (empty path components and '.snap'; FilePath::starts_with_snapdir at proto/src/types.rs:343 has no production caller), 3.5 #6 (MKNOD of a regular file gives no writer range, ops_ns.rs:540-557), 3.5 #7 (Server::set_mdsmap at server.rs:959-969 never passes MDSMap max_xattr_size; the engine default is at engine/mod.rs:61 and 92) and HANDOVER 3.2 (the MonClient hunts one monitor at a time). Record each item as 'known: <doc> <section>: still holds at HEAD' with a severity and a concrete failure scenario."
+  },
+  {
+   "id": "G03",
+   "title": "Engine states that checked restore rejects: sweep of validate_state predicates beyond U06-01",
+   "files": [
+    "crates/engine/src/engine/durable.rs",
+    "crates/engine/src/engine/mod.rs",
+    "crates/engine/src/engine/ops_ns.rs",
+    "crates/engine/src/engine/ops_attr.rs",
+    "crates/engine/src/engine/ops_xattr.rs",
+    "crates/engine/src/engine/client_caps.rs",
+    "crates/engine/src/engine/step.rs",
+    "crates/engine/src/engine/reconnect.rs",
+    "crates/engine/src/engine/retry.rs",
+    "crates/engine/src/session.rs"
+   ],
+   "focus": "validate_state (durable.rs:239-550) and the per-record candidate check in replay_record (durable.rs:582-760) reject some committed states. Such a state makes the file system unloadable on the next start, which is critical. Round 1 found one escape: U06-01/U08-02/U10-02, SETATTR SIZE on a directory against the 'directory fields' predicate. U14-05 found that nothing checks restorability before the WAL is trimmed. U14 states that it did not prove whether the engine can violate validate_state in other ways. U06-09 and U08-09 report only the test gap. Nobody enumerated the remaining predicates. Check each one: inode fields; stray authorization path; directory fields; non-zero writer ranges and valid file layouts; old layouts; dentry key, hash and name; primary and remote linkage; link count; linked inode without a primary; parent cycle; unrooted chain; directory statistics; request history, including the op whitelist and the created_ino rules; retained reply target kind, with no Purge job for that target; flush history; cleanup receipts against covered_seq and live keys; job ids; the Purge, Truncate and RecoverSize guards (inode_version and truncate_seq equality); writer-range coverage; exhausted counters. For each predicate, look for an engine path that commits a violating state. Include the states between the records of a multi-record continuation: CloseSession advancing one cap per step, cleanup_client_range, subvolume adoption, quota realm creation and the purge queue. Include the RecoverSize supersede, which runs only for RecordKind::CapUpdate (mod.rs:1454-1480), against any other record kind that images the same inode. Also include caps and locks installed at reconnect, and rename-over or unlink of retained completion targets. Report only reachable sequences of client or daemon inputs, with the predicate each one violates."
+  }
+ ]
+}

@@ -1,0 +1,65 @@
+diff --git a/crates/mds/src/server/runtime/recovery.rs b/crates/mds/src/server/runtime/recovery.rs
+index 54bba0a..079fa5e 100644
+--- a/crates/mds/src/server/runtime/recovery.rs
++++ b/crates/mds/src/server/runtime/recovery.rs
+@@ -1408,9 +1408,22 @@ impl Server<DaemonJournal> {
+         let mut caps = Vec::new();
+         let mut applied = member.caps.clone();
+         for (&ino, cap) in &msg.caps {
+-            let locks = cap
+-                .locks()
+-                .map_err(|_| "malformed reconnect lock blob; no chunk installed")?;
++            // C++ hands a cap on an unknown inode to rejoin_recovered_caps
++            // and later only warns (MDCache::export_remaining_imported_caps).
++            if !self.engine.is_served(ino) {
++                tracing::warn!(client = key.client, ino, "reconnect cap on an unknown inode skipped");
++                applied.remove(&ino);
++                continue;
++            }
++            // Only a crafted client sends these. Fence this member, not the rank.
++            let Ok(locks) = cap.locks() else {
++                return Ok(Self::fence_reconnect_member(r, sessions, key, "malformed reconnect lock blob"));
++            };
++            if locks.fcntl.iter().chain(&locks.flock).any(|l| {
++                !matches!(l.lock_type, engine::consts::CEPH_LOCK_SHARED | engine::consts::CEPH_LOCK_EXCL)
++            }) {
++                return Ok(Self::fence_reconnect_member(r, sessions, key, "invalid reconnect lock type"));
++            }
+             let translate = |l: proto::FileLock| engine::filelock::FileLock {
+                 start: l.start,
+                 length: l.length,
+@@ -1442,6 +1455,12 @@ impl Server<DaemonJournal> {
+         let mut realms = member.realms.clone();
+         let mut translated = Vec::new();
+         for realm in &msg.realms {
++            // C++ records an unknown realm (add_reconnected_snaprealm) and
++            // only logs it later (MDCache::open_snaprealms).
++            if self.engine.snap_realm_info(realm.ino).is_none() {
++                tracing::warn!(client = key.client, realm = realm.ino, "reconnect realm unknown; skipped");
++                continue;
++            }
+             let realm = engine::ReconnectRealm {
+                 ino: realm.ino,
+                 seq: realm.seq,
+@@ -1537,6 +1556,21 @@ impl Server<DaemonJournal> {
+         }
+         Ok(())
+     }
++    fn fence_reconnect_member(
++        r: &mut Runtime,
++        sessions: &mut SessionMap,
++        key: SessionKey,
++        reason: &'static str,
++    ) {
++        tracing::warn!(client = key.client, reason, "reconnect member fenced; no chunk installed");
++        r.freeze_recovery_client(key.client);
++        if let Some(m) = r.recovery.members.get_mut(&key) {
++            m.close_reply = true;
++        }
++        if let Some(s) = sessions.get_mut(key.client) {
++            s.state = SessionState::Fencing;
++        }
++    }
+     fn realm_corrections(
+         &self,
+         caps: &BTreeMap<u64, AppliedCap>,

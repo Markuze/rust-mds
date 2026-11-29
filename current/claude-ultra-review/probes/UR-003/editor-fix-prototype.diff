@@ -1,0 +1,22 @@
+diff --git a/crates/engine/src/engine/client_caps.rs b/crates/engine/src/engine/client_caps.rs
+index 0b9036c..a5e1061 100644
+--- a/crates/engine/src/engine/client_caps.rs
++++ b/crates/engine/src/engine/client_caps.rs
+@@ -279,16 +279,7 @@ impl<J: Journal> Engine<J> {
+                 c.mtime = m.mtime;
+             }
+             if c.is_file() && m.size > c.size {
+-                // A shrink is a SETATTR. The exclusive cap can still flush the
+-                // pre-truncate size afterwards. That size is `truncate_from`
+-                // and must not grow the file back. A FILE_WR flush is a write
+-                // and may extend, including back to that size.
+-                let stale_exclusive = dirty & CEPH_CAP_FILE_WR == 0
+-                    && dirty & CEPH_CAP_FILE_EXCL != 0
+-                    && m.size == c.truncate_from;
+-                if !stale_exclusive {
+-                    c.size = m.size;
+-                }
++                c.size = m.size;
+             }
+             if dirty & CEPH_CAP_FILE_EXCL != 0 && m.atime != c.atime {
+                 c.atime = m.atime;

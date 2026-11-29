@@ -1,0 +1,4 @@
+create_close: count=100 p99_us=100.0 max=100.0 nearest_rank_p99=99.0
+create_fsync_dir: count=100 p99_us=100.0 max=100.0 nearest_rank_p99=99.0
+write_fsync: count=100 p99_us=100.0 max=100.0 nearest_rank_p99=99.0
+note: single client; warm cache; create_close can include C++ early replies; Rust is not yet durable

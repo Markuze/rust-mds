@@ -1,0 +1,3 @@
+tid 5 (step 5 cmpxattr eq abc + write): result=0 ops=['0x1303', '0x2201'] rvals=[1, 0] version=10'2 user_version=2
+tid 6 (step 6 cmpxattr gt 'zzz' (labelled fails)): result=0 ops=['0x1303', '0x2201'] rvals=[1, 0] version=10'3 user_version=3
+tid 8 (step 8 assert_version stale): result=-34 ops=['0x1208', '0x2203'] rvals=[-34, 0] version=10'5 user_version=4

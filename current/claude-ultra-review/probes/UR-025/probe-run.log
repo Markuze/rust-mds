@@ -1,0 +1,44 @@
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-025/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 4.93s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-2/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 3 tests
+UR-025 server live inode: replies (tid, op, result) = [(1, lookupino(0x104), 0)]
+UR-025 server live inode: fatal_error() = Some("invalid reply: client 4100 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+UR-025 server missing inode: replies (tid, op, result) = [(1, lookupino(0x104), -116)]
+UR-025 server missing inode: fatal_error() = Some("invalid reply: client 4100 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+
+thread 'server::ultra_probe_ur_025::ur025_lookuphash_reply_echoes_its_op_and_keeps_the_rank_up' (2486379) panicked at crates/mds/src/server/ultra_probe_ur_025.rs:92:5:
+assertion `left == right` failed: live inode: LOOKUPHASH must be answered with op 0x102 and no fail-stop
+  left: ([(1, lookupino(0x104), 0)], Some("invalid reply: client 4100 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]"))
+ right: ([(1, lookupino(0x104), 0), (2, lookuphash(0x102), 0)], None)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test server::ultra_probe_ur_025::ur025_lookuphash_reply_echoes_its_op_and_keeps_the_rank_up ... FAILED
+UR-025 daemon missing inode: LOOKUPHASH tid 2 replies (op, result) = []
+UR-025 daemon missing inode: check_failure() = Some("metadata service fail-stop: invalid reply: client 42 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+
+thread 'daemon::tests::ultra_probe_ur_025::ur025_daemon_lookuphash_of_a_missing_inode_keeps_the_rank_up' (2486378) panicked at crates/mds/src/daemon/tests/ultra_probe_ur_025.rs:139:5:
+assertion `left == right` failed: the ESTALE reply must echo op 0x102 (MClientReply.h:379)
+  left: []
+ right: [(lookuphash(0x102), -116)]
+test daemon::tests::ultra_probe_ur_025::ur025_daemon_lookuphash_of_a_missing_inode_keeps_the_rank_up ... FAILED
+UR-025 daemon live inode: LOOKUPHASH tid 2 replies (op, result) = []
+UR-025 daemon live inode: check_failure() = Some("metadata service fail-stop: invalid reply: client 42 tid 2: [\"reply (lookupino(0x104), tid 2) does not match the request (lookuphash(0x102), tid 2)\"]")
+UR-025 daemon live inode: client 43 LOOKUPINO tid 2 (after the trigger) replies = []
+
+thread 'daemon::tests::ultra_probe_ur_025::ur025_daemon_lookuphash_of_a_live_inode_keeps_the_rank_up' (2486377) panicked at crates/mds/src/daemon/tests/ultra_probe_ur_025.rs:109:5:
+assertion `left == right` failed: the LOOKUPHASH reply must echo op 0x102 (MClientReply.h:379)
+  left: []
+ right: [(lookuphash(0x102), 0)]
+test daemon::tests::ultra_probe_ur_025::ur025_daemon_lookuphash_of_a_live_inode_keeps_the_rank_up ... FAILED
+
+failures:
+
+failures:
+    daemon::tests::ultra_probe_ur_025::ur025_daemon_lookuphash_of_a_live_inode_keeps_the_rank_up
+    daemon::tests::ultra_probe_ur_025::ur025_daemon_lookuphash_of_a_missing_inode_keeps_the_rank_up
+    server::ultra_probe_ur_025::ur025_lookuphash_reply_echoes_its_op_and_keeps_the_rank_up
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

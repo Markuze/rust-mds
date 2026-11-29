@@ -1,0 +1,12 @@
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-001/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 6.08s
+     Running tests/ultra_probe_ur_001.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-0/debug/deps/ultra_probe_ur_001-dc3af15b6f494c5a)
+
+running 2 tests
+UR-001 sparse tail: acknowledged (size, mtime) = (8388608, Timestamp { sec: 2002, nsec: 0 }); probe = (4096, Timestamp { sec: 1902, nsec: 0 }); live = (8388608, Timestamp { sec: 2002, nsec: 0 })
+test ur_001_sparse_tail_probe_keeps_acknowledged_size_and_mtime ... ok
+UR-001 zero probe: acknowledged (size, mtime) = (8388608, Timestamp { sec: 2002, nsec: 0 }); live = (8388608, Timestamp { sec: 2002, nsec: 0 }); journaled = (8388608, Timestamp { sec: 2002, nsec: 0 }); restore+replay = (8388608, Timestamp { sec: 2002, nsec: 0 })
+test ur_001_zero_probe_keeps_acknowledged_size_and_mtime ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,91 @@
+   Compiling msgr v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-014/crates/msgr)
+    Finished `test` profile [optimized + debuginfo] target(s) in 10.43s
+     Running unittests src/lib.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/msgr-7f2a917a5750f712)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests/test_g0_kernel.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/test_g0_kernel-b9457bfb4a9e9b0c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/ultra_probe_ur_014.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ultra_probe_ur_014-fcd0c9bd57677f02)
+
+running 3 tests
+test ur014_claim_of_the_server_address_is_refused ... [2m2026-11-29T07:10:02.387049Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.-1 [3maddr[0m[2m=[0mv1:127.0.0.1:38123/3906818872
+[2m2026-11-29T07:10:02.387290Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:38123/3906818872 [3msock_peer[0m[2m=[0m127.0.0.1:36394
+[2m2026-11-29T07:10:02.387319Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:38123/3906818872 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T07:10:02.387334Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:38123/3906818872
+[2m2026-11-29T07:10:02.387355Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:38123/3906818872 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T07:10:02.387378Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:38123/3906818872 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.tenant-b [3mglobal_id[0m[2m=[0m4300 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+UR-014 own-address probe: server v1:127.0.0.1:38123/3906818872, TCP peer 127.0.0.1:36394, client peer_addr() v1:127.0.0.1:38123/3906818872
+
+thread 'ur014_claim_of_the_server_address_is_refused' (2553509) panicked at crates/msgr/tests/ultra_probe_ur_014.rs:256:13:
+assertion `left != right` failed: UR-014: the server accepted a client session whose address is the server's own address v1:127.0.0.1:38123/3906818872
+  left: EntityAddr { ty: AddrType(1), nonce: 3906818872, addr: Some(127.0.0.1:38123) }
+ right: EntityAddr { ty: AddrType(1), nonce: 3906818872, addr: Some(127.0.0.1:38123) }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ur014_control_blank_claim_becomes_socket_ip ... [2m2026-11-29T07:10:02.387767Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.-1 [3maddr[0m[2m=[0mv1:127.0.0.1:44477/24379637
+[2m2026-11-29T07:10:02.387966Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3msock_peer[0m[2m=[0m127.0.0.1:37232
+[2m2026-11-29T07:10:02.388002Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T07:10:02.388015Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77
+[2m2026-11-29T07:10:02.388037Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T07:10:02.388056Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/77 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.tenant-b [3mglobal_id[0m[2m=[0m4300 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+UR-014 control: claimed v1:0.0.0.0:0/77, TCP peer 127.0.0.1:37232, peer_addr() v1:127.0.0.1:0/77
+ok
+test ur014_foreign_claimed_ip_with_nonce_zero_is_not_trusted ... [2m2026-11-29T07:10:02.388327Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.-1 [3maddr[0m[2m=[0mv1:127.0.0.1:37857/42985317
+[2m2026-11-29T07:10:02.388488Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: banner exchanged [3mpeer_addr[0m[2m=[0mv1:10.9.9.9:0/0 [3msock_peer[0m[2m=[0m127.0.0.1:42958
+[2m2026-11-29T07:10:02.388514Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:10.9.9.9:0/0 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T07:10:02.388527Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: challenging authorizer [3mpeer_addr[0m[2m=[0mv1:10.9.9.9:0/0
+[2m2026-11-29T07:10:02.388560Z[0m [34mDEBUG[0m [2mmsgr::v1[0m[2m:[0m accept: connect [3mpeer_addr[0m[2m=[0mv1:10.9.9.9:0/0 [3mpeer[0m[2m=[0m"client" [3mgseq[0m[2m=[0m1 [3mcseq[0m[2m=[0m0 [3mfeatures[0m[2m=[0m0x3f17fffffffdffff
+[2m2026-11-29T07:10:02.388579Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:10.9.9.9:0/0 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.tenant-b [3mglobal_id[0m[2m=[0m4300 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+UR-014 probe: claimed v1:10.9.9.9:0/0, TCP peer 127.0.0.1:42958, peer_addr() v1:10.9.9.9:0/0, authenticated as client.tenant-b global_id 4300
+
+thread 'ur014_foreign_claimed_ip_with_nonce_zero_is_not_trusted' (2553511) panicked at crates/msgr/tests/ultra_probe_ur_014.rs:225:13:
+assertion `left == right` failed: UR-014: the server accepted the banner claim v1:10.9.9.9:0/0 from TCP peer 127.0.0.1:42958; Connection::peer_addr() reports v1:10.9.9.9:0/0 (nonce 0). The daemon copies it into Session.addr, checks `network` grants against it and fences it on eviction
+  left: Some(10.9.9.9)
+ right: Some(127.0.0.1)
+FAILED
+
+failures:
+
+failures:
+    ur014_claim_of_the_server_address_is_refused
+    ur014_foreign_claimed_ip_with_nonce_zero_is_not_trusted
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p msgr --test ultra_probe_ur_014`
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 1 test
+test ultra_probe_ur_014::ur014_network_grant_is_checked_against_the_claimed_banner_ip ... [2m2026-11-29T07:10:02.391205Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.-1 [3maddr[0m[2m=[0mv1:127.0.0.1:46409/3593212709
+[2m2026-11-29T07:10:02.391484Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:10.9.9.9:0/0 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.tenant-b [3mglobal_id[0m[2m=[0m4300 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+UR-014 daemon probe: TCP peer 127.0.0.1:48764, Session.addr v1:10.9.9.9:0/0, network check input Some(10.9.9.9), grant 'allow rw path=/volumes/b network 10.0.0.0/8' -> ALLOW
+
+thread 'ultra_probe_ur_014::ur014_network_grant_is_checked_against_the_claimed_banner_ip' (2553513) panicked at crates/mds/src/ultra_probe_ur_014.rs:182:5:
+UR-014: client.tenant-b connects from TCP peer 127.0.0.1:48764, outside 10.0.0.0/8, but the daemon checks the `network` grant against Session.addr v1:10.9.9.9:0/0, the banner claim, and allows the request
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    ultra_probe_ur_014::ur014_network_grant_is_checked_against_the_claimed_banner_ip
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`
+     Running tests/test_g4_cluster.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/test_g4_cluster-4ac0c0b9efcc69f5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+error: 2 targets failed:
+    `-p msgr --test ultra_probe_ur_014`
+    `-p rmds --bin ceph-rmds`

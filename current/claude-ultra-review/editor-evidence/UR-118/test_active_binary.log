@@ -1,0 +1,14 @@
+F
+======================================================================
+FAIL: test_preflight_refuses_an_active_mds_that_runs_another_binary (__main__.ActiveBinary.test_preflight_refuses_an_active_mds_that_runs_another_binary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/workspace/rust-mds/current/claude-ultra-review/editor-evidence/UR-118/test_active_binary.py", line 39, in test_preflight_refuses_an_active_mds_that_runs_another_binary
+    with self.assertRaisesRegex(base.Prerequisite, "differs from --binary") as caught:
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Prerequisite not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.002s
+
+FAILED (failures=1)

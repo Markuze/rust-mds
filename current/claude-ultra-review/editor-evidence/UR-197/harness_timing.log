@@ -1,0 +1,2 @@
+full harness incl. HEAD 30 s test, test-util on: test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 30.01s
+harness without the HEAD 30 s test: test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.48s

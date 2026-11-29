@@ -1,0 +1,95 @@
+--- /mnt/workspace/rust-mds/crates/engine/tests/test_g0_stress.rs	2026-11-28 22:04:00.448949456 +0000
++++ /tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ed/ws/crates/engine/tests/ed_checked_stress.rs	2026-11-29 07:51:27.842681035 +0000
+@@ -524,10 +524,22 @@
+         stale,
+         evict: Vec::new(),
+     };
+-    for _ in 0..steps {
++    let base = sim.fs.e.checkpoint().expect("quiescent after Fs::with");
++    let mut restores = 0usize;
++    let mut restore_errors: BTreeMap<String, usize> = BTreeMap::new();
++    let mut first_error: Option<usize> = None;
++    for step in 0..steps {
+         sim.step();
+         sim.do_evictions();
+         sim.check_namespace();
++        if let Ok(cp) = sim.fs.e.checkpoint() {
++            let recover_jobs = cp.jobs.iter().filter(|j| matches!(j.kind, LifecycleKind::RecoverSize { .. })).count();
++            if let Err(err) = Engine::restore(config(), MemJournal::at_seq(cp.covered_seq, false), cp) {
++                *restore_errors.entry(format!("{err:?} (RecoverSize jobs {})", recover_jobs.min(1))).or_insert(0usize) += 1;
++                if first_error.is_none() { first_error = Some(step); }
++            }
++            restores += 1;
++        }
+     }
+     // Drain: commit and acknowledge until everything is answered.
+     for c in CLIENTS {
+@@ -566,6 +578,68 @@
+         .collect();
+     let replayed = Engine::replay(config(), MemJournal::new(), records.iter());
+     sim.fs.e.namespace_eq(&replayed).unwrap();
++    // ED-PROBE-U: full image of the unchecked Engine::replay result.
++    match (sim.fs.e.checkpoint(), replayed.checkpoint()) {
++        (Ok(a), Ok(b)) => {
++            let mut d = Vec::new();
++            if a.covered_seq != b.covered_seq { d.push(format!("covered_seq {} vs {}", a.covered_seq, b.covered_seq)); }
++            if a.inodes != b.inodes { d.push("inodes".to_string()); }
++            if a.ino_alloc != b.ino_alloc { d.push("ino_alloc".to_string()); }
++            if a.sessions != b.sessions { d.push(format!("sessions {} vs {}", a.sessions.len(), b.sessions.len())); }
++            if a.jobs != b.jobs { d.push(format!("jobs {} vs {}", a.jobs.len(), b.jobs.len())); }
++            if a.next_job_id != b.next_job_id { d.push("next_job_id".to_string()); }
++            if a.last_cap_id != b.last_cap_id { d.push("last_cap_id".to_string()); }
++            if a.cleanup_receipts != b.cleanup_receipts { d.push("cleanup_receipts".to_string()); }
++            if a.recovery_semantics != b.recovery_semantics { d.push("recovery_semantics".to_string()); }
++            println!("ED-PROBE-U seed {seed:#x} manual {manual} stale {stale}: unchecked replay diffs {d:?}");
++        }
++        (a, b) => println!("ED-PROBE-U seed {seed:#x}: checkpoint live {:?} unchecked {:?}", a.err(), b.err()),
++    }
++    // ED-PROBE: checked restore of the base image plus replay_record of every later record.
++    let mut checked = Engine::restore(config(), MemJournal::at_seq(base.covered_seq, false), base.clone())
++        .expect("base restores");
++    let later: Vec<_> = sim.fs.e.journal().records().iter().filter(|(s, _)| *s > base.covered_seq).cloned().collect();
++    let mut last = base.covered_seq;
++    for (s, r) in &later {
++        // Mirror runtime.rs:325-348: bind range-only owners before replay.
++        for inode in &r.inodes {
++            for client in inode.client_ranges.keys() {
++                if checked.session(*client).is_none() {
++                    if let Some(live) = sim.fs.e.session(*client) {
++                        let _ = checked.install_session_key(SessionKey { client: *client, incarnation: live.epoch });
++                    }
++                }
++            }
++        }
++        if let Err(err) = checked.replay_record(*s, r) {
++            println!("ED-PROBE seed {seed:#x} manual {manual} stale {stale}: restores {restores}, restore errors {restore_errors:?} first at {first_error:?}; replay_record({s}) failed: {err:?} kind {:?}", r.kind);
++            return;
++        }
++        last = *s;
++    }
++    *checked.journal_mut() = MemJournal::at_seq(last, false);
++    let live = sim.fs.e.checkpoint();
++    let mine = checked.checkpoint();
++    match (live, mine) {
++        (Ok(a), Ok(b)) => {
++            let mut diffs = Vec::new();
++            if a.covered_seq != b.covered_seq { diffs.push(format!("covered_seq {} vs {}", a.covered_seq, b.covered_seq)); }
++            if a.inodes != b.inodes { diffs.push("inodes".to_string()); }
++            if a.ino_alloc != b.ino_alloc { diffs.push(format!("ino_alloc {:?} vs {:?}", a.ino_alloc, b.ino_alloc)); }
++            if a.sessions != b.sessions {
++                let ka: Vec<_> = a.sessions.iter().map(|s| (s.key, s.completed_requests.len(), s.completed_flushes.len(), s.oldest_client_tid, s.oldest_flush_tid)).collect();
++                let kb: Vec<_> = b.sessions.iter().map(|s| (s.key, s.completed_requests.len(), s.completed_flushes.len(), s.oldest_client_tid, s.oldest_flush_tid)).collect();
++                diffs.push(format!("sessions {ka:?} vs {kb:?}"));
++            }
++            if a.jobs != b.jobs { diffs.push(format!("jobs {} vs {}", a.jobs.len(), b.jobs.len())); }
++            if a.next_job_id != b.next_job_id { diffs.push(format!("next_job_id {} vs {}", a.next_job_id, b.next_job_id)); }
++            if a.last_cap_id != b.last_cap_id { diffs.push(format!("last_cap_id {} vs {}", a.last_cap_id, b.last_cap_id)); }
++            if a.cleanup_receipts != b.cleanup_receipts { diffs.push(format!("cleanup_receipts {} vs {}", a.cleanup_receipts.len(), b.cleanup_receipts.len())); }
++            if a.recovery_semantics != b.recovery_semantics { diffs.push("recovery_semantics".to_string()); }
++            println!("ED-PROBE seed {seed:#x} manual {manual} stale {stale}: restores {restores}, restore errors {restore_errors:?}, records {}, replay ok, diffs {:?}", later.len(), diffs);
++        }
++        (a, b) => println!("ED-PROBE seed {seed:#x}: checkpoint live {:?} checked {:?}", a.is_ok(), b.is_ok()),
++    }
+     if std::env::var("ENGINE_STRESS_VERBOSE").is_ok() {
+         println!(
+             "seed {seed:#x} manual {manual}: {:?}, inodes {}",

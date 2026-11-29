@@ -1,0 +1,65 @@
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-005/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 41.86s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-0/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 2 tests
+test ultra_probe_ur_005_daemon::ur005_daemon_setattr_size_grow_on_directory ... UR-005 daemon grow /d size=1 old_size=0: Outcome {
+    fatal_error: Some(
+        "invalid reply: client 42 tid 2: [\"dir 0x10000000000: size 1 (directories report 0)\"]",
+    ),
+    reply: None,
+    loaded: Some(
+        LoadedView {
+            checkpoint_covered_seq: 1,
+            checkpoint_dir_size: None,
+            checkpoint_dir_jobs: [],
+            wal_records: [
+                "seq 2 Mkdir",
+                "seq 3 Setattr",
+            ],
+        },
+    ),
+    successor_load: Err(
+        "invalid recovery state: directory fields",
+    ),
+}
+
+thread 'ultra_probe_ur_005_daemon::ur005_daemon_setattr_size_grow_on_directory' (2504429) panicked at crates/mds/src/ultra_probe_ur_005_daemon.rs:231:5:
+UR-005 daemon grow /d size=1 old_size=0: successor Server::from_loaded rejects the store: Err("invalid recovery state: directory fields")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ultra_probe_ur_005_daemon::ur005_daemon_setattr_size_shrink_on_directory ... UR-005 daemon shrink /d size=0 old_size=1: Outcome {
+    fatal_error: None,
+    reply: Some(
+        0,
+    ),
+    loaded: Some(
+        LoadedView {
+            checkpoint_covered_seq: 3,
+            checkpoint_dir_size: Some(
+                0,
+            ),
+            checkpoint_dir_jobs: [
+                "Truncate { layout: FileLayout { stripe_unit: 0, stripe_count: 0, object_size: 0, pool_id: -1, pool_ns: \"\" }, from: 1, size: 0, truncate_seq: 2 }",
+            ],
+            wal_records: [],
+        },
+    ),
+    successor_load: Err(
+        "invalid recovery state: truncate job",
+    ),
+}
+
+thread 'ultra_probe_ur_005_daemon::ur005_daemon_setattr_size_shrink_on_directory' (2504430) panicked at crates/mds/src/ultra_probe_ur_005_daemon.rs:231:5:
+UR-005 daemon shrink /d size=0 old_size=1: successor Server::from_loaded rejects the store: Err("invalid recovery state: truncate job")
+FAILED
+
+failures:
+
+failures:
+    ultra_probe_ur_005_daemon::ur005_daemon_setattr_size_grow_on_directory
+    ultra_probe_ur_005_daemon::ur005_daemon_setattr_size_shrink_on_directory
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

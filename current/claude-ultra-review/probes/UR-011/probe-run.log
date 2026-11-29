@@ -1,0 +1,131 @@
+   Compiling msgr v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-011/crates/msgr)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1.77s
+     Running tests/ultra_probe_ur_011.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-2/debug/deps/ultra_probe_ur_011-57c80793b79629c6)
+
+running 3 tests
+[2m2026-11-29T07:10:06.422290Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:37633/781722533
+[2m2026-11-29T07:10:06.422295Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:38781/1638164445
+[2m2026-11-29T07:10:06.422292Z[0m [32m INFO[0m [2mmsgr::messenger[0m[2m:[0m messenger bound [3mname[0m[2m=[0mmds.0 [3maddr[0m[2m=[0mv1:127.0.0.1:42927/1204271636
+[2m2026-11-29T07:10:06.422605Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/501 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.ur011-ack [3mglobal_id[0m[2m=[0m5101 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-29T07:10:06.422605Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/502 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.ur011-seq [3mglobal_id[0m[2m=[0m5102 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+[2m2026-11-29T07:10:06.422644Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accepted [3mconn[0m[2m=[0m1 [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/503 [3mpeer[0m[2m=[0m"client" [3mname[0m[2m=[0mclient.ur011-cseq [3mglobal_id[0m[2m=[0m5103 [3mtag[0m[2m=[0m"SEQ" [3mcseq[0m[2m=[0m1
+UR-011 [seq-handshake] seq_state after SEQ acked u64::MAX: (18446744073709551615, 0, 0, 0)
+
+thread 'seq_handshake_acked_u64_max_then_one_message' (2553731) panicked at crates/msgr/src/conn.rs:487:17:
+attempt to add with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+[2m2026-11-29T07:10:06.463216Z[0m [32m INFO[0m [2mmsgr::v1[0m[2m:[0m accept: reconnect to existing session [3mpeer_addr[0m[2m=[0mv1:127.0.0.1:0/503 [3mconn[0m[2m=[0m1
+
+thread 'reconnect_with_connect_seq_u32_max' (2553730) panicked at crates/msgr/src/v1.rs:409:30:
+attempt to add with overflow
+UR-011 [ack] seq_state (out_seq, in_seq, unacked, queued) after peer ACK u64::MAX: (18446744073709551615, 0, 0, 0)
+
+thread 'ack_u64_max_on_idle_session_then_one_message' (2553729) panicked at crates/msgr/src/conn.rs:487:17:
+attempt to add with overflow
+
+thread 'seq_handshake_acked_u64_max_then_one_message' (2553731) panicked at crates/msgr/src/lib.rs:328:35:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'seq_handshake_acked_u64_max_then_one_message' (2553731) panicked at crates/msgr/src/lib.rs:297:26:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'seq_handshake_acked_u64_max_then_one_message' (2553731) panicked at crates/msgr/src/lib.rs:277:14:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'seq_handshake_acked_u64_max_then_one_message' (2553731) panicked at crates/msgr/src/lib.rs:253:26:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'seq_handshake_acked_u64_max_then_one_message' (2553731) panicked at crates/msgr/src/conn.rs:194:37:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'seq_handshake_acked_u64_max_then_one_message' (2553731) panicked at crates/msgr/src/conn.rs:250:37:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [seq-handshake] client socket after the server queued one message: Ok(Eof)
+UR-011 [seq-handshake] messenger task panics: ["panicked at crates/msgr/src/conn.rs:487:17: attempt to add with overflow"]
+UR-011 [seq-handshake] Connection::seq_state: PANIC panicked at crates/msgr/src/lib.rs:328:35: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [seq-handshake] Connection::features: PANIC panicked at crates/msgr/src/lib.rs:297:26: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [seq-handshake] Connection::peer_global_id: PANIC panicked at crates/msgr/src/lib.rs:277:14: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [seq-handshake] Connection::peer_addr: PANIC panicked at crates/msgr/src/lib.rs:253:26: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [seq-handshake] Connection::send: PANIC panicked at crates/msgr/src/conn.rs:194:37: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [seq-handshake] Connection::mark_down: PANIC panicked at crates/msgr/src/conn.rs:250:37: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'seq_handshake_acked_u64_max_then_one_message' (2553731) panicked at crates/msgr/tests/ultra_probe_ur_011.rs:301:5:
+UR-011 [seq-handshake]: a peer-chosen sequence value panicked a messenger task under ConnShared::st and poisoned it.
+  task panics: ["panicked at crates/msgr/src/conn.rs:487:17: attempt to add with overflow"]
+  panicking accessors: 6 of 6: ["seq_state", "features", "peer_global_id", "peer_addr", "send", "mark_down"]
+
+thread 'reconnect_with_connect_seq_u32_max' (2553730) panicked at crates/msgr/src/lib.rs:328:35:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'reconnect_with_connect_seq_u32_max' (2553730) panicked at crates/msgr/src/lib.rs:297:26:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'reconnect_with_connect_seq_u32_max' (2553730) panicked at crates/msgr/src/lib.rs:277:14:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'reconnect_with_connect_seq_u32_max' (2553730) panicked at crates/msgr/src/lib.rs:253:26:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'reconnect_with_connect_seq_u32_max' (2553730) panicked at crates/msgr/src/conn.rs:194:37:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'reconnect_with_connect_seq_u32_max' (2553730) panicked at crates/msgr/src/conn.rs:250:37:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [connect_seq] client socket after the server queued one message: connect reply read failed: early eof
+UR-011 [connect_seq] messenger task panics: ["panicked at crates/msgr/src/v1.rs:409:30: attempt to add with overflow"]
+UR-011 [connect_seq] Connection::seq_state: PANIC panicked at crates/msgr/src/lib.rs:328:35: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [connect_seq] Connection::features: PANIC panicked at crates/msgr/src/lib.rs:297:26: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [connect_seq] Connection::peer_global_id: PANIC panicked at crates/msgr/src/lib.rs:277:14: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [connect_seq] Connection::peer_addr: PANIC panicked at crates/msgr/src/lib.rs:253:26: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [connect_seq] Connection::send: PANIC panicked at crates/msgr/src/conn.rs:194:37: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [connect_seq] Connection::mark_down: PANIC panicked at crates/msgr/src/conn.rs:250:37: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'reconnect_with_connect_seq_u32_max' (2553730) panicked at crates/msgr/tests/ultra_probe_ur_011.rs:301:5:
+UR-011 [connect_seq]: a peer-chosen sequence value panicked a messenger task under ConnShared::st and poisoned it.
+  task panics: ["panicked at crates/msgr/src/v1.rs:409:30: attempt to add with overflow"]
+  panicking accessors: 6 of 6: ["seq_state", "features", "peer_global_id", "peer_addr", "send", "mark_down"]
+test seq_handshake_acked_u64_max_then_one_message ... FAILED
+test reconnect_with_connect_seq_u32_max ... FAILED
+
+thread 'ack_u64_max_on_idle_session_then_one_message' (2553729) panicked at crates/msgr/src/lib.rs:328:35:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'ack_u64_max_on_idle_session_then_one_message' (2553729) panicked at crates/msgr/src/lib.rs:297:26:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'ack_u64_max_on_idle_session_then_one_message' (2553729) panicked at crates/msgr/src/lib.rs:277:14:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'ack_u64_max_on_idle_session_then_one_message' (2553729) panicked at crates/msgr/src/lib.rs:253:26:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'ack_u64_max_on_idle_session_then_one_message' (2553729) panicked at crates/msgr/src/conn.rs:194:37:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'ack_u64_max_on_idle_session_then_one_message' (2553729) panicked at crates/msgr/src/conn.rs:250:37:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [ack] client socket after the server queued one message: Ok(Eof)
+UR-011 [ack] messenger task panics: ["panicked at crates/msgr/src/conn.rs:487:17: attempt to add with overflow"]
+UR-011 [ack] Connection::seq_state: PANIC panicked at crates/msgr/src/lib.rs:328:35: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [ack] Connection::features: PANIC panicked at crates/msgr/src/lib.rs:297:26: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [ack] Connection::peer_global_id: PANIC panicked at crates/msgr/src/lib.rs:277:14: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [ack] Connection::peer_addr: PANIC panicked at crates/msgr/src/lib.rs:253:26: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [ack] Connection::send: PANIC panicked at crates/msgr/src/conn.rs:194:37: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+UR-011 [ack] Connection::mark_down: PANIC panicked at crates/msgr/src/conn.rs:250:37: called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+thread 'ack_u64_max_on_idle_session_then_one_message' (2553729) panicked at crates/msgr/tests/ultra_probe_ur_011.rs:301:5:
+UR-011 [ack]: a peer-chosen sequence value panicked a messenger task under ConnShared::st and poisoned it.
+  task panics: ["panicked at crates/msgr/src/conn.rs:487:17: attempt to add with overflow"]
+  panicking accessors: 6 of 6: ["seq_state", "features", "peer_global_id", "peer_addr", "send", "mark_down"]
+test ack_u64_max_on_idle_session_then_one_message ... FAILED
+
+failures:
+
+failures:
+    ack_u64_max_on_idle_session_then_one_message
+    reconnect_with_connect_seq_u32_max
+    seq_handshake_acked_u64_max_then_one_message
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+error: test failed, to rerun pass `-p msgr --test ultra_probe_ur_011`

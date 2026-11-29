@@ -1,0 +1,536 @@
+   Compiling engine v0.1.0 (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 23.07s
+     Running unittests src/lib.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/engine-9c2b2d3166293ef7)
+
+running 79 tests
+test caps::tests::conflict_relation_matches_lock_tables ... ok
+test caps::tests::clean_revoke_from_release ... ok
+test caps::tests::grant_after_revoke_trims_history ... ok
+test caps::tests::engine_invariant_checker_rejects_pending_bits_not_issued ... ok
+test caps::tests::stale_ack_does_not_shrink_pending ... ok
+test caps::tests::modes_and_wanted ... ok
+test caps::tests::force_revoke ... ok
+test caps::tests::read_only_receipt_projection_matches_actual_history_updates ... ok
+test engine::caps_eval::tests::invariant_checker_rejects_conflicting_caps_and_directory_write_caps ... ok
+test caps::tests::cxx_worked_example ... ok
+test engine::client_caps::compat_close_r4_tests::r4_counter_callback_capacity_keeps_later_state_and_uncertain_commit ... ok
+test engine::client_caps::compat_close_r4_tests::r4_failed_cap_application_does_not_flush_after_the_latch ... ok
+test engine::client_caps::compat_close_r4_tests::r4_ordinary_capacity_stops_close_and_release_before_later_state ... ok
+test engine::ownership_r3_tests::r3_noncapacity_failure_keeps_the_existing_cleanup_behavior ... ok
+test engine::client_caps::compat_close_r4_tests::r4_successful_close_keeps_graceful_and_kill_cleanup ... ok
+test engine::ownership_r3_tests::r3_immediate_compatibility_reply_failure_retains_both_owned_inputs ... ok
+test engine::ownership_r3_tests::r3_nonjournaled_finish_failure_retains_the_unacknowledged_request ... ok
+test engine::ownership_r3_tests::r3_callback_capacity_retains_commit_requests_and_remaining_control_cursor ... ok
+test engine::ownership_r3_tests::r3_terminal_batch_failure_retains_all_captures_and_other_clients_input ... ok
+test engine::ownership_r3_tests::r3_terminal_owned_graceful_close_returns_exact_control_and_linear_permit ... ok
+test engine::retry::wake_tests::epoch_overflow_precedes_captured_reply_and_target_pin_release ... ok
+test engine::retry::wake_tests::epoch_overflow_precedes_commit_materialization_and_never_wraps ... ok
+test engine::ownership_r3_tests::r3_terminal_new_kill_close_returns_exact_control_and_preserves_captured_work ... ok
+test engine::retry::wake_tests::epoch_overflow_preserves_new_protected_input_and_linear_permit ... ok
+test engine::retry::wake_tests::epoch_overflow_preserves_invalid_owned_input_and_unused_permit_before_output ... ok
+test engine::retry::wake_tests::identity_only_pass_skips_valid_and_captured_pressure_waiters_in_fifo_order ... ok
+test engine::retry::wake_tests::pressure_resume_and_completion_and_replay_floor_sites_schedule_identity_only_returns ... ok
+test engine::retry::wake_tests::simultaneous_capacity_and_identity_wakes_keep_first_eligible_fifo ... ok
+test engine::retry_charge::tests::distinct_completions_share_one_derived_target_charge ... ok
+test engine::retry_charge::tests::e1x_2_active_range_commit_keeps_one_context_until_callback_materialization ... ok
+test engine::retry_charge::tests::scalar_projection_preserves_existing_xattr_key_capacity ... ok
+test engine::retry_charge::tests::scalar_projection_matches_layout_history_namespace_and_creators ... ok
+test engine::vxattr::tests::layout_fields ... ok
+test engine::tests::max_size_rounding ... ok
+test engine::vxattr::tests::parser_buffer_estimates_use_checked_arithmetic ... ok
+test engine::retry_charge::tests::scalar_projection_matches_remote_rename_promotion_and_retained_directory ... ok
+test engine::vxattr::tests::names ... ok
+test engine::vxattr::tests::numbers_and_bools ... ok
+test filelock::tests::waiting_and_cleanup ... ok
+test errno::tests::linux_values ... ok
+test filelock::tests::getlk_reports_first_conflict ... ok
+test engine::vxattr::tests::formats ... ok
+test engine::vxattr::tests::keys_and_values ... ok
+test filelock::tests::pid_matters_only_for_old_owners ... ok
+test filelock::tests::same_owner_replace_split_and_merge ... ok
+test hash::tests::dispatch_and_frag_helpers ... ok
+test hash::tests::linux_matches_ceph ... ok
+test filelock::tests::shared_locks_coexist_exclusive_conflicts ... ok
+test filelock::tests::unlock_punches_holes ... ok
+test hash::tests::rjenkins_matches_ceph ... ok
+test ino::tests::delegation_never_overlaps_alloc ... ok
+test ino::tests::rank0_starts_at_cxx_range ... ok
+test ino::tests::state_roundtrip ... ok
+test ino::tests::take_splits_ranges ... ok
+test inode::tests::hold_exclusions ... ok
+test ino::tests::leases_are_validated ... ok
+test inode::tests::new_inode_defaults ... ok
+test journal::tests::auto_and_manual_commit ... ok
+test shard::tests::an_incoming_copy_stays_out_of_lookup_until_commit ... ok
+test shard::tests::boundary_copy_and_same_subvolume_commit_keep_the_inode ... ok
+test shard::tests::an_uncommitted_prepare_is_discarded_and_one_commit_finishes_the_move ... ok
+test shard::tests::rstat_lags_by_one_unpublished_delta ... ok
+test session::tests::trimming ... ok
+test types::tests::timestamp_order ... ok
+test shard::tests::a_down_or_full_shard_does_not_journal_the_copy ... ok
+test shard::tests::cache_budget_load_and_a_remote_link_are_per_shard ... ok
+test shard::tests::a_stopped_shard_does_not_stop_another ... ok
+test shard::tests::journaled_move_keeps_the_inode_and_hides_the_uncommitted_copy ... ok
+test shard::tests::budgets_are_independent_and_a_forward_is_one_hop ... ok
+test shard::tests::one_commit_finishes_a_move_the_source_only_prepared ... ok
+test shard::tests::rename_and_link_across_shards_keep_the_inode_number ... ok
+test types::tests::filepath_parse ... ok
+test types::tests::layout_validity ... ok
+test engine::retry_charge::tests::e1x_1_fitting_nested_array_extensions_keep_existing_layout_semantics ... ok
+test engine::vxattr::tests::parser_peak_bounds_nested_containers_strings_duplicates_and_array_growth ... ok
+test engine::retry_charge::tests::e1x_1_composite_layout_and_quota_maps_are_bounded_before_allocation ... ok
+test engine::retry_charge::tests::e1x_1_wide_json_is_rejected_before_projection_or_execution_allocates_a_tree ... ok
+test engine::retry_charge::tests::e1x_1_parser_threshold_accounts_for_coexisting_projection_map_before_parse ... ok
+test engine::vxattr::tests::parser_peak_rejects_wide_map_and_depth_before_any_allocating_parse ... ok
+
+test result: ok. 79 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/editor_probe_ur_059.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/editor_probe_ur_059-299d0c52942f5bcc)
+
+running 1 test
+test ur059_one_unlock_wakes_every_grantable_waiter ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g0_caps.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g0_caps-c38e8a51c5c54751)
+
+running 27 tests
+test closing_session_purges_its_strays ... ok
+test directories_never_get_async_dirop_bits ... ok
+test deferred_reply_does_not_read_a_later_cap_flush ... ok
+test creator_gets_exclusive_caps ... ok
+test directory_fs_revoked_before_namespace_change ... ok
+test exclusive_flush_does_not_restore_the_pre_truncate_size ... FAILED
+test flush_acks_only_after_commit_and_in_order ... ok
+test flushed_fields_follow_cxx_rules ... ok
+test getattr_by_another_client_collects_dirty_size ... ok
+test max_size_grants_after_commit ... ok
+test mix_and_exclusive_transitions_keep_invariants ... ok
+test partial_commit_range_grant_uses_only_durable_image ... ok
+test pending_child_and_ancestor_attributes_do_not_escape ... ok
+test readdir_from_second_client_revokes_dir_fx ... ok
+test recall_hint_for_large_sessions ... ok
+test readers_share_without_revocation ... ok
+test release_with_old_issue_seq_keeps_cap ... ok
+test revocation_ack_progresses_while_another_record_is_pending ... ok
+test second_opener_turns_exclusive_writer_into_sync_io ... ok
+test seqs_increase_and_cap_id_is_stable ... ok
+test session_close_drops_caps_and_unblocks ... ok
+test setattr_waits_for_writer_flush ... ok
+test stale_ack_does_not_complete_revocation ... ok
+test stale_reader_caps_are_revoked_silently ... ok
+test stale_writer_is_evicted_and_size_recovered ... ok
+test wanted_from_stale_issue_seq_only_grows ... ok
+test unlink_of_file_open_elsewhere_keeps_stray_until_release ... ok
+
+failures:
+
+---- exclusive_flush_does_not_restore_the_pre_truncate_size stdout ----
+
+thread 'exclusive_flush_does_not_restore_the_pre_truncate_size' (2623488) panicked at crates/engine/tests/test_g0_caps.rs:1212:5:
+assertion `left == right` failed
+  left: 33
+ right: 21
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    exclusive_flush_does_not_restore_the_pre_truncate_size
+
+test result: FAILED. 26 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test test_g0_caps`
+     Running tests/test_g0_locks.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g0_locks-481896475923cb53)
+
+running 9 tests
+test a_blocking_file_lock_still_allows_a_checkpoint ... ok
+test blocking_wait_is_woken_by_unlock ... ok
+test cap_release_drops_that_clients_locks ... ok
+test conflicts_and_getlk ... ok
+test deadlock_is_detected ... ok
+test interrupted_wait_returns_eintr ... ok
+test upgrade_downgrade_and_owner_identity ... ok
+test shared_waiters_wake_together ... ok
+test session_close_drops_locks_and_wakes_waiters ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g0_misc.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g0_misc-9be39682c6c594a8)
+
+running 7 tests
+test flushsnap_is_acknowledged ... ok
+test directory_nlink_and_size_contract ... ok
+test inode_numbers_run_out_cleanly ... ok
+test mknod_of_a_directory_makes_a_directory ... ok
+test tick_flushes_and_releases ... ok
+test pools_paths_and_dot_names ... ok
+test pjd_time_updates ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g0_posix.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g0_posix-4030d741be417923)
+
+running 27 tests
+test create_excl_and_existing ... ok
+test create_gates ... ok
+test completed_requests_answer_retries ... ok
+test create_in_removed_directory_fails ... ok
+test hard_links ... ok
+test lookupino_parent_name ... ok
+test lookup_positive_and_negative ... ok
+test mkdir_sets_times_counts_and_owner ... ok
+test new_inode_fields_and_initial_xattrs ... ok
+test read_only_and_snapshot_ops ... ok
+test open_flags ... ok
+test mknod_types ... ok
+test rename_directory_rules ... ok
+test requests_without_session_are_dropped ... ok
+test rename_noops ... ok
+test rename_hardlink_name_and_overwrite_primary ... ok
+test root_inode ... ok
+test rename_file_basic_and_over_existing ... ok
+test setattr_times_and_ctime_only ... ok
+test symlink_target_and_size ... ok
+test setgid_directory_inheritance ... ok
+test timestamps_from_client_clock_only_move_dir_mtime_forward ... ok
+test truncate_semantics ... ok
+test setattr_mode_owner_and_kill_bits ... ok
+test unlink_and_rmdir_errors ... ok
+test unlink_primary_moves_primary_to_remaining_link ... ok
+test inode_numbers_never_reused ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g0_readdir.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g0_readdir-37c1e90b54c76f95)
+
+running 7 tests
+test entries_in_another_realm_get_no_caps ... ok
+test byte_budget_and_empty_dirs ... ok
+test paging_survives_concurrent_changes ... ok
+test resume_by_offset_hash ... ok
+test paging_by_last_name ... ok
+test equal_hashes_are_ordered_by_name ... ok
+test full_listing_is_in_hash_order ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/test_g0_stress.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g0_stress-3133303314f5192c)
+
+running 3 tests
+test random_workload_with_stale_sessions ... ok
+test random_workload_auto_commit ... ok
+test random_workload_delayed_commit ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/test_g0_xattrs.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g0_xattrs-d99a4fdf35e4be6b)
+
+running 11 tests
+test file_layouts_only_on_empty_files ... ok
+test getvxattr_names_and_enodata ... ok
+test dir_layouts_set_inherit_remove ... ok
+test quota_push_follows_a_durable_file_count ... ok
+test pins_are_accepted ... ok
+test posix_acls_are_opaque ... ok
+test set_get_remove_with_flags ... ok
+test quotas_open_realms_and_split ... ok
+test xattr_changes_revoke_shared_caps_of_others ... ok
+test size_limit_and_reserved_names ... ok
+test subvolume_flag_and_exdev ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g1_corrections.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g1_corrections-70951152132a727c)
+
+running 12 tests
+test state_1_continuation_rechecks_observed_floor_without_its_own_identity_exemption ... ok
+test state_1_parked_request_rechecks_floor_before_another_execution_attempt ... ok
+test e1x_2_small_limit_counts_preempted_context_before_cloning_another ... ok
+test e1x_3_owned_fitting_watermark_bypasses_nonfitting_front_waiter ... ok
+test state_1_pressure_resume_rejects_retired_input_and_every_acknowledged_record_replays ... ok
+test state_3_exhausted_incarnation_fails_before_insert_from_either_highwater_source ... ok
+test state_1_and_e1x_3_owned_watermark_returns_an_older_invalid_waiter_without_unreplayable_wal ... ok
+test state_4_preserves_positive_results_node_kinds_and_legacy_load_only_histories ... ok
+test state_4_semantic_validation_runs_after_terminal_retirement_on_the_final_candidate ... ok
+test state_2_replayed_terminal_receipt_advances_active_and_receipt_highwater ... ok
+test state_4_checked_restore_and_replay_reject_completion_contradictions_atomically ... ok
+test e1x_2_default_limit_counts_preempted_context_before_cloning_another ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/test_g1_journal.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g1_journal-be5ac0f1be8849f5)
+
+running 8 tests
+test pending_path_errors_wait_for_commit ... ok
+test one_self_contained_record_per_mutation ... ok
+test replayed_engine_answers_retries_from_the_table ... ok
+test root_is_not_visible_before_mkfs_commit ... ok
+test replies_only_after_commit ... ok
+test other_requests_wait_for_uncommitted_changes ... ok
+test restart_replay_then_reconnect_caps_and_locks ... ok
+test replay_rebuilds_the_namespace ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g1_ownership.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g1_ownership-a12ebda0976b571c)
+
+running 1 test
+test r3_compatibility_replay_preserves_another_continuations_reservation_and_own_credit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g1_recovery.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g1_recovery-83e4402ebb2447db)
+
+running 10 tests
+test failure_keeps_marker_output_and_job_permissions_closed ... ok
+test empty_checked_load_requires_both_boundaries_without_tick_or_commit ... ok
+test missing_cleanup_before_structural_finish_never_grants ... ok
+test stale_resume_defers_reissue_until_the_release_marker ... ok
+test malformed_and_stale_inputs_cannot_release_or_replace_the_seal ... ok
+test structural_finish_defers_competitor_grants_and_sequence_changes ... ok
+test range_only_grant_waits_for_release_even_if_cap_mask_does_not_change ... ok
+test zero_survivors_can_complete_retained_work_before_new_stray_purge ... ok
+test marker_waits_for_cleanup_and_release_cursors_without_losing_progress ... ok
+test retained_probe_and_truncate_drain_a_blocked_dirty_control_before_release ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g1_retry_targets.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g1_retry_targets-b0772be3d6a3f6d7)
+
+running 27 tests
+test a_directory_stat_completes_while_a_client_waits_for_a_file_lock ... ok
+test a_file_stat_completes_while_the_writer_waits_for_a_lock ... ok
+test captured_retry_survives_canonical_retirement_and_a_separate_range_commit ... ok
+test checked_state_rejects_missing_targets_and_purge_before_reference_retirement ... ok
+test a_full_completion_count_does_not_block_fitting_byte_only_control_growth ... ok
+test a_waiting_file_lock_does_not_block_another_client ... ok
+test full_count_returns_owned_retry_pressure_but_accepts_a_fitting_watermark ... ok
+test in_flight_setfilelock_stays_owned_when_a_later_request_raises_the_floor ... ok
+test invalid_retry_identities_preserve_inputs_permits_caps_and_watermarks ... ok
+test moved_creator_retry_returns_capless_original_target_error ... ok
+test legacy_histories_load_without_new_target_rules_but_cannot_serve ... ok
+test legacy_clean_export_preserves_every_logical_field_and_cannot_enable_service ... ok
+test read_only_watermark_does_not_retire_canonical_history ... ok
+test owned_pressure_releases_reservations_and_allows_fitting_durable_retirement ... ok
+test range_only_open_records_the_original_target_without_creation ... ok
+test killed_retained_stray_journals_recovery_before_terminal_history_retirement ... ok
+test retained_stray_survives_read_floor_checkpoint_callback_loss_and_second_error_loss ... ok
+test same_tid_wrong_opcode_returns_identity_error_without_mutation ... ok
+test protected_xattr_capacity_failure_is_sticky_and_preserves_control_ownership ... ok
+test zero_counter_retry_preserves_creator_identity_before_releases ... ok
+test existing_create_and_open_complete_each_actual_mutation_exactly_once ... ok
+test every_creator_reconstructs_requested_identity_or_capless_original_metadata ... ok
+test wire_replay_uses_the_recorded_result_and_never_reconstructs_a_trace ... ok
+test fixed_transient_allowance_is_independent_of_base_and_guarded_job_retirement ... ok
+test owned_release_cursor_returns_its_unexecuted_suffix_on_terminal_capacity ... ok
+test default_completion_limit_keeps_the_extra_slot_transient_until_watermark_commit ... ok
+test default_byte_boundary_fails_protected_control_without_using_a_held_watermark ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/test_g1_retry_wakes.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g1_retry_wakes-fe564dabf26d4704)
+
+running 11 tests
+test canonical_retirement_referenced_metadata_shrink_and_terminal_commit_publish_release ... ok
+test protected_revocation_observes_nonzero_continuation_reservation_without_other_waiters ... ok
+test captured_transfer_is_not_release_but_terminal_drop_and_immediate_reply_are ... ok
+test nonjournaled_ordinary_completion_releases_its_admitted_reservation ... ok
+test owned_identity_return_releases_reservation_with_no_permit_or_pressure_queue ... ok
+test zero_instance_baseline_getter_and_checkpoint_export_do_not_create_credit ... ok
+test captured_range_transaction_transfers_until_materialization_and_duplicate_callback_is_not_release ... ok
+test read_only_pressure_invalidation_returns_without_permit_and_changes_no_durable_or_cap_state ... ok
+test rejected_preflight_permits_ticks_read_only_floor_busy_and_getters_do_not_supply_credit ... ok
+test bounded_external_consumer_attempts_each_waiter_once_per_observed_epoch ... ok
+test empty_revalidation_epoch_distinguishes_release_without_another_pressure_waiter ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/test_g2_durability.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g2_durability-33468b7c3837df33)
+
+running 21 tests
+test asynchronous_failure_discards_pending_reply_and_data_work ... ok
+test auto_commit_still_stops_at_each_record_boundary ... ok
+test failure_after_mutation_is_terminal_and_late_commit_is_silent ... ok
+test cap_ack_resumes_parked_request_without_hidden_submission ... ok
+test malformed_restore_and_replay_are_atomic ... ok
+test close_is_one_record_per_permit_and_terminal_receipt_survives_restart ... ok
+test cleanup_wal_receipt_replays_without_resurrecting_old_incarnation ... ok
+test checkpoint_then_unlink_replay_preserves_path_and_stable_identity ... ok
+test lost_writer_range_and_job_survive_crash_until_completion_commit ... ok
+test permit_precedes_mutation_and_completion_never_submits ... ok
+test nonempty_subvolume_adoption_keeps_the_same_inodes ... ok
+test materialized_checkpoint_survives_all_history_removal ... ok
+test reconnect_chunk_validates_all_then_replaces_authenticated_locks ... ok
+test purge_intent_retains_all_pools_after_inode_retirement ... ok
+test recovery_recalls_remaining_writer_and_accepts_its_dirty_ack ... ok
+test release_cursor_never_submits_two_records_from_one_permit ... ok
+test undersized_permit_fails_closed_and_invalid_prefix_fences ... ok
+test truncate_output_uses_its_own_durable_image ... ok
+test rename_over_target_wal_retains_binary_authorization_path ... ok
+test stale_probe_result_cannot_retire_or_change_metadata ... ok
+test production_readdir_limits_child_materialization_per_step ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/test_g2_regressions.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g2_regressions-39ea1ed27658f54f)
+
+running 22 tests
+test allocator_provenance_accepts_split_retirement_and_new_reservations ... ok
+test closed_writer_recovery_to_purge_replays_atomically ... ok
+test completed_gather_schedules_unclaimed_strays_but_preserves_reconnected_ones ... ok
+test checkpoint_only_cleanup_records_recovery_before_its_receipt ... ok
+test linked_primary_chain_must_reach_root_in_restore_and_replay ... ok
+test newer_live_incarnation_preserves_ranges_across_restore_and_replay ... ok
+test gather_discovers_range_free_strays_and_replays_purge_before_callback ... ok
+test last_resumed_release_item_wakes_a_directory_reader ... FAILED
+test replay_rejects_bare_recovery_retirement_without_state_change ... ok
+test primary_cycles_are_rejected_and_hardlink_promotion_stays_valid ... ok
+test replay_rejects_delegation_owner_transfer_without_mutation ... ok
+test replay_rejects_cleanup_receipt_without_a_durable_writer_decision ... ok
+test replacement_recovery_intent_preserves_closed_writer_coverage ... ok
+test replay_rejects_delegation_of_a_retired_inode_without_mutation ... ok
+test restore_rejects_abandoned_closed_or_orphan_writer_range ... ok
+test replay_rejects_remote_only_primary_replacement_transactionally ... ok
+test restore_rejects_remote_only_linked_files_and_directories ... ok
+test resumed_pure_ack_preserves_the_immediate_admission_wakeup ... ok
+test resumed_unlock_wakes_its_parked_lock_request ... ok
+test restored_missing_writer_cleanup_preserves_a_remaining_live_writer ... ok
+test terminal_cleanup_retires_eviction_suppression_for_client_reuse ... ok
+test restored_stray_waits_for_truncate_before_replacing_recovery_with_purge ... ok
+
+failures:
+
+---- last_resumed_release_item_wakes_a_directory_reader stdout ----
+
+thread 'last_resumed_release_item_wakes_a_directory_reader' (2623687) panicked at crates/engine/tests/test_g2_regressions.rs:239:9:
+assertion `left == right` failed
+  left: Idle
+ right: NeedsAdmission
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    last_resumed_release_item_wakes_a_directory_reader
+
+test result: FAILED. 21 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test test_g2_regressions`
+     Running tests/test_g4_subvolume.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g4_subvolume-0c0f46b351d06473)
+
+running 5 tests
+test a_cleared_child_id_blocks_adopting_the_parent ... ok
+test an_unlinked_file_keeps_its_auth_path ... ok
+test the_mds_answers_success_when_the_client_must_apply_edquot ... ok
+test a_remote_link_is_not_stamped_by_adoption ... ok
+test quota_far_from_the_limit_does_not_push_and_clearing_pushes_once ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/test_g4_volumes.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/test_g4_volumes-4afeb2e15c97832c)
+
+running 1 test
+test volumes_can_mark_rename_and_refuse_a_nonempty_subvolume ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ultra_probe_ur_003.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/ultra_probe_ur_003-23573b00dadfaeed)
+
+running 4 tests
+test ur003_control_fx_extend_to_another_size_is_applied ... ok
+test ur003_o_trunc_open_then_fx_extend_is_acked_but_not_applied ... ok
+test ur003_setattr_shrink_then_fx_extend_is_acked_but_not_applied ... ok
+test ur003_step_path_fx_extend_after_completed_truncate_is_acked_but_not_applied ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ultra_probe_ur_004.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/ultra_probe_ur_004-3744289442fe7f34)
+
+running 3 tests
+test ur004_control_small_reconnect_cap_id_round_trips ... ok
+test ur004_second_new_cap_after_near_max_reconnect_does_not_panic ... ok
+test ur004_near_max_reconnect_cap_id_keeps_next_checkpoint_loadable ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ultra_probe_ur_019.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/ultra_probe_ur_019-dfd44fc323b020ad)
+
+running 4 tests
+test ur019_control_close_with_live_locked_inode_finishes ... ok
+test ur019_control_cap_holder_close_after_unlink_finishes ... ok
+test ur019_evict_after_purge_finishes ... ok
+test ur019_request_close_after_purge_finishes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ultra_probe_ur_021.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/ultra_probe_ur_021-1947cd86c6b0ee06)
+
+running 6 tests
+test control_chmod_waits_for_the_flush_of_an_ax_holder_without_a_lock_wait ... ok
+test control_stat_waits_for_the_flush_of_a_writer_without_a_lock_wait ... ok
+test control_truncate_waits_for_the_flush_of_a_writer_without_a_lock_wait ... ok
+test ur021_chmod_waits_for_the_flush_of_an_ax_holder_parked_in_setfilelock ... ok
+test ur021_stat_waits_for_the_flush_of_a_writer_parked_in_setfilelock ... ok
+test ur021_truncate_waits_for_the_flush_of_a_writer_parked_in_setfilelock ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ultra_probe_ur_022.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/ultra_probe_ur_022-73eb257138473266)
+
+running 5 tests
+test ur022_engine_boundary_start1_length_max_is_accepted ... FAILED
+test ur022_engine_control_valid_chunk_installs_cap_and_lock ... ok
+test ur022_engine_reconnect_rejects_a_lock_that_setfilelock_granted ... ok
+test ur022_engine_cap_on_unknown_inode_rejects_the_whole_chunk ... FAILED
+test ur022_engine_unknown_realm_rejects_the_whole_chunk ... FAILED
+
+failures:
+
+---- ur022_engine_boundary_start1_length_max_is_accepted stdout ----
+UR-022 engine boundary: start 1 -> Ok(ReconnectProgress { complete: false, realm_traces: [] }); start 2 -> Ok(ReconnectProgress { complete: false, realm_traces: [] })
+
+thread 'ur022_engine_boundary_start1_length_max_is_accepted' (2623735) panicked at crates/engine/tests/ultra_probe_ur_022.rs:242:5:
+start 2: Ok(ReconnectProgress { complete: false, realm_traces: [] })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- ur022_engine_cap_on_unknown_inode_rejects_the_whole_chunk stdout ----
+UR-022 engine unknown-inode cap: Err(Invalid("reconnect inode/realm")); valid cap installed: false
+
+thread 'ur022_engine_cap_on_unknown_inode_rejects_the_whole_chunk' (2623736) panicked at crates/engine/tests/ultra_probe_ur_022.rs:111:5:
+C++ skips a cap on an unknown inode (Server.cc:1753); got Err(Invalid("reconnect inode/realm"))
+
+---- ur022_engine_unknown_realm_rejects_the_whole_chunk stdout ----
+UR-022 engine unknown realm: Err(Invalid("reconnect realm")); valid cap installed: false
+
+thread 'ur022_engine_unknown_realm_rejects_the_whole_chunk' (2623739) panicked at crates/engine/tests/ultra_probe_ur_022.rs:133:5:
+C++ records an unknown realm (Server.cc:1705-1722); got Err(Invalid("reconnect realm"))
+
+
+failures:
+    ur022_engine_boundary_start1_length_max_is_accepted
+    ur022_engine_cap_on_unknown_inode_rejects_the_whole_chunk
+    ur022_engine_unknown_realm_rejects_the_whole_chunk
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_022`
+     Running tests/ultra_probe_ur_023.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/fix-target/debug/deps/ultra_probe_ur_023-c50db7eff60db427)
+
+running 3 tests
+test ur023_change_attr_max_flush_then_mkdir_in_root_does_not_panic ... ok
+test ur023_xattr_version_max_flush_then_setxattr_on_root_does_not_panic ... ok
+test ur023_change_attr_max_survives_restart_then_mkdir_in_root_does_not_panic ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests engine
+
+running 1 test
+test crates/engine/src/lib.rs - (line 216) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 1.19s; merged doctests compilation took 1.19s
+error: 3 targets failed:
+    `-p engine --test test_g0_caps`
+    `-p engine --test test_g2_regressions`
+    `-p engine --test ultra_probe_ur_022`

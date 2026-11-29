@@ -1,0 +1,43 @@
+   Compiling rmds v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-022/crates/mds)
+    Finished `test` profile [optimized + debuginfo] target(s) in 7.87s
+     Running unittests src/main.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-3/debug/deps/ceph_rmds-3530e788758787eb)
+
+running 4 tests
+test server::runtime::tests::ultra_probe_ur_022::ur022_cap_on_unknown_inode_stops_every_successor ... UR-022 unknown-inode cap: successor 1: Outcome { fatal: Some("invalid reconnect chunk; no chunk installed"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+UR-022 unknown-inode cap: successor 2: Outcome { fatal: Some("invalid reconnect chunk; no chunk installed"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+UR-022 unknown-inode cap: successor 3: Outcome { fatal: Some("invalid reconnect chunk; no chunk installed"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+
+thread 'server::runtime::tests::ultra_probe_ur_022::ur022_cap_on_unknown_inode_stops_every_successor' (2507060) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_022.rs:220:9:
+UR-022 unknown-inode cap: successor 1 of 3: one invalid reconnect element must not stop the rank; outcome Outcome { fatal: Some("invalid reconnect chunk; no chunk installed"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test server::runtime::tests::ultra_probe_ur_022::ur022_control_valid_chunk_completes_in_every_successor ... UR-022 control: successor 1: Outcome { fatal: None, engine_failure: None, valid_cap_installed: true, fcntl_locks: 1, gather_len: 0, writes_after_attach: [] }
+UR-022 control: successor 2: Outcome { fatal: None, engine_failure: None, valid_cap_installed: true, fcntl_locks: 1, gather_len: 0, writes_after_attach: [] }
+UR-022 control: successor 3: Outcome { fatal: None, engine_failure: None, valid_cap_installed: true, fcntl_locks: 1, gather_len: 0, writes_after_attach: [] }
+ok
+test server::runtime::tests::ultra_probe_ur_022::ur022_lock_granted_by_setfilelock_stops_every_successor ... UR-022 granted lock: SETFILELOCK result 0 held [FileLock { start: 200, length: 18446744073709551516, client: 42, owner: 9223372036854775885, pid: 0, ltype: 2 }]
+UR-022 granted lock: successor 1: Outcome { fatal: Some("invalid reconnect chunk; no chunk installed"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+UR-022 granted lock: successor 2: Outcome { fatal: Some("invalid reconnect chunk; no chunk installed"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+UR-022 granted lock: successor 3: Outcome { fatal: Some("invalid reconnect chunk; no chunk installed"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+
+thread 'server::runtime::tests::ultra_probe_ur_022::ur022_lock_granted_by_setfilelock_stops_every_successor' (2507062) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_022.rs:220:9:
+UR-022 granted lock: successor 1 of 3: one invalid reconnect element must not stop the rank; outcome Outcome { fatal: Some("invalid reconnect chunk; no chunk installed"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+FAILED
+test server::runtime::tests::ultra_probe_ur_022::ur022_unknown_realm_stops_every_successor ... UR-022 unknown realm: successor 1: Outcome { fatal: Some("missing authoritative reported realm"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+UR-022 unknown realm: successor 2: Outcome { fatal: Some("missing authoritative reported realm"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+UR-022 unknown realm: successor 3: Outcome { fatal: Some("missing authoritative reported realm"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+
+thread 'server::runtime::tests::ultra_probe_ur_022::ur022_unknown_realm_stops_every_successor' (2507063) panicked at crates/mds/src/server/runtime/tests/ultra_probe_ur_022.rs:220:9:
+UR-022 unknown realm: successor 1 of 3: one invalid reconnect element must not stop the rank; outcome Outcome { fatal: Some("missing authoritative reported realm"), engine_failure: Some(Corrupt), valid_cap_installed: false, fcntl_locks: 0, gather_len: 1, writes_after_attach: [] }
+FAILED
+
+failures:
+
+failures:
+    server::runtime::tests::ultra_probe_ur_022::ur022_cap_on_unknown_inode_stops_every_successor
+    server::runtime::tests::ultra_probe_ur_022::ur022_lock_granted_by_setfilelock_stops_every_successor
+    server::runtime::tests::ultra_probe_ur_022::ur022_unknown_realm_stops_every_successor
+
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p rmds --bin ceph-rmds`

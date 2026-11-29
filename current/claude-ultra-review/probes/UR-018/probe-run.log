@@ -1,0 +1,39 @@
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-018/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 8.06s
+     Running tests/ultra_probe_ur_018.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-0/debug/deps/ultra_probe_ur_018-f1f564213e180049)
+
+running 2 tests
+test ur018_ineligible_recover_size_job_still_parks_unrelated_requests ... ineligible job 1 on /a, pending_jobs()=0: C3 GETATTR /b: admitted, NO reply, state=WaitingInput; blocker "c4103:257:recover:1"
+after C2 ack: pending_jobs()=1, C3 GETATTR /b reply=None
+after LifecycleCompleted: C3 GETATTR /b reply=Some(0)
+
+thread 'ur018_ineligible_recover_size_job_still_parks_unrelated_requests' (2472055) panicked at crates/engine/tests/ultra_probe_ur_018.rs:349:5:
+UR-018: GETATTR on unrelated /b parked behind an ineligible RecoverSize job on /a (admitted, NO reply, state=WaitingInput; the daemon had no probe to run)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ur018_pending_recover_size_on_a_must_not_park_requests_on_unrelated_inodes ... kill=false: /a is ino 0x10000000000; eligible RecoverSize jobs on inodes []
+kill=false: C2 GETATTR /b (ino 0x10000000001) before completion: admitted, reply result=0, state=Idle
+kill=false: parked_blocker_summary after GETATTR: ""
+kill=false: C3 MKDIR /d/e (parent ino 0x10000000002) before completion: admitted, reply result=0, state=Idle
+kill=true: /a is ino 0x10000000000; eligible RecoverSize jobs on inodes [10000000000]
+kill=true: C2 GETATTR /b (ino 0x10000000001) before completion: admitted, NO reply, state=WaitingInput
+kill=true: parked_blocker_summary after GETATTR: "c4102:257:recover:1"
+kill=true: C3 MKDIR /d/e (parent ino 0x10000000002) before completion: refused: StepError::Busy
+kill=true: after LifecycleCompleted committed: C2 GETATTR /b reply=Some(0), jobs left=0
+kill=true: C3 MKDIR /d/e resent after completion: admitted, reply result=0, state=Idle
+
+thread 'ur018_pending_recover_size_on_a_must_not_park_requests_on_unrelated_inodes' (2472056) panicked at crates/engine/tests/ultra_probe_ur_018.rs:251:5:
+UR-018: a RecoverSize job on /a blocked requests on other inodes:
+kill=true: GETATTR on unrelated /b got no reply while RecoverSize for /a is pending (admitted, NO reply, state=WaitingInput; blocker "c4102:257:recover:1")
+kill=true: MKDIR /d/e got no reply while RecoverSize for /a is pending (refused: StepError::Busy)
+FAILED
+
+failures:
+
+failures:
+    ur018_ineligible_recover_size_job_still_parks_unrelated_requests
+    ur018_pending_recover_size_on_a_must_not_park_requests_on_unrelated_inodes
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_018`

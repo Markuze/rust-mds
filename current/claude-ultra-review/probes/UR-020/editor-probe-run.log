@@ -1,0 +1,16 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 12.69s
+     Running tests/ur020_measure.rs (/tmp/claude-1000/-mnt-workspace-rust-mds/54c39609-a828-487d-a814-b1486eefc5a9/scratchpad/ur020-target/debug/deps/ur020_measure-4c68b8e179417621)
+
+running 1 test
+UR-020 close: files=1000 C1 caps=1000 steps=1001 records=1 elapsed=40.376656ms per_step=40.336µs other GETATTR during drain Busy=Some(true)
+UR-020 release: files=1000 items=170 steps=170 records=0 elapsed=6.880572ms per_step=40.473µs other GETATTR during drain Busy=Some(true)
+UR-020 close: files=4000 C1 caps=4000 steps=4001 records=1 elapsed=653.088837ms per_step=163.231µs other GETATTR during drain Busy=Some(true)
+UR-020 release: files=4000 items=170 steps=170 records=0 elapsed=27.681262ms per_step=162.83µs other GETATTR during drain Busy=Some(true)
+UR-020 close: files=16000 C1 caps=16000 steps=16001 records=1 elapsed=14.086007719s per_step=880.32µs other GETATTR during drain Busy=Some(true)
+UR-020 release: files=16000 items=170 steps=170 records=0 elapsed=155.468083ms per_step=914.518µs other GETATTR during drain Busy=Some(true)
+test ur020_close_and_release_step_counts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.40s
+
+
+[exited with code 0]

@@ -1,0 +1,140 @@
+    Blocking waiting for file lock on build directory
+   Compiling engine v0.1.0 (/mnt/workspace/rust-mds/target-claude-ultra-review/probes/UR-005/crates/engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 40.89s
+     Running tests/ultra_probe_ur_005.rs (/mnt/workspace/rust-mds/target-claude-ultra-review/cargo-probe-0/debug/deps/ultra_probe_ur_005-dffaff621c87fb30)
+
+running 5 tests
+test ur005_control_setattr_size_on_regular_file ... UR-005 control file size=1 old_size=0: Outcome {
+    reply: Ok(
+        1,
+    ),
+    records: [
+        "seq 3 Setattr: inodes [(1, 16384, 0), (1099511627776, 32768, 1)], intents []",
+    ],
+    live_size: 1,
+    restore: Ok(
+        (),
+    ),
+    replay: Ok(
+        (),
+    ),
+}
+UR-005 control file size=0 old_size=1: Outcome {
+    reply: Ok(
+        0,
+    ),
+    records: [
+        "seq 3 Setattr: inodes [(1, 16384, 0), (1099511627776, 32768, 0)], intents [Truncate { layout: FileLayout { stripe_unit: 4194304, stripe_count: 1, object_size: 4194304, pool_id: 2, pool_ns: \"\" }, from: 1, size: 0, truncate_seq: 2 }]",
+    ],
+    live_size: 0,
+    restore: Ok(
+        (),
+    ),
+    replay: Ok(
+        (),
+    ),
+}
+ok
+test ur005_setattr_size_grow_on_directory ... UR-005 grow /d size=1 old_size=0: Outcome {
+    reply: Ok(
+        1,
+    ),
+    records: [
+        "seq 3 Setattr: inodes [(1, 16384, 0), (1099511627776, 16384, 1)], intents []",
+    ],
+    live_size: 1,
+    restore: Err(
+        Invalid(
+            "directory fields",
+        ),
+    ),
+    replay: Err(
+        Invalid(
+            "directory fields",
+        ),
+    ),
+}
+
+thread 'ur005_setattr_size_grow_on_directory' (2500894) panicked at crates/engine/tests/ultra_probe_ur_005.rs:92:5:
+UR-005 grow /d size=1 old_size=0: Engine::restore rejects the checkpoint of the committed state: Err(Invalid("directory fields"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ur005_setattr_size_grow_on_root ... UR-005 grow / size=1 old_size=0: Outcome {
+    reply: Ok(
+        1,
+    ),
+    records: [
+        "seq 2 Setattr: inodes [(1, 16384, 1)], intents []",
+    ],
+    live_size: 1,
+    restore: Err(
+        Invalid(
+            "directory fields",
+        ),
+    ),
+    replay: Err(
+        Invalid(
+            "directory fields",
+        ),
+    ),
+}
+
+thread 'ur005_setattr_size_grow_on_root' (2500895) panicked at crates/engine/tests/ultra_probe_ur_005.rs:92:5:
+UR-005 grow / size=1 old_size=0: Engine::restore rejects the checkpoint of the committed state: Err(Invalid("directory fields"))
+FAILED
+test ur005_setattr_size_shrink_on_directory ... UR-005 shrink /d size=0 old_size=1: Outcome {
+    reply: Ok(
+        0,
+    ),
+    records: [
+        "seq 3 Setattr: inodes [(1, 16384, 0), (1099511627776, 16384, 0)], intents [Truncate { layout: FileLayout { stripe_unit: 0, stripe_count: 0, object_size: 0, pool_id: -1, pool_ns: \"\" }, from: 1, size: 0, truncate_seq: 2 }]",
+    ],
+    live_size: 0,
+    restore: Err(
+        Invalid(
+            "truncate job",
+        ),
+    ),
+    replay: Err(
+        Invalid(
+            "truncate job",
+        ),
+    ),
+}
+
+thread 'ur005_setattr_size_shrink_on_directory' (2500896) panicked at crates/engine/tests/ultra_probe_ur_005.rs:92:5:
+UR-005 shrink /d size=0 old_size=1: Engine::restore rejects the checkpoint of the committed state: Err(Invalid("truncate job"))
+FAILED
+test ur005_setattr_size_shrink_on_root ... UR-005 shrink / size=0 old_size=1: Outcome {
+    reply: Ok(
+        0,
+    ),
+    records: [
+        "seq 2 Setattr: inodes [(1, 16384, 0)], intents [Truncate { layout: FileLayout { stripe_unit: 4194304, stripe_count: 1, object_size: 4194304, pool_id: 2, pool_ns: \"\" }, from: 1, size: 0, truncate_seq: 1 }]",
+    ],
+    live_size: 0,
+    restore: Ok(
+        (),
+    ),
+    replay: Ok(
+        (),
+    ),
+}
+
+thread 'ur005_setattr_size_shrink_on_root' (2500897) panicked at crates/engine/tests/ultra_probe_ur_005.rs:102:5:
+assertion `left == right` failed: UR-005 shrink / size=0 old_size=1: SETATTR SIZE on a directory must fail with EISDIR
+  left: Ok(0)
+ right: Err(EISDIR)
+FAILED
+
+failures:
+
+failures:
+    ur005_setattr_size_grow_on_directory
+    ur005_setattr_size_grow_on_root
+    ur005_setattr_size_shrink_on_directory
+    ur005_setattr_size_shrink_on_root
+
+test result: FAILED. 1 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p engine --test ultra_probe_ur_005`
