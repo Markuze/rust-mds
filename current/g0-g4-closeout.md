@@ -1,9 +1,9 @@
 # g0-g4-closeout
 
 Task: Close workplan gates G0 through G4 on filesystem `a` with the current tree and `target-g4` daemon.
-Status: **Closed through G4.** G5 is not started. G3 follow-ups stay in `current/g3-follow-up.md` and do not reopen the application pass.
+Status: **Closed through G4.** G5 proof gate closed 2026-11-16 (`current/g5-concurrency.md`). G3 follow-ups stay in `current/g3-follow-up.md` and do not reopen the application pass.
 Context: Cluster data `/var/tmp/rust-mds-local`, fscid `1`, `rmds.wal.0.0` only. No newfs, no osd/mon/mgr stop.
-Next: G5 only after an explicit assignment. Do not create `rmds.wal.1.0`.
+Next: G6 only after explicit assignment. Do not create `rmds.wal.1.0` on filesystem `a`.
 
 ## Source
 
@@ -16,7 +16,7 @@ Next: G5 only after an explicit assignment. Do not create `rmds.wal.1.0`.
 | `full_g3_qualified` | Same-tid reply loss, FLUSH_ACK loss, cold standby, reconnect timing | `current/g3-follow-up.md` |
 | G3 wire/fault/provider P1–P3 r2 | October independent reviews; not part of fs `a` closeout | `current/sol-orchestration.md`, frozen ledgers |
 | E1 promotion, D5 nonempty finalization, live upgrade | Isolated E1 scope; no promotion assigned | `HANDOVER.md`, `current/sol-handover.md` |
-| `MetadataTxn`, hierarchical locks, hot-dir overlap | G5 gate | `design/transactions.md`, `design/workplan.md` G5 |
+| `MetadataTxn`, hierarchical locks, hot-dir overlap | G5 gate passed 2026-11-16 | `current/g5-concurrency.md`, `engine::concurrent` |
 | Multi-stream WAL, per-shard daemon actors, `rmds.wal.N.0` | After G5; G6 for multi-rank | `design/store.md` §6–7 |
 | msgr2 client/server | M0b | `design/workplan.md` M0b |
 | Ganesha / mgr/nfs mount gates | Removed from active G4 plans | `current/g3-follow-up.md` |

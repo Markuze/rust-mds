@@ -136,6 +136,7 @@ impl Fixture {
             1,
             16,
             Duration::from_secs(30),
+            false,
         )
         .unwrap();
         let mut fixture = Self {
@@ -185,6 +186,13 @@ impl Fixture {
                 self.events.push("Commit");
                 EventKind::Committed(seq)
             }
+            CommandKind::AppendBatch { first, bodies } => {
+                for body in &bodies {
+                    store::record::decode_record(body).unwrap();
+                }
+                self.events.push("Commit");
+                EventKind::Committed(first + bodies.len() as u64 - 1)
+            }
             CommandKind::Closing(key) => {
                 self.events.push("Closing");
                 EventKind::Closing(key)
@@ -200,6 +208,7 @@ impl Fixture {
                 manifest_name: "fixture2".into(),
                 manifest_checksum: 0,
             }),
+            CommandKind::Flush => unreachable!("image-format fixture"),
         };
         self.server
             .on_storage_event(&mut self.sessions, command.owner, command.operation, event);
@@ -334,6 +343,7 @@ impl Fixture {
             1,
             16,
             Duration::from_secs(30),
+            false,
         )
         .unwrap();
         self.sessions = SessionMap::default();
@@ -998,4 +1008,52 @@ fn g2_r4_busy_cap_does_not_hide_queued_lifecycle_completion() {
     assert!(f.server.runtime.as_ref().unwrap().control.is_empty());
     assert!(!f.server.has_work());
     assert_eq!(f.server.engine.inode(ino).unwrap().size, 1234);
+}
+
+/// A pipelined journal keeps uncommitted records while new requests arrive.
+/// A wanted checkpoint must stop that admission so the engine drains;
+/// otherwise the WAL fills and admission pauses for good.
+#[test]
+fn pipelined_admission_drains_for_a_wanted_checkpoint() {
+    let mut f = Fixture::unready_config(EngineConfig {
+        journal_pipeline_depth: 64,
+        ..EngineConfig::default()
+    });
+    assert!(!f.server.try_finish_recovery(&mut f.sessions));
+    f.drain();
+    assert!(f.server.try_finish_recovery(&mut f.sessions));
+    f.server.pause_data_work(false);
+    let peer = Peer::new(1);
+    f.open(1, &peer);
+    let mut tid = 0;
+    let mut checkpointed = false;
+    for round in 0..256 {
+        for _ in 0..2 {
+            tid += 1;
+            let mut request = proto::MClientRequest::new(tid, MdsOp::CREATE);
+            request.path = WireFilePath::new(1, format!("f{tid}"));
+            request.head.args = proto::request::OpenArgs {
+                flags: proto::open_flags::CREAT | proto::open_flags::RDWR,
+                mode: 0o644,
+                pool: 2,
+                ..Default::default()
+            }
+            .to_args();
+            f.send(1, &peer, request);
+        }
+        if round == 8 {
+            f.server.request_checkpoint();
+        }
+        f.server.pump(&mut f.sessions, 32);
+        if let Ok(command) = f.commands.try_recv() {
+            checkpointed = matches!(command.kind, CommandKind::Checkpoint(_));
+            f.complete(command);
+            if checkpointed {
+                break;
+            }
+        }
+    }
+    assert!(checkpointed, "the checkpoint never found a drained engine");
+    f.drain();
+    assert!(!f.server.has_work());
 }

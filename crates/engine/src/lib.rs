@@ -249,16 +249,19 @@
 //! deviations from the C++.
 
 pub mod caps;
+pub mod concurrent;
 pub mod consts;
 pub mod durability;
 pub mod effects;
 mod engine;
 pub mod errno;
 pub mod filelock;
+pub mod g5_serve;
 pub mod hash;
 pub mod ino;
 pub mod inode;
 pub mod journal;
+pub mod metadata_txn;
 pub mod request;
 pub mod session;
 pub mod shard;
@@ -269,5 +272,6 @@ pub use effects::*;
 pub use engine::{Engine, EngineConfig};
 pub use errno::Errno;
 pub use journal::{Journal, JournalError, JournalEvent, JournalRecord, JournalSeq, MemJournal};
+pub use metadata_txn::MetadataTxnMode;
 pub use request::*;
 pub use types::*;

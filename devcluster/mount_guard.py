@@ -5,7 +5,9 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
+import time
 import uuid
 
 
@@ -267,6 +269,85 @@ def _pid_in_mount_namespace(namespace):
     return None
 
 
+def _ceph_fuse_argv0(parts):
+    if not parts or not parts[0]:
+        return None
+    return os.path.basename(parts[0].decode(errors="replace"))
+
+
+def _kill_ceph_fuse(conf_hint=None):
+    """Stop ceph-fuse clients for this trial cluster. Other fuse clients stay up."""
+    for proc in Path("/proc").iterdir():
+        if not proc.name.isdecimal():
+            continue
+        try:
+            parts = (proc / "cmdline").read_bytes().split(b"\x00")
+            if _ceph_fuse_argv0(parts) != "ceph-fuse":
+                continue
+            cmd = b" ".join(p for p in parts if p).decode(errors="replace")
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            continue
+        if conf_hint and conf_hint not in cmd:
+            continue
+        try:
+            os.kill(int(proc.name), signal.SIGTERM)
+        except ProcessLookupError:
+            continue
+    time.sleep(0.3)
+    for proc in Path("/proc").iterdir():
+        if not proc.name.isdecimal():
+            continue
+        try:
+            parts = (proc / "cmdline").read_bytes().split(b"\x00")
+            if _ceph_fuse_argv0(parts) != "ceph-fuse":
+                continue
+            cmd = b" ".join(p for p in parts if p).decode(errors="replace")
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            continue
+        if conf_hint and conf_hint not in cmd:
+            continue
+        try:
+            os.kill(int(proc.name), signal.SIGKILL)
+        except ProcessLookupError:
+            continue
+
+
+def sweep_mount_copies(path, fstype=None, conf_hint=None, rounds=25):
+    """Lazy-unmount every copy of ``path`` visible in any mount namespace."""
+    path = str(canonical(path))
+    path_norm = os.path.normpath(path)
+    _kill_ceph_fuse(conf_hint)
+    mine = os.readlink("/proc/self/ns/mnt")
+    for _ in range(rounds):
+        rows = [
+            row for row in all_ceph_mounts()
+            if os.path.normpath(row["target"]) == path_norm
+            and (fstype is None or row["fstype"] == fstype)
+        ]
+        if not rows:
+            return
+        for row in rows:
+            if row["namespace"] == mine:
+                subprocess.run(["umount", "-l", path], check=False, timeout=10)
+            else:
+                pid = _pid_in_mount_namespace(row["namespace"])
+                if pid is None:
+                    continue
+                subprocess.run(
+                    ["nsenter", "-t", str(pid), "-m", "--", "umount", "-l", path],
+                    check=False,
+                    timeout=10,
+                )
+        time.sleep(0.15)
+    leftover = [
+        row for row in all_ceph_mounts()
+        if os.path.normpath(row["target"]) == path_norm
+        and (fstype is None or row["fstype"] == fstype)
+    ]
+    if leftover:
+        raise MountIdentityError(f"mount remains after sweep: {leftover}")
+
+
 def isolate_mount(path):
     """Keep this mount out of every other mount namespace.
 
@@ -314,9 +395,11 @@ def external_path(mount, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("canonical", "unmounted", "capture", "same", "isolate"))
+    parser.add_argument("mode", choices=("canonical", "unmounted", "capture", "same", "isolate", "sweep"))
     parser.add_argument("path")
     parser.add_argument("--identity", type=Path)
+    parser.add_argument("--fstype", default=None)
+    parser.add_argument("--conf-hint", default=None)
     args = parser.parse_args()
     if args.mode == "canonical":
         print(canonical(args.path))
@@ -327,6 +410,8 @@ def main():
     elif args.mode == "isolate":
         isolate_mount(args.path)
         print(json.dumps(capture_mount_identity(canonical(args.path))))
+    elif args.mode == "sweep":
+        sweep_mount_copies(args.path, fstype=args.fstype, conf_hint=args.conf_hint)
     else:
         if args.identity is None:
             parser.error("--identity is required")

@@ -189,8 +189,6 @@ pub mod incompat {
     pub const SNAPREALM_V2: u64 = 10;
     pub const MINORLOGSEGMENTS: u64 = 11;
     pub const QUIESCE_SUBVOLUMES: u64 = 12;
-    /// The Rust MDS's private format bit (decision 2).
-    pub const RUST_MDS_FORMAT_V0: u64 = 63;
 }
 
 impl CompatSet {
@@ -216,13 +214,11 @@ impl CompatSet {
         c
     }
 
-    /// The compat set the Rust MDS advertises (decision 2): [`mds_all`](Self::mds_all) plus
-    /// incompat bit 63 `rust mds format v0`. Constant for the process lifetime.
+    /// The compat set the Rust MDS advertises: that of the C++ MDS, constant for the process
+    /// lifetime. A private bit would merge into an existing file system at promotion
+    /// (`FSMap::promote`) and lock every C++ MDS out of it (decision 2026-11-29).
     pub fn rust_mds() -> Self {
-        let mut c = Self::mds_all();
-        c.incompat
-            .insert(incompat::RUST_MDS_FORMAT_V0, "rust mds format v0");
-        c
+        Self::mds_all()
     }
 
     /// `CompatSet::readable(other)`: other's incompat ⊆ ours.
@@ -558,13 +554,14 @@ mod tests {
     #[test]
     fn rust_compat_bits() {
         let c = CompatSet::rust_mds();
-        assert_eq!(c.incompat.mask(), 0x1ffe | (1 << 63));
+        assert_eq!(c.incompat.mask(), 0x1ffe);
         let b = denc::encode_to_bytes(&c, 0);
         // compat and ro_compat empty (mask 0, no names), incompat mask with bit 0 cleared.
         assert_eq!(&b[..24], &[0u8; 24]);
-        assert_eq!(&b[24..32], &(0x1ffeu64 | (1 << 63)).to_le_bytes());
+        assert_eq!(&b[24..32], &0x1ffeu64.to_le_bytes());
         assert!(c.writeable(&CompatSet::mds_all()));
-        assert!(!CompatSet::mds_all().writeable(&c));
+        // Promotion must not change the compat of an existing file system.
+        assert!(CompatSet::mds_all().writeable(&c));
     }
 
     #[test]

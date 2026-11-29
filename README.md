@@ -14,7 +14,8 @@ Today, metadata processing within a rank is largely serialized by `mds_lock`, wh
 |---|---|
 | G0–G4 (workplan) | **Closed** on local fs `a`; evidence [`current/g0-g4-closeout.md`](current/g0-g4-closeout.md) |
 | Serving path | One MDS rank, one root shard, `rmds.wal.0.0`; commit [`a3d8655`](https://github.com/salieri11/rust-mds/commit/a3d8655) |
-| G5+ | Not started — fine-grained transactions, then multi-rank (G6) |
+| G5 | Passed 2026-11-16 — concurrency proof, WAL append fixture, stream receipts (`current/g5-concurrency.md`) |
+| G6+ | Not started — multi-rank |
 | Deferred | G3 follow-ups ([`current/g3-follow-up.md`](current/g3-follow-up.md)), October E1/wire/fault reviews, msgr2 (M0b) |
 
 The README phases below describe the **target** architecture. The repository implements the G0–G4 conservative single-shard store plus G4 tenancy/shard **protocol** in engine tests; concurrency and multi-rank scale await G5–G6.

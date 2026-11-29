@@ -1,5 +1,7 @@
 //! Wire-free persistence and one-record execution contract.
 
+use std::collections::BTreeMap;
+
 use crate::{effects::Effect, ino::InoAllocState, inode::*, journal::*, request::*, types::*};
 
 /// Required recovery behavior, selected by the store's semantic frame.
@@ -74,6 +76,18 @@ pub struct EngineCheckpoint {
     pub next_job_id: u64,
     pub last_cap_id: u64,
     pub cleanup_receipts: Vec<(SessionKey, JournalSeq)>,
+    /// Durable sequence of each stream. Empty means stream 0 is `covered_seq`.
+    pub stream_coverage: BTreeMap<u32, u64>,
+}
+
+impl EngineCheckpoint {
+    /// Sequence `n` on `stream` covers every lower sequence of that stream.
+    pub fn stream_receipt(&self, stream: u32) -> u64 {
+        self.stream_coverage
+            .get(&stream)
+            .copied()
+            .unwrap_or(if stream == 0 { self.covered_seq } else { 0 })
+    }
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckpointInode {

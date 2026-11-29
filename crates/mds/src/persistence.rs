@@ -23,6 +23,9 @@ use crate::{
 pub const OP_TIMEOUT: Duration = Duration::from_secs(30);
 pub const SESSION_LIMIT: usize = 4096;
 const RETRIES: usize = 8;
+/// Most checkpoint objects removed before one checkpoint write. The first pass
+/// after an upgrade may find a long backlog. Later passes find two objects.
+const CHECKPOINT_COLLECT_BATCH: usize = 4096;
 
 /// Kept by the daemon after a worker stops. An unknown write is not a rollback.
 #[derive(Clone, Default)]
@@ -196,12 +199,26 @@ pub struct Loaded {
 
 #[derive(Clone)]
 pub enum CommandKind {
-    Append { seq: u64, body: Bytes },
+    Append {
+        seq: u64,
+        body: Bytes,
+    },
+    /// Group commit: consecutive records from `first` in one store append.
+    AppendBatch {
+        first: u64,
+        bodies: Vec<Bytes>,
+    },
     TrimInitial,
     Open(NewSessionRecord),
     Closing(SessionKey),
-    Closed { key: SessionKey, cleanup_seq: u64 },
+    Closed {
+        key: SessionKey,
+        cleanup_seq: u64,
+    },
     Checkpoint(EngineCheckpoint),
+    /// Write the directory objects changed since the last flush, publish
+    /// the WAL tail as the expiry point and trim. Needs no engine image.
+    Flush,
 }
 #[derive(Clone)]
 pub struct Command {
@@ -211,11 +228,16 @@ pub struct Command {
 }
 pub enum EventKind {
     Loaded(Box<Loaded>),
+    /// A shard stream other than shard 0 is open and loaded.
+    ShardLoaded(Box<ShardLoaded>),
     Committed(u64),
     InitialTrimmed(u64),
     Opened(SessionRecord),
     Closing(SessionKey),
-    Closed { key: SessionKey, cleanup_seq: u64 },
+    Closed {
+        key: SessionKey,
+        cleanup_seq: u64,
+    },
     Checkpoint(CheckpointDescriptor),
     Capacity(&'static str),
     Failed(StoreError),
@@ -224,6 +246,8 @@ pub struct Event {
     pub membership: Membership,
     pub owner: Option<OwnerToken>,
     pub operation: u64,
+    /// The stream the event belongs to. Shard 0 holds the rank tables.
+    pub shard: u64,
     pub kind: EventKind,
 }
 
@@ -237,6 +261,9 @@ pub struct Start {
     pub failure_epoch: u32,
     pub limits: Limits,
     pub operation: u64,
+    /// Keep metadata in directory objects (`design/dirstore.md`) instead of
+    /// full-image checkpoints. A full image converts at its next checkpoint.
+    pub directory_objects: bool,
 }
 
 struct Opened<B> {
@@ -244,6 +271,8 @@ struct Opened<B> {
     repository: SessionRepository<SharedBackend<B>>,
     acquired: AcquiredSessions,
     loaded: Loaded,
+    /// Present once the published descriptor names directory objects.
+    fold: Option<store::dirimage::Fold>,
 }
 
 pub fn rank_owner(membership: Membership) -> Result<RankOwner, StoreError> {
@@ -616,7 +645,17 @@ async fn open<B: Backend + PoolListing + Sync + Send, F: FenceBackend>(
         held.acquired = Some(acquired.clone());
     }
     retry_unknown!(gate, start.creating, bootstrap.validate_ready(&format))?;
-    let (state, records) = retry_unknown!(gate, start.creating, store.load(&opened))?;
+    let objects = opened.checkpoint.as_ref().is_some_and(|d| d.is_objects());
+    let (state, records, fold) = if objects {
+        // The tail is folded into the objects; the engine restores at it.
+        let max_value = start.limits.max_record_bytes;
+        let (state, fold) =
+            retry_unknown!(gate, start.creating, store.load_objects(&opened, max_value))?;
+        (state, Vec::new(), Some(fold))
+    } else {
+        let (state, records) = retry_unknown!(gate, start.creating, store.load(&opened))?;
+        (state, records, None)
+    };
     let rank_sessions = retry_unknown!(gate, start.creating, repository.load_sessions(&acquired))?;
     if format.required_semantics != RecoverySemantics::RetainedTargets3
         || opened.required_semantics != format.required_semantics
@@ -674,6 +713,7 @@ async fn open<B: Backend + PoolListing + Sync + Send, F: FenceBackend>(
         repository,
         acquired,
         loaded,
+        fold,
     })
 }
 
@@ -697,6 +737,25 @@ async fn trim<B: Backend + Sync + Send>(
     Ok(())
 }
 
+/// Fold committed bodies into the directory-object fold, if there is one.
+fn fold_bodies(
+    fold: &mut Option<store::dirimage::Fold>,
+    first: u64,
+    bodies: &[Bytes],
+) -> Result<(), StoreError> {
+    let Some(fold) = fold else {
+        return Ok(());
+    };
+    for (i, body) in bodies.iter().enumerate() {
+        let record = store::record::decode_record(body).map_err(|_| StoreError::Corrupt)?;
+        fold.fold(first + i as u64, &record).map_err(|e| match e {
+            store::dirimage::FoldError::Store(e) => e,
+            _ => StoreError::Corrupt,
+        })?;
+    }
+    Ok(())
+}
+
 pub async fn worker<
     B: Backend + PoolListing + Sync + Send + 'static,
     F: FenceBackend + Send + 'static,
@@ -705,13 +764,13 @@ pub async fn worker<
     start: Start,
     mut gate: Gate,
     fence: F,
-    mut commands: mpsc::Receiver<Command>,
+    commands: mpsc::Receiver<Command>,
     events: mpsc::Sender<Event>,
 ) {
     let membership = gate.expected;
     let startup_operation = start.operation;
     let result = open(SharedBackend::new(backend), &start, &mut gate, &fence).await;
-    let mut opened = match result {
+    let opened = match result {
         Ok(opened) => opened,
         Err(error) => {
             let _ = events
@@ -719,6 +778,7 @@ pub async fn worker<
                     membership,
                     owner: None,
                     operation: startup_operation,
+                    shard: 0,
                     kind: EventKind::Failed(error),
                 })
                 .await;
@@ -726,9 +786,8 @@ pub async fn worker<
         }
     };
     let owner = opened.loaded.owner;
-    let mut descriptor = opened.loaded.checkpoint.clone();
-    let mut trimmed = 0;
-    let mut tail = opened.loaded.tail;
+    let descriptor = opened.loaded.checkpoint.clone();
+    let tail = opened.loaded.tail;
     // Channel capacity can wait. Only the final synchronous watch check can
     // authorize publication after that wait.
     let Ok(slot) = events.reserve().await else {
@@ -744,6 +803,7 @@ pub async fn worker<
             membership,
             owner: None,
             operation: startup_operation,
+            shard: 0,
             kind: EventKind::Failed(StoreError::Fenced),
         });
         return;
@@ -752,8 +812,61 @@ pub async fn worker<
         membership,
         owner: Some(owner),
         operation: startup_operation,
+        shard: 0,
         kind: EventKind::Loaded(Box::new(opened.loaded)),
     });
+    let served = Served {
+        store: opened.store,
+        sessions: Some(RankSessions {
+            repository: opened.repository,
+            acquired: opened.acquired,
+        }),
+        fold: opened.fold,
+    };
+    serve(
+        served,
+        owner,
+        descriptor,
+        tail,
+        &start,
+        gate,
+        publication_watch,
+        commands,
+        events,
+    )
+    .await;
+}
+
+/// Store handles one worker serves after its stream is open.
+struct Served<B> {
+    store: StableStore<SharedBackend<B>>,
+    /// The rank session table. Only the shard 0 worker holds it.
+    sessions: Option<RankSessions<B>>,
+    fold: Option<store::dirimage::Fold>,
+}
+
+struct RankSessions<B> {
+    repository: SessionRepository<SharedBackend<B>>,
+    acquired: AcquiredSessions,
+}
+
+/// Run the commands of one stream in order, one event for each command.
+/// The worker stops after the first failure.
+#[allow(clippy::too_many_arguments)]
+async fn serve<B: Backend + PoolListing + Sync + Send + 'static>(
+    mut opened: Served<B>,
+    owner: OwnerToken,
+    mut descriptor: CheckpointDescriptor,
+    mut tail: u64,
+    start: &Start,
+    mut gate: Gate,
+    publication_watch: NativeWatch,
+    mut commands: mpsc::Receiver<Command>,
+    events: mpsc::Sender<Event>,
+) {
+    let membership = gate.expected;
+    let shard = opened.store.shard();
+    let mut trimmed = 0;
     while let Some(command) = commands.recv().await {
         if command.owner != owner {
             continue;
@@ -780,6 +893,27 @@ pub async fn worker<
                         return Err(StoreError::Corrupt);
                     }
                     tail = committed;
+                    fold_bodies(&mut opened.fold, seq, &records)?;
+                    Ok(EventKind::Committed(committed))
+                }
+                CommandKind::AppendBatch { first, bodies } => {
+                    if first != tail + 1 || bodies.is_empty() {
+                        return Err(StoreError::Corrupt);
+                    }
+                    let last = first + bodies.len() as u64 - 1;
+                    // The batch identity names the first record. A repeated
+                    // call retains the same pending batch.
+                    let id = operation_id(owner.gid, first);
+                    let committed = retry_unknown!(
+                        &mut gate,
+                        false,
+                        opened.store.append(owner, tail, id, &bodies)
+                    )?;
+                    if committed != last {
+                        return Err(StoreError::Corrupt);
+                    }
+                    tail = committed;
+                    fold_bodies(&mut opened.fold, first, &bodies)?;
                     Ok(EventKind::Committed(committed))
                 }
                 CommandKind::TrimInitial => {
@@ -788,7 +922,7 @@ pub async fn worker<
                         owner,
                         &descriptor,
                         0,
-                        start.limits.page_keys,
+                        start.limits.trim_keys.max(start.limits.page_keys),
                         &mut gate,
                     )
                     .await?;
@@ -796,17 +930,18 @@ pub async fn worker<
                     Ok(EventKind::InitialTrimmed(trimmed))
                 }
                 CommandKind::Open(record) => {
-                    let before = opened.acquired.control.revision;
+                    let s = opened.sessions.as_mut().ok_or(StoreError::WrongFormat)?;
+                    let before = s.acquired.control.revision;
                     let (key, revision) = retry_unknown!(
                         &mut gate,
                         false,
-                        opened.repository.open_session_record(
-                            &opened.acquired,
+                        s.repository.open_session_record(
+                            &s.acquired,
                             before,
                             record.clone()
                         )
                     )?;
-                    opened.acquired.control.revision = revision;
+                    s.acquired.control.revision = revision;
                     Ok(EventKind::Opened(SessionRecord {
                         key,
                         identity: record,
@@ -815,32 +950,105 @@ pub async fn worker<
                     }))
                 }
                 CommandKind::Closing(key) => {
-                    let before = opened.acquired.control.revision;
+                    let s = opened.sessions.as_mut().ok_or(StoreError::WrongFormat)?;
+                    let before = s.acquired.control.revision;
                     let revision = retry_unknown!(
                         &mut gate,
                         false,
-                        opened
+                        s
                             .repository
-                            .mark_session_closing(&opened.acquired, before, key)
+                            .mark_session_closing(&s.acquired, before, key)
                     )?;
-                    opened.acquired.control.revision = revision;
+                    s.acquired.control.revision = revision;
                     Ok(EventKind::Closing(key))
                 }
                 CommandKind::Closed { key, cleanup_seq } => {
-                    let before = opened.acquired.control.revision;
+                    let s = opened.sessions.as_mut().ok_or(StoreError::WrongFormat)?;
+                    let before = s.acquired.control.revision;
                     let revision = retry_unknown!(
                         &mut gate,
                         false,
-                        opened.repository.mark_session_closed(
-                            &opened.acquired,
+                        s.repository.mark_session_closed(
+                            &s.acquired,
                             before,
                             key,
                             cleanup_seq
                         )
                     )?;
-                    opened.acquired.control.revision = revision;
+                    s.acquired.control.revision = revision;
                     Ok(EventKind::Closed { key, cleanup_seq })
                 }
+                CommandKind::Checkpoint(_) | CommandKind::Flush
+                    if start.directory_objects || opened.fold.is_some() =>
+                {
+                    let page = start.limits.trim_keys.max(start.limits.page_keys);
+                    let covered = match (&command.kind, &mut opened.fold) {
+                        (_, Some(fold)) => {
+                            // Every committed record is folded, so the tail is covered
+                            // once the delta is written.
+                            if fold.last_seq() != tail {
+                                return Err(StoreError::Corrupt);
+                            }
+                            let delta = fold.take();
+                            retry_unknown!(&mut gate, false, opened.store.write_delta(&delta))
+                                .inspect_err(|error| tracing::warn!(%error, tail, "directory flush failed"))?;
+                            tail
+                        }
+                        (CommandKind::Checkpoint(state), None) => {
+                            // Conversion: the engine image becomes directory objects.
+                            if state.covered_seq != tail {
+                                return Err(StoreError::Corrupt);
+                            }
+                            let max_value = start.limits.max_record_bytes;
+                            let set = store::dirimage::encode_image(state, opened.store.shard(), max_value)?;
+                            retry_unknown!(
+                                &mut gate,
+                                false,
+                                opened.store.write_image(&set, state.covered_seq)
+                            )
+                            .inspect_err(|error| tracing::warn!(%error, tail, "directory conversion failed"))?;
+                            opened.fold = Some(store::dirimage::Fold::new(state, opened.store.shard(), max_value));
+                            tracing::info!(objects = set.len(), tail, "converted the checkpoint image to directory objects");
+                            tail
+                        }
+                        (_, None) => return Err(StoreError::Corrupt),
+                    };
+                    if descriptor.is_objects() && descriptor.covered_seq == covered {
+                        return Ok(EventKind::Checkpoint(descriptor.clone()));
+                    }
+                    let generation = descriptor
+                        .generation
+                        .checked_add(1)
+                        .ok_or(StoreError::Capacity)?;
+                    let next = store::CheckpointDescriptor::shard_objects(opened.store.shard(), generation, covered);
+                    retry_unknown!(
+                        &mut gate,
+                        false,
+                        opened
+                            .store
+                            .publish_checkpoint(owner, descriptor.generation, &next)
+                    )
+                    .inspect_err(|error| tracing::warn!(%error, generation, tail, "expiry publication failed"))?;
+                    match opened
+                        .store
+                        .collect_checkpoints(owner, CHECKPOINT_COLLECT_BATCH)
+                        .await
+                    {
+                        Ok(removed) if removed > 0 => {
+                            tracing::info!(removed, "collected old checkpoint objects")
+                        }
+                        Ok(_) => {}
+                        Err(StoreError::Fenced) => return Err(StoreError::Fenced),
+                        Err(error) => tracing::warn!(%error, "checkpoint collection failed"),
+                    }
+                    trim(&opened.store, owner, &next, trimmed, page, &mut gate)
+                        .await
+                        .inspect_err(|error| tracing::warn!(%error, generation, trimmed, "expiry trim failed"))?;
+                    trimmed = next.covered_seq;
+                    descriptor = next.clone();
+                    Ok(EventKind::Checkpoint(next))
+                }
+                CommandKind::Flush => Err(StoreError::WrongFormat),
                 CommandKind::Checkpoint(state) => {
                     if state.covered_seq != tail {
                         return Err(StoreError::Corrupt);
@@ -849,10 +1057,31 @@ pub async fn worker<
                         .generation
                         .checked_add(1)
                         .ok_or(StoreError::Capacity)?;
+                    // Remove generations that recovery can no longer read. This
+                    // runs before the write so that the backlog check sees the
+                    // space. Only a lost owner stops the checkpoint. Any other
+                    // failure leaves the objects for the next pass.
+                    match opened
+                        .store
+                        .collect_checkpoints(owner, CHECKPOINT_COLLECT_BATCH)
+                        .await
+                    {
+                        Ok(removed) if removed > 0 => {
+                            tracing::info!(removed, "collected old checkpoint objects")
+                        }
+                        Ok(_) => {}
+                        Err(StoreError::Fenced) => return Err(StoreError::Fenced),
+                        Err(error) => {
+                            tracing::warn!(%error, "checkpoint collection failed")
+                        }
+                    }
                     let next = retry_unknown!(
                         &mut gate,
                         false,
                         opened.store.write_checkpoint(owner, generation, &state)
+                    )
+                    .inspect_err(
+                        |error| tracing::warn!(%error, generation, tail, "checkpoint write failed"),
                     )?;
                     retry_unknown!(
                         &mut gate,
@@ -860,16 +1089,22 @@ pub async fn worker<
                         opened
                             .store
                             .publish_checkpoint(owner, descriptor.generation, &next)
-                    )?;
+                    )
+                    .inspect_err(|error| {
+                        tracing::warn!(%error, generation, tail, "checkpoint publication failed")
+                    })?;
                     trim(
                         &opened.store,
                         owner,
                         &next,
                         trimmed,
-                        start.limits.page_keys,
+                        start.limits.trim_keys.max(start.limits.page_keys),
                         &mut gate,
                     )
-                    .await?;
+                    .await
+                    .inspect_err(|error| {
+                        tracing::warn!(%error, generation, trimmed, "checkpoint trim failed")
+                    })?;
                     trimmed = next.covered_seq;
                     descriptor = next.clone();
                     Ok(EventKind::Checkpoint(next))
@@ -896,6 +1131,7 @@ pub async fn worker<
             membership,
             owner: Some(owner),
             operation: command.operation,
+            shard,
             kind,
         });
         if !failed && let Ok(mut held) = start.attempts.0.lock() {
@@ -905,6 +1141,186 @@ pub async fn worker<
             return;
         }
     }
+}
+
+/// State of one shard stream other than shard 0, as loaded at startup.
+pub struct ShardLoaded {
+    pub owner: OwnerToken,
+    pub tail: u64,
+    pub checkpoint: CheckpointDescriptor,
+    pub state: EngineCheckpoint,
+}
+
+/// Open shard `shard` (1 and up) of an existing rank. A missing stream is
+/// created empty; an existing one is taken over from its fenced writer.
+/// Shards 1 and up always keep directory objects (`design/dirstore.md`).
+async fn open_shard<B: Backend + PoolListing + Sync + Send, F: FenceBackend>(
+    backend: SharedBackend<B>,
+    start: &Start,
+    shard: u64,
+    gate: &mut Gate,
+    fence: &F,
+) -> Result<
+    (
+        StableStore<SharedBackend<B>>,
+        ShardLoaded,
+        store::dirimage::Fold,
+    ),
+    StoreError,
+> {
+    if shard == 0 {
+        return Err(StoreError::WrongFormat);
+    }
+    gate.wait(false).await?;
+    let watch = NativeWatch {
+        rx: gate.rx.clone(),
+        expected: gate.expected,
+        creating: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+    };
+    let check_authority = || watch.check();
+    let backend = backend.watched(watch.clone(), start.attempts.clone());
+    let store =
+        StableStore::for_shard(backend, start.identity.clone(), start.limits.clone(), shard)?;
+    let rank = start.writer.rank_owner;
+    let owner_at = |shard_epoch| OwnerToken {
+        shard_epoch,
+        rank: rank.rank,
+        incarnation: rank.incarnation,
+        gid: rank.gid,
+    };
+    let semantics = RecoverySemantics::RetainedTargets3;
+    let opened = match retry_unknown!(gate, false, store.inspect_control()) {
+        // A stream this writer created and never advanced, or none yet.
+        Err(StoreError::MissingState) => retry_unknown!(
+            gate,
+            false,
+            store.create_stream(owner_at(1), start.writer.clone(), semantics)
+        )?,
+        Ok(control) if control.writer == start.writer => retry_unknown!(
+            gate,
+            false,
+            store.create_stream(owner_at(1), start.writer.clone(), semantics)
+        )?,
+        Ok(control) => {
+            let mut writers = vec![(control.writer.clone(), 0)];
+            if let Some(p) = &control.predecessor {
+                writers.push((p.writer.clone(), p.verified_osd_epoch));
+            }
+            let proofs = prove_writers(
+                fence,
+                writers,
+                &start.writer,
+                start.failure_epoch,
+                &check_authority,
+            )
+            .await?;
+            let predecessor = proof(&proofs, &control.writer)?;
+            let owner = owner_at(
+                control
+                    .owner
+                    .shard_epoch
+                    .checked_add(1)
+                    .ok_or(StoreError::Capacity)?,
+            );
+            retry_unknown!(
+                gate,
+                false,
+                store.open(&control, owner, start.writer.clone(), predecessor.clone())
+            )?
+        }
+        Err(e) => return Err(e),
+    };
+    if opened.required_semantics != semantics {
+        return Err(StoreError::Corrupt);
+    }
+    let max_value = start.limits.max_record_bytes;
+    let (state, fold) = retry_unknown!(gate, false, store.load_objects(&opened, max_value))?;
+    if state.recovery_semantics != semantics {
+        return Err(StoreError::Corrupt);
+    }
+    check_authority()?;
+    let loaded = ShardLoaded {
+        owner: opened.owner,
+        tail: opened.tail,
+        checkpoint: opened.checkpoint.ok_or(StoreError::MissingState)?,
+        state,
+    };
+    Ok((store, loaded, fold))
+}
+
+/// The store worker of shard `shard` (1 and up). It sends `ShardLoaded`
+/// or `Failed` first, then serves appends and flushes like the shard 0
+/// worker. Session table commands fail: shard 0 owns that table.
+pub async fn shard_worker<
+    B: Backend + PoolListing + Sync + Send + 'static,
+    F: FenceBackend + Send + 'static,
+>(
+    backend: B,
+    start: Start,
+    shard: u64,
+    mut gate: Gate,
+    fence: F,
+    commands: mpsc::Receiver<Command>,
+    events: mpsc::Sender<Event>,
+) {
+    let membership = gate.expected;
+    let operation = start.operation;
+    let result = open_shard(
+        SharedBackend::new(backend),
+        &start,
+        shard,
+        &mut gate,
+        &fence,
+    )
+    .await;
+    let Ok(slot) = events.reserve().await else {
+        return;
+    };
+    let publication_watch = NativeWatch {
+        rx: gate.rx.clone(),
+        expected: membership,
+        creating: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+    };
+    let (store, loaded, fold) = match result.and_then(|r| publication_watch.check().map(|()| r)) {
+        Ok(opened) => opened,
+        Err(error) => {
+            slot.send(Event {
+                membership,
+                owner: None,
+                operation,
+                shard,
+                kind: EventKind::Failed(error),
+            });
+            return;
+        }
+    };
+    let owner = loaded.owner;
+    let descriptor = loaded.checkpoint.clone();
+    let tail = loaded.tail;
+    slot.send(Event {
+        membership,
+        owner: Some(owner),
+        operation,
+        shard,
+        kind: EventKind::ShardLoaded(Box::new(loaded)),
+    });
+    let served = Served {
+        store,
+        sessions: None,
+        fold: Some(fold),
+    };
+    serve(
+        served,
+        owner,
+        descriptor,
+        tail,
+        &start,
+        gate,
+        publication_watch,
+        commands,
+        events,
+    )
+    .await;
 }
 
 /// Prefix needed for authoritative filesystem id discovery. Follows C++
@@ -1018,6 +1434,7 @@ mod tests {
                 failure_epoch: 0,
                 limits: Limits::default(),
                 operation: 1,
+                directory_objects: false,
             },
             Gate {
                 rx,
@@ -1224,9 +1641,22 @@ mod tests {
         tokio::task::JoinHandle<()>,
         watch::Sender<Authority>,
     ) {
+        running_with_keep(backend, 0).await
+    }
+    async fn running_with_keep(
+        backend: MemoryBackend,
+        checkpoint_keep: u64,
+    ) -> (
+        crate::server::Server,
+        crate::session::SessionMap,
+        mpsc::Receiver<Event>,
+        tokio::task::JoinHandle<()>,
+        watch::Sender<Authority>,
+    ) {
         let (seed, gate, _seed_authority) = start(1, true);
         seed_only(&backend, seed, gate).await;
-        let (start, gate, authority) = start(2, false);
+        let (mut start, gate, authority) = start(2, false);
+        start.limits.checkpoint_keep = checkpoint_keep;
         let limits = start.limits.clone();
         let (tx, commands) = mpsc::channel(16);
         let (events, mut rx) = mpsc::channel(64);
@@ -1253,6 +1683,7 @@ mod tests {
             1,
             16,
             Duration::from_secs(30),
+            false,
         )
         .unwrap();
         let mut sessions = crate::session::SessionMap::default();
@@ -1458,6 +1889,7 @@ mod tests {
             1,
             16,
             Duration::from_secs(30),
+            false,
         )
         .unwrap();
         let mut sessions = crate::session::SessionMap::default();
@@ -1615,6 +2047,7 @@ mod tests {
             1,
             16,
             Duration::from_secs(30),
+            false,
         )
         .unwrap();
         let mut sessions = crate::session::SessionMap::default();
@@ -1659,6 +2092,330 @@ mod tests {
             "collection must not publish OPEN or grants"
         );
         assert!(!server.try_finish_recovery(&mut sessions));
+        task.abort();
+    }
+
+    /// A worker and server in directory-object mode for `incarnation`.
+    /// With `reconnecting`, open sessions remain and recovery is left
+    /// waiting for their clients.
+    async fn running_objects(
+        backend: MemoryBackend,
+        incarnation: u64,
+        reconnecting: bool,
+    ) -> (
+        crate::server::Server,
+        crate::session::SessionMap,
+        mpsc::Receiver<Event>,
+        tokio::task::JoinHandle<()>,
+        watch::Sender<Authority>,
+        (bool, usize, EngineCheckpoint),
+    ) {
+        let (mut start, gate, authority) = start(incarnation, false);
+        start.limits.checkpoint_keep = 2;
+        start.directory_objects = true;
+        let limits = start.limits.clone();
+        let (tx, commands) = mpsc::channel(16);
+        let (events, mut rx) = mpsc::channel(64);
+        let task = tokio::spawn(worker(
+            backend.clone(),
+            start,
+            gate,
+            Fence::new(backend),
+            commands,
+            events,
+        ));
+        let loaded = match event(&mut rx).await.kind {
+            EventKind::Loaded(loaded) => loaded,
+            EventKind::Failed(error) => panic!("load failed: {error:?}"),
+            _ => panic!("unexpected event"),
+        };
+        let facts = (
+            loaded.checkpoint.is_objects(),
+            loaded.records.len(),
+            loaded.state.clone(),
+        );
+        let mut server = crate::server::Server::from_loaded(
+            "a".into(),
+            1,
+            1,
+            *loaded,
+            EngineConfig::default(),
+            &limits,
+            tx,
+            1,
+            1 << 20,
+            Duration::from_secs(3600),
+            true,
+        )
+        .unwrap();
+        let mut sessions = crate::session::SessionMap::default();
+        if !reconnecting {
+            settle(&mut server, &mut sessions, &mut rx).await;
+            assert!(!server.try_finish_recovery(&mut sessions));
+            settle(&mut server, &mut sessions, &mut rx).await;
+            assert!(server.try_finish_recovery(&mut sessions));
+            server.pause_data_work(false);
+            settle(&mut server, &mut sessions, &mut rx).await;
+        }
+        (server, sessions, rx, task, authority, facts)
+    }
+
+    fn mkdirs(
+        server: &mut crate::server::Server,
+        sessions: &mut crate::session::SessionMap,
+        client: u64,
+        tids: std::ops::Range<u64>,
+    ) {
+        for tid in tids {
+            let mut request = proto::MClientRequest::new(tid, proto::MdsOp::MKDIR);
+            request.path = proto::FilePath::new(1, format!("directory{tid}"));
+            request.head.oldest_client_tid = tid;
+            server.handle(sessions, client, proto::ClientMessage::Request(request));
+        }
+    }
+
+    /// Run the shard 1 worker as `incarnation` until it reports its load.
+    async fn shard_one(
+        backend: &MemoryBackend,
+        incarnation: u64,
+    ) -> (
+        Result<Box<ShardLoaded>, StoreError>,
+        mpsc::Sender<Command>,
+        mpsc::Receiver<Event>,
+        tokio::task::JoinHandle<()>,
+        watch::Sender<Authority>,
+    ) {
+        let (start, gate, authority) = start(incarnation, false);
+        let (tx, commands) = mpsc::channel(16);
+        let (events, mut rx) = mpsc::channel(16);
+        let task = tokio::spawn(shard_worker(
+            backend.clone(),
+            start,
+            1,
+            gate,
+            Fence::new(backend.clone()),
+            commands,
+            events,
+        ));
+        let first = event(&mut rx).await;
+        assert_eq!(first.shard, 1);
+        let loaded = match first.kind {
+            EventKind::ShardLoaded(loaded) => Ok(loaded),
+            EventKind::Failed(error) => Err(error),
+            _ => panic!("unexpected first shard event"),
+        };
+        (loaded, tx, rx, task, authority)
+    }
+
+    #[tokio::test]
+    async fn shard_workers_create_take_over_and_reload_their_own_stream() {
+        let backend = MemoryBackend::default();
+        let (seed, gate, _seed_authority) = start(1, true);
+        seed_only(&backend, seed, gate).await;
+        let shard_zero: Vec<(String, Vec<u8>)> = {
+            let memory = backend.memory.lock().unwrap();
+            memory
+                .objects
+                .iter()
+                .map(|(k, v)| (k.clone(), format!("{v:?}").into_bytes()))
+                .collect()
+        };
+
+        // The first start creates the stream, empty, at shard epoch 1.
+        let (loaded, tx, mut rx, task, _authority) = shard_one(&backend, 2).await;
+        let loaded = loaded.expect("create shard 1");
+        assert_eq!((loaded.owner.shard_epoch, loaded.owner.gid), (1, 2));
+        assert_eq!(loaded.tail, 0);
+        assert!(loaded.state.inodes.is_empty());
+        let owner = loaded.owner;
+        let body =
+            store::record::encode_record(&JournalRecord::new(engine::journal::RecordKind::Create));
+        for (operation, kind) in [
+            (
+                1,
+                CommandKind::Append {
+                    seq: 1,
+                    body: body.clone(),
+                },
+            ),
+            (
+                2,
+                CommandKind::AppendBatch {
+                    first: 2,
+                    bodies: vec![body.clone(), body],
+                },
+            ),
+            (3, CommandKind::Flush),
+        ] {
+            tx.send(Command {
+                owner,
+                operation,
+                kind,
+            })
+            .await
+            .unwrap();
+            let got = event(&mut rx).await;
+            assert_eq!((got.shard, got.operation), (1, operation));
+            match got.kind {
+                EventKind::Committed(seq) => assert!(seq == 1 || seq == 3),
+                EventKind::Checkpoint(d) => {
+                    assert_eq!(d, CheckpointDescriptor::shard_objects(1, 2, 3))
+                }
+                _ => panic!("shard 1 command {operation} failed"),
+            }
+        }
+        // Session table commands belong to shard 0.
+        let key = SessionKey {
+            client: 9,
+            incarnation: 1,
+        };
+        tx.send(Command {
+            owner,
+            operation: 4,
+            kind: CommandKind::Closing(key),
+        })
+        .await
+        .unwrap();
+        assert!(matches!(
+            event(&mut rx).await.kind,
+            EventKind::Failed(StoreError::WrongFormat)
+        ));
+        task.await.unwrap();
+
+        // A later incarnation fences the writer and takes the stream over.
+        let (loaded, _tx, _rx, _task, _authority) = shard_one(&backend, 3).await;
+        let loaded = loaded.expect("take over shard 1");
+        assert_eq!((loaded.owner.shard_epoch, loaded.owner.gid), (2, 3));
+        assert_eq!(loaded.tail, 3);
+        assert_eq!(
+            loaded.checkpoint,
+            CheckpointDescriptor::shard_objects(1, 2, 3)
+        );
+
+        // The writer that lost the stream cannot create it again.
+        let (stale, _tx, _rx, _task, _authority) = shard_one(&backend, 2).await;
+        assert!(
+            matches!(stale, Err(StoreError::Fenced)),
+            "a fenced writer reopened shard 1: {:?}",
+            stale.as_ref().err()
+        );
+
+        // Shard 0 objects did not change.
+        let memory = backend.memory.lock().unwrap();
+        for (name, value) in &shard_zero {
+            let now = format!("{:?}", memory.objects[name]).into_bytes();
+            assert!(&now == value, "shard 1 changed {name}");
+        }
+    }
+
+    #[tokio::test]
+    async fn directory_objects_convert_flush_and_restart_without_images() {
+        let backend = MemoryBackend::default();
+        let (seed, gate, _seed_authority) = start(1, true);
+        seed_only(&backend, seed, gate).await;
+        // Conversion runs as the first checkpoint after startup.
+        let (mut server, mut sessions, mut rx, task, _authority, first) =
+            running_objects(backend.clone(), 2, false).await;
+        assert!(!first.0);
+        let names = |backend: &MemoryBackend| -> Vec<String> {
+            backend
+                .memory
+                .lock()
+                .unwrap()
+                .objects
+                .keys()
+                .cloned()
+                .collect()
+        };
+        assert!(
+            names(&backend).contains(&"rmds.meta.0".to_string()),
+            "{:?}",
+            names(&backend)
+        );
+
+        let link = Link::default();
+        server.handle_session(
+            &mut sessions,
+            42,
+            Box::new(link.clone()),
+            proto::MClientSession::new(proto::SessionOp::REQUEST_OPEN, 0),
+            vec![],
+        );
+        settle(&mut server, &mut sessions, &mut rx).await;
+        mkdirs(&mut server, &mut sessions, 42, 1..6);
+        settle(&mut server, &mut sessions, &mut rx).await;
+        server.request_checkpoint();
+        settle(&mut server, &mut sessions, &mut rx).await;
+        {
+            let memory = backend.memory.lock().unwrap();
+            let root = &memory.objects["rmds.dir.1"];
+            assert_eq!(root.values.len(), 5, "flushed root entries");
+            // Full images other than the bootstrap seed are gone.
+            let images = memory
+                .objects
+                .keys()
+                .filter(|n| n.starts_with("rmds.checkpoint.0.") && !n.contains(".1."))
+                .count();
+            assert_eq!(images, 0, "{:?}", memory.objects.keys().collect::<Vec<_>>());
+        }
+        // These stay in the WAL only.
+        mkdirs(&mut server, &mut sessions, 42, 6..9);
+        settle(&mut server, &mut sessions, &mut rx).await;
+        let replies = link
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|raw| raw.msg_type == proto::msg_type::CLIENT_REPLY)
+            .count();
+        assert_eq!(replies, 8);
+        task.abort();
+        let _ = task.await;
+
+        // The next owner loads the objects and folds the WAL tail.
+        let (_server, _sessions, _rx, task, _authority, second) =
+            running_objects(backend.clone(), 3, true).await;
+        let (objects, records, state) = second;
+        assert!(objects);
+        assert_eq!(records, 0);
+        let restored = engine::Engine::restore(
+            EngineConfig::default(),
+            engine::MemJournal::at_seq(state.covered_seq, false),
+            state,
+        )
+        .unwrap();
+        for tid in 1..9 {
+            assert!(
+                restored
+                    .lookup_name(1, format!("directory{tid}").as_bytes())
+                    .is_some(),
+                "directory{tid} after restart"
+            );
+        }
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn checkpoint_collection_keeps_a_long_run_below_the_generation_cap() {
+        let backend = MemoryBackend::default();
+        let (mut server, mut sessions, mut rx, task, _authority) =
+            running_with_keep(backend.clone(), 2).await;
+        let checkpoints = Limits::default().max_checkpoint_generations * 2;
+        for _ in 0..checkpoints {
+            server.request_checkpoint();
+            settle(&mut server, &mut sessions, &mut rx).await;
+            assert!(server.fatal_error().is_none());
+        }
+        let objects = backend
+            .memory
+            .lock()
+            .unwrap()
+            .objects
+            .keys()
+            .filter(|name| name.starts_with("rmds.checkpoint.0."))
+            .count();
+        // The seed generation, then the published generation and one kept.
+        assert!(objects <= 8, "{objects} checkpoint objects remain");
         task.abort();
     }
 

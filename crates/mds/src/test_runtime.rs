@@ -165,6 +165,7 @@ impl Worker {
             failure_epoch: 0,
             limits: store::Limits::default(),
             operation: 1,
+            directory_objects: false,
         };
         let (tx, commands) = mpsc::channel(64);
         let (events, rx_events) = mpsc::channel(64);
@@ -200,6 +201,7 @@ impl Worker {
             1,
             10000,
             Duration::from_secs(3600),
+            false,
         )
         .unwrap()
     }

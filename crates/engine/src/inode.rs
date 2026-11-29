@@ -202,11 +202,10 @@ pub enum HoldKind {
     /// `SimpleLock::can_wrlock`), who keeps them.
     DirWrlock { requester: ClientId },
     /// The source directory of a rename: `Fs Fx` are recalled from every
-    /// holder, the renaming client included. Unlike `DirWrlock`, the reply
-    /// traces the destination directory only, so the renaming client's
-    /// stale `nfiles`/`nsubdirs` cache can only be refreshed by the
-    /// revoke/re-grant cycle (`MClientCaps` carries the fields,
-    /// `handle_cap_grant`).
+    /// holder. The reply traces the destination directory only. The
+    /// renaming client's own revoke is confirmed with the request: ceph-fuse
+    /// cannot ack it before the reply. The cap message still carries the
+    /// updated directory stats.
     RenameSrcWrlock { requester: ClientId },
 }
 

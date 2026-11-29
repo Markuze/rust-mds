@@ -1015,11 +1015,8 @@ impl<'a, J: Journal> Projection<'a, J> {
                 if let Some(ino) = self.engine.sessions[&key.client].caps.first() {
                     self.cleanup_range(*ino, key.client, *kill);
                 } else if self.engine.sessions[&key.client].lock_inos.is_empty() {
-                    if let Some((ino, _)) = self.engine.inodes.iter().find(|(ino, i)| {
-                        i.core.client_ranges.contains_key(&key.client)
-                            && !self.engine.writer_range_is_covered(**ino, key.client)
-                    }) {
-                        self.cleanup_range(*ino, key.client, true);
+                    if let Some(ino) = self.engine.first_uncovered_writer_range(key.client) {
+                        self.cleanup_range(ino, key.client, true);
                     } else {
                         self.closed = Some(*key);
                     }
@@ -1120,8 +1117,26 @@ impl<'a, J: Journal> Projection<'a, J> {
         // This temporary projection index never owns history. Drop it before
         // mutation. Account for its allocation in the preflight copy phase.
         let mut retired = BTreeMap::<Ino, usize>::new();
+        // `completion_survives` is true for every session that is neither
+        // the closed one nor the one that gets the new completion. Count
+        // those by length and scan only the affected sessions. A scan of all
+        // retained completions made each admission cost O(completions).
+        let mut surviving = Some(0usize);
         for session in self.engine.sessions.values() {
-            for done in session.completed_requests.values() {
+            let affected = self
+                .closed
+                .is_some_and(|k| k.client == session.client && k.incarnation == session.epoch)
+                || self.completion.is_some_and(|(k, _, _)| {
+                    k.client == session.client && k.incarnation == session.epoch
+                });
+            if !affected {
+                surviving = surviving.and_then(|n| n.checked_add(session.completed_requests.len()));
+                continue;
+            }
+            for (tid, done) in &session.completed_requests {
+                if self.completion_survives(session, *tid) {
+                    surviving = surviving.and_then(|n| n.checked_add(1));
+                }
                 if !self.completion_survives(session, done.tid)
                     && let Some(ino) = done.reply_target_ino
                 {
@@ -1134,14 +1149,7 @@ impl<'a, J: Journal> Projection<'a, J> {
             .sessions
             .values()
             .try_fold(0usize, |n, s| n.checked_add(s.completed_requests.len()));
-        let count = self
-            .engine
-            .sessions
-            .values()
-            .flat_map(|s| s.completed_requests.keys().map(move |tid| (s, *tid)))
-            .filter(|(s, t)| self.completion_survives(s, *t))
-            .try_fold(0usize, |n, _| n.checked_add(1))
-            .and_then(|n| n.checked_add(usize::from(self.insert_completion)));
+        let count = surviving.and_then(|n| n.checked_add(usize::from(self.insert_completion)));
         let mut bytes = count.and_then(|n| n.checked_mul(COMPLETION));
         let new_slot =
             usize::from(self.completion.is_some() || self.context && !self.context_owned);
@@ -1152,14 +1160,19 @@ impl<'a, J: Journal> Projection<'a, J> {
         let context_bytes = contexts.and_then(|n| n.checked_mul(COMPLETION));
         let active_slots = total.zip(contexts).and_then(|(a, b)| a.checked_add(b));
         let mut active = active_slots.and_then(|n| n.checked_mul(COMPLETION));
-        for ino in self.engine.inodes.keys().filter(|ino| {
-            self.engine.retry_refs.contains_key(ino)
-                || self.engine.reply_holds_target(**ino)
-                || self.context_target == Some(**ino)
-                || self
-                    .completion
-                    .is_some_and(|(_, _, target)| target == Some(**ino))
-        }) {
+        // Visit only the retained targets, in inode order. A scan of every
+        // inode made each step cost O(namespace size).
+        let targets: BTreeSet<Ino> = self
+            .engine
+            .retry_refs
+            .keys()
+            .copied()
+            .chain(self.engine.reply_hold_targets())
+            .chain(self.context_target)
+            .chain(self.completion.and_then(|(_, _, target)| target))
+            .filter(|ino| self.engine.inodes.contains_key(ino))
+            .collect();
+        for ino in &targets {
             if self.target_survives(*ino, &retired) {
                 bytes = sum([bytes, self.target_bytes(*ino, false)]);
             }

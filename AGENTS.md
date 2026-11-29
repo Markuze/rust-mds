@@ -10,7 +10,11 @@ A CephFS metadata server (MDS) written in Rust from scratch (no librados, no C++
 
 ## Native G3 application — 2026-11-11
 
-The mounted kernel and ceph-fuse failover passed two SIGKILL rounds (`APPLICATION_PASS`, `/var/tmp/g3-native-r19`). `design/workplan.md` records that result. Reply loss, `FLUSH_ACK` loss, cold standby takeover, and protocol reconnect timing are follow-ups in `current/g3-follow-up.md`. G0–G4 closed on filesystem `a`, 2026-11-16 (`current/g0-g4-closeout.md`, `a3d8655`). Serving daemon is `target-g4/debug/ceph-rmds` on `rmds.wal.0.0`. **Deferred:** G3 follow-ups (`current/g3-follow-up.md`), E1 promotion/D5, G5–G7, M0b, multi-shard production. Next gate is G5. HANDOVER §5.4 lists deferred work. The 2026-10-25 and 2026-10-26 paragraphs above stay historical.
+The mounted kernel and ceph-fuse failover passed two SIGKILL rounds (`APPLICATION_PASS`, `/var/tmp/g3-native-r19`). `design/workplan.md` records that result. Reply loss, `FLUSH_ACK` loss, cold standby takeover, and protocol reconnect timing are follow-ups in `current/g3-follow-up.md`. G0–G4 closed on filesystem `a`, 2026-11-16 (`current/g0-g4-closeout.md`, `a3d8655`). Serving daemon was `target-g4/debug/ceph-rmds` on `rmds.wal.0.0` until 2026-11-28. G5 proof gate closed 2026-11-16 (`current/g5-concurrency.md`). **Deferred:** G3 follow-ups (`current/g3-follow-up.md`), E1 promotion/D5, G6–G7, M0b, multi-shard production, `MetadataTxn` on the client `Engine::step` path. The 2026-10-25 and 2026-10-26 paragraphs above stay historical.
+
+## Directory-object store — 2026-11-28
+
+Filesystem `a` stores metadata as directory objects (`design/dirstore.md`, ledger `current/dirstore.md`). The conversion is one-way: older binaries fail closed on fs `a`. `[mds.rust]` sets `rmds_store_format = objects`; the default stays `image`. Serve fs `a` with a binary built from this tree (`cargo build --release -p rmds`). The pre-conversion pool export, old binary and old conf are in `/var/tmp/dirstore-convert-20261128/`. Do not delete `rmds.dir.*`, `rmds.meta.0` or the generation-1 bootstrap checkpoint. Next: subtree shards stage 1 (multi-stream store per shard).
 
 ## Commands
 
